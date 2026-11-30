@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## 0.3.2 — 2026-11-30
+
+### Correções
+- **Relatórios com funções do Jaspersoft Studio não compilavam** (`The method TRIM(String) is undefined`). Funções como `TRIM`, `IF`, `LEN` e `DATE` ficam numa biblioteca à parte, a `jasperreports-functions`, que agora vai junto com cada versão do JasperReports nos instaladores.
+- **Uma versão importada sumia quando o instalador já trazia o mesmo número** (por exemplo, a 6.21.3 importada da pasta do sistema). Agora as duas aparecem na lista, e a importada é a preferida ao abrir um relatório daquela versão, porque tem exatamente as bibliotecas do sistema que imprime.
+
+### Testes
+- Relatório de teste com `TRIM` e `IF` (`testes/relatorios/funcoes.jrxml`), compilado de verdade com cada versão do JasperReports.
+
 ## 0.3.1 — 2026-11-30
 
 ### Correções

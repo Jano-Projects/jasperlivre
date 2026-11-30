@@ -20,7 +20,11 @@ public final class Compilador {
         public final String nome; public final Path pasta; public final boolean doUsuario;
         Versao(String nome, Path pasta, boolean doUsuario) { this.nome = nome; this.pasta = pasta; this.doUsuario = doUsuario; }
         @Override public String toString() { return nome + (doUsuario ? " (importada)" : ""); }
-        @Override public int compareTo(Versao o) { return comparar(o.nome, nome); } // mais nova primeiro
+        /** Mais nova primeiro; na mesma versão, a importada (bibliotecas do próprio sistema) vem antes. */
+        @Override public int compareTo(Versao o) {
+            int c = comparar(o.nome, nome);
+            return c != 0 ? c : Boolean.compare(o.doUsuario, doUsuario);
+        }
     }
 
     private static final Pattern JAR_PRINCIPAL = Pattern.compile("jasperreports-(\\d[\\d.]*\\d)\\.jar");
@@ -83,7 +87,8 @@ public final class Compilador {
         if (!Files.isDirectory(base)) return;
         try (Stream<Path> s = Files.list(base)) {
             s.filter(p -> Files.exists(p.resolve("jasperreports-" + p.getFileName() + ".jar")))
-             .forEach(p -> m.putIfAbsent(p.getFileName().toString(), new Versao(p.getFileName().toString(), p, usuario)));
+             // a chave separa instalada e importada: uma 6.21.3 importada não pode sumir atrás da instalada
+             .forEach(p -> m.putIfAbsent(p.getFileName() + (usuario ? "/importada" : ""), new Versao(p.getFileName().toString(), p, usuario)));
         } catch (IOException ignored) { }
     }
 

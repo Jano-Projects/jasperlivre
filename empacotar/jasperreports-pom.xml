@@ -18,5 +18,11 @@
             <artifactId>jasperreports</artifactId>
             <version>@VERSAO@</version>
         </dependency>
+        <!-- funções prontas das expressões (TRIM, IF, LEN, DATE...), usadas por relatórios feitos no Jaspersoft Studio -->
+        <dependency>
+            <groupId>net.sf.jasperreports</groupId>
+            <artifactId>jasperreports-functions</artifactId>
+            <version>@VERSAO@</version>
+        </dependency>
     </dependencies>
 </project>

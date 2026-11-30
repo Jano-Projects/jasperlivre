@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="Funcoes" pageWidth="595" pageHeight="842" columnWidth="555" leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20">
+    <field name="NOME" class="java.lang.String"/>
+    <field name="CNPJ" class="java.lang.String"/>
+    <detail>
+        <band height="20">
+            <printWhenExpression><![CDATA[TRIM($F{NOME}) != null || TRIM($F{CNPJ}) != null]]></printWhenExpression>
+            <textField>
+                <reportElement x="0" y="0" width="300" height="20"/>
+                <textFieldExpression><![CDATA[IF(LEN(TRIM($F{NOME})) > 0, TRIM($F{NOME}), "(sem nome)")]]></textFieldExpression>
+            </textField>
+        </band>
+    </detail>
+</jasperReport>
