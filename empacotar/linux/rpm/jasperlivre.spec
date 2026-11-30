@@ -1,5 +1,6 @@
 # Spec do JasperLivre: o modelo do jpackage (JDK 21), com %post e %preun que não falham
-# em máquinas sem a pasta de menus. Os marcadores em MAIÚSCULAS são preenchidos pelo jpackage.
+# em máquinas sem a pasta de menus. Os marcadores em MAIÚSCULAS são preenchidos pelo jpackage:
+# por isso nenhum comentário deste arquivo pode citar o nome de um marcador.
 Summary: APPLICATION_SUMMARY
 Name: APPLICATION_PACKAGE
 Version: APPLICATION_VERSION
@@ -80,8 +81,8 @@ sed -i -e 's/.*/%dir "&"/' %{package_filelist}
 %post
 package_type=rpm
 LAUNCHER_AS_SERVICE_SCRIPTS
-# JasperLivre: no lugar de DESKTOP_COMMANDS_INSTALL (só "xdg-desktop-menu install", que falha em
-# máquinas sem a pasta de menus), o atalho é instalado de qualquer jeito e nada aqui impede a instalação.
+# JasperLivre: o jpackage instalaria o atalho só com o xdg-desktop-menu, que falha em máquinas
+# sem a pasta de menus. Aqui o atalho é instalado de qualquer jeito e nada impede a instalação.
 ATALHO=/opt/jasperlivre/lib/jasperlivre-JasperLivre.desktop
 TIPO=/opt/jasperlivre/lib/jasperlivre-JasperLivre-MimeInfo.xml
 if ! xdg-desktop-menu install --novendor "$ATALHO" >/dev/null 2>&1; then

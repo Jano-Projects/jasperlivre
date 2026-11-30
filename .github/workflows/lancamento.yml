@@ -109,7 +109,8 @@ jobs:
           if (-not $libs) { throw "nenhuma versão do JasperReports dentro do aplicativo" }
           foreach ($l in $libs) {
             $saida = Join-Path $env:RUNNER_TEMP ("pedidos-" + $l.Directory.Name + ".jasper")
-            & $java -Djava.awt.headless=true -cp "$($l.DirectoryName)\*;$jar" jano.jasperlivre.App --compilar testes\relatorios\pedidos.jrxml $saida
+            # no PowerShell, argumentos -Dchave=valor precisam de aspas, senão são partidos no ponto
+            & $java '-Djava.awt.headless=true' -cp "$($l.DirectoryName)\*;$jar" jano.jasperlivre.App --compilar testes\relatorios\pedidos.jrxml $saida
             if ($LASTEXITCODE -or -not (Test-Path $saida)) { throw "não compilou com JasperReports $($l.Directory.Name)" }
             Write-Host "compilado com JasperReports $($l.Directory.Name)"
           }
