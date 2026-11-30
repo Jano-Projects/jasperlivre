@@ -5,7 +5,7 @@
 # com atalho no Menu Iniciar e na Área de Trabalho, e associa os arquivos .jrxml ao programa.
 #
 # Requisitos de quem gera (o usuário final não precisa de nada):
-#   JDK 21+ (jlink e jpackage), Maven 3.6+ e WiX Toolset 3 (JDK 21-23) ou WiX 4/5 (JDK 24+)
+#   JDK 24+ (jlink e jpackage; o lançador precisa aceitar win.norestart), Maven 3.6+ e WiX Toolset 3, 4 ou 5
 #
 # Uso: powershell -ExecutionPolicy Bypass -File empacotar\windows.ps1
 $ErrorActionPreference = "Stop"
@@ -53,6 +53,18 @@ Write-Host "==> Imagem do aplicativo (também usada na homologação)"
   --java-options "-Dfile.encoding=UTF-8" `
   --icon empacotar\icone\jasperlivre.ico `
   --dest build\imagem; Rodar "jpackage app-image"
+
+# O lançador gráfico do jpackage (desde o JDK 21) se reinicia e deixa o processo pai esperando
+# numa janela oculta; de vez em quando o identificador dela fica inválido e o Windows mostra
+# "GetMessage() failed. System error [1400]" ao abrir o programa. Com win.norestart=true
+# (JDK 24 ou mais novo), o Java inicia no mesmo processo e o erro não tem como acontecer.
+$cfg = "build\imagem\JasperLivre\app\JasperLivre.cfg"
+$texto = Get-Content $cfg -Raw
+if ($texto -notmatch 'win\.norestart') {
+  $texto = $texto -replace '\[Application\]\r?\n', "[Application]`r`nwin.norestart=true`r`n"
+  Set-Content $cfg $texto -NoNewline -Encoding ASCII
+}
+if (-not (Select-String -Path $cfg -Pattern '^win\.norestart=true' -Quiet)) { throw "não foi possível gravar win.norestart no $cfg" }
 
 Write-Host "==> Instalador .exe"
 & jpackage --type exe @comum `

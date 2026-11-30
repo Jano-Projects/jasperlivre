@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 0.2.2 — 2026-11-30
+
+### Correções
+- **Windows: "GetMessage() failed. System error [1400]" ao abrir o programa.** O erro vinha do lançador gerado pelo `jpackage`: desde o JDK 21 ele se reinicia e deixa o processo pai esperando numa janela oculta, cujo identificador às vezes fica inválido. O instalador do Windows agora é gerado com o JDK 25 e com `win.norestart=true`, que inicia o Java no mesmo processo. A homologação confere a opção dentro do aplicativo.
+
 ## 0.2.1 — 2026-11-30
 
 ### Correções

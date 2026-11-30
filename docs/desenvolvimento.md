@@ -8,7 +8,7 @@
 | Baixar as versões do JasperReports | Maven 3.6+ e internet |
 | Testar a interface sem tela | `xvfb-run` (pacote `xvfb`) |
 | Gerar os pacotes Linux | JDK 21+, `fakeroot` (.deb) e `rpm` (.rpm) |
-| Gerar o instalador do Windows | JDK 21+ e WiX Toolset 3 (no Windows) |
+| Gerar o instalador do Windows | JDK 24+ (recomendado: 25) e WiX Toolset 3, 4 ou 5 (no Windows) |
 
 No Debian/Ubuntu: `sudo apt install openjdk-21-jdk maven xvfb fakeroot rpm`.
 
