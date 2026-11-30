@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>jano</groupId>
+    <artifactId>jasperlivre</artifactId>
+    <version>0.2.0</version>
+    <name>JasperLivre</name>
+    <description>Editor livre de relatórios JasperReports (.jrxml → .jasper)</description>
+    <licenses><license><name>MIT</name></license></licenses>
+
+    <!-- O editor não depende do JasperReports em tempo de compilação: as versões da biblioteca
+         ficam em pastas separadas e são carregadas só na hora de compilar o relatório. -->
+    <properties>
+        <maven.compiler.release>17</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
+
+    <build>
+        <finalName>jasperlivre</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>3.4.2</version>
+                <configuration>
+                    <archive>
+                        <manifest><mainClass>jano.jasperlivre.App</mainClass></manifest>
+                    </archive>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

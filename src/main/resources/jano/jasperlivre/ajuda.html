@@ -1,0 +1,158 @@
+<html>
+<head>
+<style>
+body { font-family: sans-serif; font-size: 12pt; margin: 18px 24px; color: #26303A; }
+h1 { font-size: 20pt; color: #2F6FB2; margin-bottom: 2px; }
+h2 { font-size: 15pt; color: #2F6FB2; margin-top: 26px; border-bottom: 1px solid #DDE2E7; }
+h3 { font-size: 12.5pt; margin-top: 14px; }
+code { font-family: monospace; color: #1F5FA8; }
+.dica { background-color: #EEF4FB; padding: 8px; border-left: 4px solid #2F6FB2; }
+.cuidado { background-color: #FDF3E7; padding: 8px; border-left: 4px solid #D9822B; }
+td, th { padding: 4px 8px; vertical-align: top; }
+th { background-color: #F1F3F5; text-align: left; }
+</style>
+</head>
+<body>
+<h1>JasperLivre</h1>
+<p>Versão @VERSAO@ — editor livre de relatórios JasperReports (.jrxml → .jasper).</p>
+
+<h3>Índice</h3>
+<ol>
+<li><a href="#inicio">Primeiros passos</a></li>
+<li><a href="#tela">A tela do JasperLivre</a></li>
+<li><a href="#secoes">Seções do relatório</a></li>
+<li><a href="#elementos">Elementos: textos, campos, linhas e retângulos</a></li>
+<li><a href="#dados">Campos, parâmetros, variáveis e expressões</a></li>
+<li><a href="#sql">Consulta SQL e banco de dados</a></li>
+<li><a href="#pagina">Página, orientação e prévia de impressão</a></li>
+<li><a href="#compilar">Compilar e versões do JasperReports</a></li>
+<li><a href="#atalhos">Atalhos de teclado</a></li>
+<li><a href="#duvidas">Dúvidas comuns</a></li>
+</ol>
+
+<h2><a name="inicio"></a>1. Primeiros passos</h2>
+<p>Um relatório JasperReports tem dois arquivos:</p>
+<table border="0">
+<tr><th>.jrxml</th><td>O <b>arquivo-fonte</b>, em XML. É ele que você edita no JasperLivre.</td></tr>
+<tr><th>.jasper</th><td>O relatório <b>compilado</b>, usado pelo sistema que imprime. É gerado a partir do .jrxml.</td></tr>
+</table>
+<p>O caminho de sempre é:</p>
+<ol>
+<li><b>Abrir</b> o .jrxml (Ctrl+O) ou criar um novo (Ctrl+N).</li>
+<li><b>Editar</b> no designer, arrastando e ajustando os elementos.</li>
+<li><b>Salvar</b> (Ctrl+S). Com a opção <i>Compilar ao salvar</i> ligada, o .jasper é gerado ao lado do .jrxml.</li>
+<li>Copiar o .jasper para o sistema que usa o relatório.</li>
+</ol>
+<p class="cuidado"><b>Faça sempre uma cópia</b> do .jrxml e do .jasper originais antes de alterar um relatório que já está em uso.</p>
+
+<h2><a name="tela"></a>2. A tela do JasperLivre</h2>
+<ul>
+<li><b>Barra de ferramentas</b> (topo): arquivo, desfazer, ferramentas de desenho, zoom, modo de exibição e compilação.</li>
+<li><b>Dados</b> (esquerda): consulta SQL, campos, parâmetros e variáveis.</li>
+<li><b>Designer</b> (centro): a folha no tamanho real, com as seções empilhadas. Os nomes das seções ficam na faixa colorida à esquerda da folha.</li>
+<li><b>Propriedades</b> (direita): o que estiver selecionado — o relatório, uma seção ou um elemento.</li>
+<li><b>Mensagens</b> (embaixo): resultado da compilação e avisos.</li>
+<li><b>Abas Designer / XML</b>: o mesmo relatório, visual ou em texto. As duas ficam sempre sincronizadas.</li>
+</ul>
+
+<h2><a name="secoes"></a>3. Seções do relatório</h2>
+<p>O relatório é dividido em seções (faixas). Cada uma é impressa num momento diferente:</p>
+<table border="0">
+<tr><th>Título</th><td>Uma vez, no início do relatório.</td></tr>
+<tr><th>Cabeçalho da página</th><td>No topo de todas as páginas.</td></tr>
+<tr><th>Cabeçalho da coluna</th><td>Títulos das colunas, no topo de cada página.</td></tr>
+<tr><th>Cabeçalho/Rodapé do grupo</th><td>Sempre que o valor que define o grupo muda (ex.: por cliente). Bom para subtotais.</td></tr>
+<tr><th>Detalhe</th><td>Uma vez <b>para cada linha</b> retornada pela consulta.</td></tr>
+<tr><th>Rodapé da coluna / da página</th><td>No fim de cada página (ex.: número da página).</td></tr>
+<tr><th>Resumo</th><td>Uma vez, no fim do relatório (totais gerais).</td></tr>
+<tr><th>Sem dados</th><td>Só quando a consulta não retorna nada.</td></tr>
+<tr><th>Fundo</th><td>Atrás de todo o conteúdo, em cada página (ex.: marca d'água).</td></tr>
+</table>
+<p>Para <b>mudar a altura</b> de uma seção, arraste a linha tracejada de baixo dela, ou clique na seção e ajuste a altura em Propriedades.
+Para <b>mostrar ou esconder seções</b>, use o menu <i>Relatório → Seções</i>.</p>
+
+<h2><a name="elementos"></a>4. Elementos</h2>
+<table border="0">
+<tr><th>Texto fixo</th><td>Um texto que não muda (títulos, rótulos).</td></tr>
+<tr><th>Campo</th><td>Uma <b>expressão</b> calculada na hora da impressão: um campo da consulta, um parâmetro, uma conta. Aparece em azul no designer.</td></tr>
+<tr><th>Linha / Retângulo</th><td>Elementos gráficos para separar e destacar áreas.</td></tr>
+</table>
+<p>Para criar, escolha a ferramenta na barra e <b>clique na folha</b>, dentro da seção desejada.</p>
+<ul>
+<li><b>Mover:</b> arraste. Soltando sobre outra seção, o elemento passa para ela.</li>
+<li><b>Redimensionar:</b> arraste as alças (quadradinhos) do elemento selecionado.</li>
+<li><b>Ajuste fino:</b> setas do teclado (1 ponto) ou Shift+setas (10 pontos).</li>
+<li><b>Editar o texto:</b> dois cliques no elemento, ou pelo painel de Propriedades.</li>
+<li>Com <i>Encaixar na grade</i> ligado, as posições andam de 5 em 5 pontos, o que facilita o alinhamento.</li>
+</ul>
+<p class="dica">Elementos com <b>contorno vermelho</b> passam da largura útil da página e farão a compilação falhar ou cortar a impressão.</p>
+
+<h2><a name="dados"></a>5. Campos, parâmetros, variáveis e expressões</h2>
+<table border="0">
+<tr><th><code>$F{NOME}</code></th><td><b>Campo</b>: uma coluna retornada pela consulta SQL. O nome do campo precisa ser igual ao da coluna.</td></tr>
+<tr><th><code>$P{EMPRESA}</code></th><td><b>Parâmetro</b>: valor informado pelo sistema ao rodar o relatório (ex.: empresa, período).</td></tr>
+<tr><th><code>$V{PAGE_NUMBER}</code></th><td><b>Variável</b>: valor calculado pelo JasperReports (número da página, contagem, somas).</td></tr>
+</table>
+<p>Expressões são escritas em Java. Exemplos:</p>
+<ul>
+<li><code>$F{NOME}</code> — o valor do campo.</li>
+<li><code>"Página " + $V{PAGE_NUMBER}</code> — texto junto com variável.</li>
+<li><code>$F{QTD} * $F{PRECO}</code> — conta (com campos numéricos).</li>
+<li><code>$F{OBS} == null ? "-" : $F{OBS}</code> — valor alternativo quando vazio.</li>
+</ul>
+<p>Em <b>Formato</b> você define como números e datas aparecem: <code>#,##0.00</code> (1.234,56), <code>dd/MM/yyyy</code> (30/11/2026).</p>
+<p>No painel Dados, <b>dois cliques num campo</b> criam a coluna no Detalhe e o título no Cabeçalho da coluna, ao lado das que já existem.</p>
+
+<h2><a name="sql"></a>6. Consulta SQL e banco de dados</h2>
+<p>O relatório guarda a <b>consulta SQL</b> e a lista de campos, mas <b>não guarda conexão nem senha</b> do banco.
+Quem fornece a conexão é o sistema que executa o relatório (por exemplo, o visualizador de relatórios do seu ERP).</p>
+<p>Ao rodar, o JasperReports executa a consulta, associa cada coluna ao campo de mesmo nome e imprime o <b>Detalhe</b> uma vez por linha.</p>
+<ul>
+<li><code>$P{NOME}</code> dentro da consulta vira um parâmetro seguro (bind).</li>
+<li><code>$P!{NOME}</code> é colado como texto no SQL (use só para trechos como <code>ORDER BY</code>).</li>
+</ul>
+<p>O botão <i>Criar campos a partir do SELECT</i> lê os nomes das colunas da consulta e cria os campos que faltam.</p>
+
+<h2><a name="pagina"></a>7. Página, orientação e prévia de impressão</h2>
+<p>Em <i>Relatório → Configurar página</i> você escolhe o papel (A4, Carta, Ofício…), a <b>orientação</b> (retrato ou paisagem) e as margens.
+O designer mostra a folha no tamanho real (zoom 100%), com as margens em cinza e a área útil delimitada em azul.</p>
+<p>O botão <b>Prévia</b> mostra como uma página impressa ficaria: título, cabeçalhos, o detalhe repetido até encher a página e o rodapé no fim da folha.
+Os valores são fictícios (<code>‹NOME›</code>), pois a prévia não acessa o banco.</p>
+
+<h2><a name="compilar"></a>8. Compilar e versões do JasperReports</h2>
+<p>O .jasper precisa ser compilado com a <b>mesma versão</b> (ou compatível) do JasperReports usada pelo sistema que imprime.
+Escolha a versão na barra de ferramentas. Ao abrir um relatório, o JasperLivre lê a versão registrada no cabeçalho do .jrxml e seleciona a mesma, se estiver instalada.</p>
+<p>Para descobrir a versão usada pelo seu sistema, procure o arquivo <code>jasperreports-X.Y.Z.jar</code> na pasta de instalação dele.</p>
+<p>Em <i>Compilar → Gerenciar versões</i> você pode <b>importar</b> uma versão a partir de uma pasta que tenha o <code>jasperreports-X.Y.Z.jar</code>
+e suas dependências (por exemplo, a pasta do visualizador de relatórios do seu sistema).</p>
+<p class="cuidado">Relatórios no formato do JasperReports 7 podem ser editados na aba XML, mas o designer visual ainda trabalha só com o formato 6.x.</p>
+
+<h2><a name="atalhos"></a>9. Atalhos de teclado</h2>
+<table border="0">
+<tr><th>Ctrl+N / Ctrl+O / Ctrl+S</th><td>Novo / Abrir / Salvar</td></tr>
+<tr><th>Ctrl+Shift+S</th><td>Salvar como</td></tr>
+<tr><th>Ctrl+Z / Ctrl+Y</th><td>Desfazer / Refazer</td></tr>
+<tr><th>Ctrl+D</th><td>Duplicar o elemento selecionado</td></tr>
+<tr><th>Delete</th><td>Excluir o elemento selecionado</td></tr>
+<tr><th>Setas / Shift+setas</th><td>Mover 1 / 10 pontos</td></tr>
+<tr><th>Esc</th><td>Cancelar a ferramenta ou limpar a seleção</td></tr>
+<tr><th>Ctrl+= / Ctrl+- / Ctrl+0</th><td>Aumentar zoom / Diminuir zoom / Tamanho real</td></tr>
+<tr><th>F5</th><td>Alternar entre Designer e Prévia</td></tr>
+<tr><th>F9</th><td>Compilar</td></tr>
+<tr><th>F1</th><td>Esta ajuda</td></tr>
+</table>
+
+<h2><a name="duvidas"></a>10. Dúvidas comuns</h2>
+<h3>"Element bottom reaches outside band area"</h3>
+<p>Algum elemento passa da altura da seção. O JasperLivre aumenta a seção automaticamente ao mover elementos; se o erro aparecer, aumente a altura da seção indicada.</p>
+<h3>"Field not found" / "Parameter not found"</h3>
+<p>Uma expressão usa um campo ou parâmetro que não existe. Crie-o no painel Dados ou corrija o nome (maiúsculas e minúsculas fazem diferença).</p>
+<h3>O sistema não abre o .jasper novo</h3>
+<p>Provavelmente a versão usada para compilar é diferente da versão do sistema. Compile com a mesma versão do <code>jasperreports-X.Y.Z.jar</code> do sistema.</p>
+<h3>Onde ficam as versões importadas?</h3>
+<p>Na pasta do usuário: <code>%APPDATA%\JasperLivre</code> no Windows e <code>~/.config/jasperlivre</code> no Linux.</p>
+
+<p style="margin-top:30px;color:#8792A0">JasperLivre é software livre (licença MIT). JasperReports® é marca de seus respectivos donos;
+a biblioteca JasperReports é distribuída sob a licença LGPL.</p>
+</body>
+</html>

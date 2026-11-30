@@ -1,0 +1,4 @@
+# Versões do JasperReports incluídas nos instaladores (uma por linha).
+# Outras versões podem ser importadas pelo próprio programa (Compilar → Gerenciar versões).
+6.21.3
+6.20.0
