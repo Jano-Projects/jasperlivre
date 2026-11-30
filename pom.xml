@@ -11,6 +11,9 @@
     <description>Editor livre de relatórios JasperReports (.jrxml → .jasper)</description>
     <licenses><license><name>MIT</name></license></licenses>
 
+    <!-- A versão oficial do programa fica no arquivo VERSAO (fonte única).
+         Este pom serve para abrir o projeto em IDEs; os instaladores usam ferramentas/compilar.sh. -->
+
     <!-- O editor não depende do JasperReports em tempo de compilação: as versões da biblioteca
          ficam em pastas separadas e são carregadas só na hora de compilar o relatório. -->
     <properties>

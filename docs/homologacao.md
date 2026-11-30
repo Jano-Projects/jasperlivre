@@ -1,0 +1,55 @@
+# Homologação por plataforma
+
+Cada versão do JasperLivre é conferida de dois jeitos que se completam: o automático confere os
+instaladores antes de qualquer publicação, e o manual confere o que só uma pessoa vê (o ícone,
+a janela abrindo, um relatório real do dia a dia).
+
+## Automática (GitHub Actions)
+
+O workflow [Lançamento](../.github/workflows/lancamento.yml) monta os instaladores e, **antes de
+publicar**, confere cada um. Se alguma plataforma falhar, a versão não é publicada.
+
+| Plataforma | Máquina | O que é conferido |
+|---|---|---|
+| Testes | `ubuntu-22.04` | modelo do relatório, interface numa tela virtual e compilação real dos relatórios de teste com cada versão do JasperReports |
+| Programa instalado | `ubuntu-22.04` | o `.deb` instala; `--versao` bate com o arquivo `VERSAO`; a interface abre com o **Java instalado** numa tela virtual, sem exceções |
+| Debian (estável) | `debian:stable` | o `.deb` instala; programa, Java embutido, ícone e versões do JasperReports em `/opt/jasperlivre`; atalho do menu sem terminal e com o `.jrxml` associado; versão certa; **compila um relatório** com o Java e as bibliotecas instaladas, em cada versão; a remoção apaga o programa |
+| Ubuntu (LTS) | `ubuntu:latest` | o mesmo, com o `.deb` |
+| Ubuntu (mais recente) | `ubuntu:rolling` | o mesmo, com o `.deb` |
+| Fedora (mais recente) | `fedora:latest` | o mesmo, com o `.rpm` |
+| Windows | `windows-2022` | o aplicativo que vai dentro do instalador tem `JasperLivre.exe`, Java e editor; versão certa; **compila um relatório** com o Java embutido, em cada versão do JasperReports |
+
+No Windows, a instalação do `.exe` em si (assistente, atalhos e desinstalação) fica no roteiro manual abaixo.
+
+A cada envio para a `main` e em cada pull request, o workflow [Testes](../.github/workflows/testes.yml)
+roda as três etapas de `ferramentas/testar.sh`.
+
+Para homologar sem publicar: aba **Actions › Lançamento › Run workflow**. O resumo da execução
+traz uma linha por plataforma, e os instaladores ficam em *Artifacts*.
+
+## Manual: roteiro
+
+Para cada versão publicada, em cada sistema disponível (máquina real ou virtual). Marque o que
+funcionou e anote o que não funcionou.
+
+### Instalação
+
+- [ ] O instalador abre com dois cliques (no Windows, o SmartScreen pode avisar: *Mais informações › Executar assim mesmo*).
+- [ ] No Windows, pede permissão de administrador e oferece a pasta de instalação e o atalho na Área de Trabalho.
+- [ ] O JasperLivre aparece no menu de aplicativos (e na Área de Trabalho, no Windows), **com o ícone**.
+- [ ] Dois cliques num arquivo `.jrxml` abrem o JasperLivre com ele.
+
+### Uso
+
+- [ ] Abrir um relatório real, de preferência um que já está em produção.
+- [ ] A versão do JasperReports certa aparece selecionada (mensagem na área *Mensagens*).
+- [ ] Mover um elemento, mudar uma fonte, criar um campo, desfazer e refazer.
+- [ ] Trocar para paisagem em *Relatório › Configurar página* e conferir a prévia (F5).
+- [ ] Salvar (Ctrl+S): o `.jasper` é gerado ao lado do `.jrxml`.
+- [ ] **O sistema que imprime** (ERP ou visualizador) abre o `.jasper` novo e imprime certo.
+- [ ] Importar uma versão em *Compilar › Gerenciar versões*, a partir da pasta de bibliotecas do sistema.
+
+### Remoção
+
+- [ ] Windows: *Configurações › Aplicativos › JasperLivre › Desinstalar* remove o programa e os atalhos.
+- [ ] Linux: `sudo apt remove jasperlivre` ou `sudo dnf remove jasperlivre` remove o programa e o item do menu.

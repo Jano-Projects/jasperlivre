@@ -1,0 +1,65 @@
+# Arquitetura
+
+O JasperLivre é um programa Java 17 com interface **Swing** e **nenhuma dependência** em tempo de compilação.
+O JasperReports não faz parte do editor: cada versão da biblioteca fica numa pasta própria e só é
+carregada na hora de compilar um relatório, numa JVM separada.
+
+```
+                    ┌────────────────────── JasperLivre (Swing) ──────────────────────┐
+ relatorio.jrxml ──►│ Relatorio (DOM do .jrxml + desfazer/refazer)                    │
+                    │   ▲            ▲                 ▲                ▲             │
+                    │ Designer   PainelPropriedades  PainelDados     aba XML          │
+                    │ (folha,    (fonte, posição,    (SQL, campos,   (texto, sempre    │
+                    │  prévia)    cores, formato)     parâmetros)     sincronizado)    │
+                    └──────────────────────────────┬──────────────────────────────────┘
+                                                   │ salvar + compilar
+                                                   ▼
+             java -cp "jasperreports/6.21.3/*:jasperlivre.jar" App --compilar entrada.jrxml saida.jasper
+                                                   │   (JVM separada, só com a versão escolhida)
+                                                   ▼
+                                     JasperCompileManager.compileReportToFile  →  relatorio.jasper
+```
+
+## O modelo: `Relatorio`
+
+O `.jrxml` é lido como **DOM** (XML em árvore). Todas as telas leem e alteram essa mesma árvore,
+o que traz três vantagens:
+
+- **Nada se perde.** Tudo o que o editor não conhece (componentes, estilos, sub-relatórios, propriedades do Jaspersoft Studio) continua no arquivo, intacto.
+- **Desfazer simples.** Antes de cada alteração, o XML inteiro vai para uma pilha (até 100 passos). Alterações seguidas do mesmo campo, como girar um *spinner*, viram um passo só.
+- **Ordem do schema garantida.** O JRXML exige uma ordem fixa dos elementos (por exemplo, `parameter` antes de `queryString`, antes de `field`, antes de `title`). O `Relatorio` insere cada elemento novo na posição certa.
+
+Ao gravar, os espaços em branco entre elementos são refeitos e o XML sai indentado. Os textos e as
+expressões continuam em `CDATA`. Os atributos ficam em ordem alfabética, porque o DOM não guarda a
+ordem original. O conteúdo não muda, mas o primeiro diff de um arquivo vindo do Studio fica maior.
+
+## O designer
+
+O `Designer` desenha a folha em **tamanho real**: 100% de zoom equivale a 96 pontos de tela por polegada,
+e o JRXML usa 72 pontos por polegada. As seções (faixas) são empilhadas na ordem de impressão:
+
+```
+título → cabeçalho da página → cabeçalho da coluna → cabeçalhos dos grupos → detalhe
+       → rodapés dos grupos (ordem inversa) → rodapé da coluna → rodapé da página → resumo
+```
+
+- **Mover entre seções**: ao soltar um elemento, o centro dele decide a seção de destino, e o `y` é recalculado.
+- **A seção cresce sozinha** quando um elemento passa do limite de baixo, evitando o erro *element bottom reaches outside band area*.
+- **Elementos fora da largura útil** ficam com contorno vermelho, porque o JasperReports recusaria compilar.
+- **Prévia**: monta uma página com título, cabeçalhos, o detalhe repetido até a área disponível e o rodapé da página no fim da folha. As expressões viram valores legíveis (`$F{NOME}` → `‹NOME›`, `$V{PAGE_NUMBER}` → `1`).
+- Formato 7 do JasperReports (`<element kind="…">`): o designer mostra um aviso, e a edição é feita na aba XML.
+
+## A compilação: `Compilador`
+
+1. **Onde estão as versões.** Pastas `jasperreports/<versão>/` ao lado da pasta do programa (nos instaladores), em `build/conteudo/jasperreports/` (em desenvolvimento) e na pasta do usuário (versões importadas).
+2. **Qual usar.** A que o usuário escolher na barra. Ao abrir um arquivo, o editor lê o comentário `JasperReports Library version X` (escrito pelo Studio e pelo JasperLivre) e seleciona a mesma versão, se estiver instalada.
+3. **Como compilar.** O editor executa o **Java embutido** com `-cp "<pasta da versão>/*:jasperlivre.jar"` e o modo `--compilar`, que chama `JasperCompileManager.compileReportToFile` por **reflexão**. Por isso o mesmo código serve para 6.x e 7.x, e versões diferentes nunca se misturam no mesmo processo.
+4. **Importar uma versão** copia todos os `.jar` da pasta onde estiver o `jasperreports-X.Y.Z.jar`, por exemplo a pasta do visualizador de relatórios do seu ERP.
+
+## Instaladores
+
+Gerados pelo `jpackage` do JDK:
+
+- `jlink` monta um **Java reduzido** com os módulos de [`empacotar/modulos-java.txt`](../empacotar/modulos-java.txt): o Java SE completo, mais o compilador, o suporte a locais (datas e números em português) e conjuntos de caracteres.
+- O editor (`jasperlivre.jar`) é o único item no *classpath* do programa. As versões do JasperReports entram como **conteúdo extra** (`--app-content`), fora do classpath.
+- Linux: `/opt/jasperlivre`, atalho no menu e `.jrxml` associado. Windows: *Arquivos de Programas*, para todos os usuários, com atalhos no Menu Iniciar e na Área de Trabalho.

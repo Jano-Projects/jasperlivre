@@ -1,0 +1,38 @@
+# Histórico de versões
+
+## 0.2.1 — 2026-11-30
+
+### Correções
+- **Criar campos a partir do SELECT** parava no primeiro `FROM`: com uma subconsulta na lista de colunas (`(select max(x) from t) maior`), só a primeira coluna era encontrada. Agora o `FROM` principal é procurado fora dos parênteses.
+- **Mensagens da compilação com acento**: a saída do compilador chegava com `?` no lugar de letras acentuadas em sistemas que não usam UTF-8 por padrão.
+
+### Repositório
+- Estrutura no padrão do Projeto Jano: `empacotar/` (instaladores), `ferramentas/` (compilar, baixar o JasperReports, testar, notas da versão, configurar o GitHub), `testes/` e `docs/`.
+- A versão do programa vem do arquivo `VERSAO`, e o `--versao` mostra a versão instalada.
+- **Testes automáticos** a cada envio: modelo do relatório (ler, editar, desfazer e gravar), interface aberta numa tela virtual, e **compilação real** dos relatórios de exemplo e dos gerados pelos testes com cada versão do JasperReports incluída nos instaladores.
+- **Homologação antes de publicar**: os pacotes são instalados em Debian, Ubuntu e Fedora limpos, que compilam um relatório com o Java e as bibliotecas instaladas e depois desinstalam o programa. No Windows, o aplicativo do instalador é conferido e compila o mesmo relatório. A página de Releases traz as notas desta lista e o `SHA256SUMS.txt`.
+- README, documentação (arquitetura, desenvolvimento e homologação), capturas de tela, modelos de issue e de pull request, política de segurança, como contribuir, código de conduta e atualização mensal das *actions* pelo Dependabot.
+
+## 0.2.0 — 2026-11-30
+
+Primeira versão pública.
+
+### O editor
+- **Designer no formato da página**: a folha no tamanho real (A4, A3, A5, Carta, Ofício ou personalizado), em retrato ou paisagem, com margens, réguas em centímetros e as seções empilhadas como no Crystal Reports, inclusive cabeçalhos e rodapés de grupo.
+- **Prévia da página**: título, cabeçalhos, o detalhe repetido até encher a folha e o rodapé no fim, com dados fictícios.
+- **Elementos**: texto fixo, campo (expressão), linha e retângulo. Arrastar, redimensionar pelas alças, mover entre seções e ajustar com as setas. A seção cresce sozinha quando um elemento passa do limite.
+- **Propriedades**: fonte, estilo, alinhamento, cores, fundo, borda, formato de números e datas, "esticar se não couber" e "em branco quando nulo".
+- **Dados**: consulta SQL, campos, parâmetros e variáveis. Dois cliques num campo criam a coluna no detalhe e o título no cabeçalho.
+- **Aba XML** sincronizada com o designer, com números de linha.
+- **Compilar** com a versão escolhida do JasperReports, numa JVM separada. Ao abrir um relatório, a versão registrada no cabeçalho do `.jrxml` é selecionada sozinha. Outras versões podem ser importadas da pasta do seu sistema.
+- Desfazer e refazer, arquivos recentes, arrastar e soltar, ajuda completa (F1) e dicas em todos os botões.
+
+### Instalação
+- Instaladores para **Windows** (.exe), **Debian/Ubuntu** (.deb) e **Fedora** (.rpm), com o Java e o JasperReports 6.21.3 e 6.20.0 embutidos. Instalam para todos os usuários, criam atalhos no menu (e na Área de Trabalho, no Windows) e associam os arquivos `.jrxml` ao programa.
+
+### Como chegamos aqui
+
+- **Pergunta de partida**: dá para editar e recompilar um `.jrxml` só com ferramentas livres, sabendo que o Jaspersoft Studio fechou o código na 6.21? Sim: a biblioteca JasperReports continua LGPL.
+- **Compilador de linha de comando** — um programa de um arquivo só que chama o `JasperCompileManager` com a versão certa da biblioteca.
+- **Primeiro editor** — abas de texto e visual, com instalador que baixava Java e bibliotecas na máquina do usuário.
+- **Editor no formato da página** — folha em tamanho real, réguas, propriedades, dados, prévia, ajuda e instaladores nativos com tudo embutido.

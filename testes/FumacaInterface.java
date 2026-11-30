@@ -1,0 +1,91 @@
+import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import javax.swing.*;
+
+/**
+ * Teste de fumaça da interface: abre o JasperLivre com um relatório, desenha o designer,
+ * seleciona um elemento, liga a prévia, abre a aba XML e a ajuda. Qualquer exceção reprova.
+ * Precisa de tela (no CI, roda com xvfb-run).
+ */
+public class FumacaInterface {
+
+    private static final List<Throwable> erros = new ArrayList<>();
+
+    public static void main(String[] args) throws Exception {
+        Thread.setDefaultUncaughtExceptionHandler((t, e) -> { synchronized (erros) { erros.add(e); } });
+        System.setProperty("java.util.prefs.userRoot", Path.of("build/testes/prefs").toAbsolutePath().toString());
+        jano.jasperlivre.App.main(new String[]{"testes/relatorios/pedidos.jrxml"});
+
+        JFrame janela = esperarJanela();
+        passo("título mostra o arquivo", () -> janela.getTitle().contains("pedidos.jrxml"));
+
+        Object designer = campo(janela, "designer");
+        jano.jasperlivre.Relatorio rel = (jano.jasperlivre.Relatorio) campo(janela, "rel");
+        passo("relatório carregado no designer", () -> rel != null && rel.faixas().size() == 7);
+        passo("desenhar o designer", () -> desenhar((JComponent) designer));
+        passo("selecionar um elemento", () -> {
+            ((jano.jasperlivre.Designer) designer).selecionar(
+                jano.jasperlivre.Relatorio.elementos(rel.bandaDaSecao("detail")).get(0));
+            return desenhar((JComponent) designer);
+        });
+        passo("prévia da página", () -> { chamar(janela, "alternarPrevia", true); return desenhar((JComponent) designer); });
+        passo("voltar ao designer", () -> { chamar(janela, "alternarPrevia", false); return true; });
+        passo("aba XML", () -> { ((JTabbedPane) campo(janela, "abas")).setSelectedIndex(1); return true; });
+        passo("voltar para o designer", () -> { ((JTabbedPane) campo(janela, "abas")).setSelectedIndex(0); return true; });
+        passo("ajuda", () -> { jano.jasperlivre.Ajuda.mostrar(janela, "atalhos"); return true; });
+
+        Thread.sleep(1500);
+        SwingUtilities.invokeAndWait(() -> { });
+        synchronized (erros) {
+            for (Throwable e : erros) { System.out.println("  ✘ exceção: " + e); e.printStackTrace(System.out); }
+            System.out.println(erros.isEmpty() ? "\nInterface sem erros." : "\nA interface lançou exceções.");
+            System.exit(erros.isEmpty() ? 0 : 1);
+        }
+    }
+
+    interface Passo { boolean executar() throws Exception; }
+
+    private static void passo(String nome, Passo p) throws Exception {
+        boolean[] ok = {false};
+        SwingUtilities.invokeAndWait(() -> {
+            try { ok[0] = p.executar(); } catch (Exception e) { synchronized (erros) { erros.add(e); } }
+        });
+        System.out.println((ok[0] ? "  ✓ " : "  ✘ ") + nome);
+        if (!ok[0]) synchronized (erros) { erros.add(new AssertionError(nome)); }
+    }
+
+    private static JFrame esperarJanela() throws InterruptedException {
+        for (int i = 0; i < 100; i++) {
+            for (Frame f : Frame.getFrames()) if (f instanceof JFrame && f.isShowing()) { Thread.sleep(800); return (JFrame) f; }
+            Thread.sleep(100);
+        }
+        throw new IllegalStateException("a janela não abriu");
+    }
+
+    private static boolean desenhar(JComponent c) {
+        Dimension d = c.getPreferredSize();
+        BufferedImage img = new BufferedImage(Math.max(1, d.width), Math.max(1, d.height), BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = img.createGraphics();
+        c.setSize(d);
+        c.paint(g);
+        g.dispose();
+        return img.getRGB(d.width / 2, d.height / 2) != 0;
+    }
+
+    private static Object campo(Object o, String nome) throws Exception {
+        Field f = o.getClass().getDeclaredField(nome);
+        f.setAccessible(true);
+        return f.get(o);
+    }
+
+    private static void chamar(Object o, String nome, boolean valor) throws Exception {
+        Method m = o.getClass().getDeclaredMethod(nome, boolean.class);
+        m.setAccessible(true);
+        m.invoke(o, valor);
+    }
+}

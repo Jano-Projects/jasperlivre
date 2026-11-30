@@ -1,0 +1,78 @@
+# Desenvolvimento
+
+## Requisitos
+
+| Para | Precisa de |
+|---|---|
+| Compilar e rodar o editor | JDK 17 ou mais novo |
+| Baixar as versões do JasperReports | Maven 3.6+ e internet |
+| Testar a interface sem tela | `xvfb-run` (pacote `xvfb`) |
+| Gerar os pacotes Linux | JDK 21+, `fakeroot` (.deb) e `rpm` (.rpm) |
+| Gerar o instalador do Windows | JDK 21+ e WiX Toolset 3 (no Windows) |
+
+No Debian/Ubuntu: `sudo apt install openjdk-21-jdk maven xvfb fakeroot rpm`.
+
+## Compilar e abrir
+
+```bash
+bash ferramentas/compilar.sh                 # gera build/entrada/jasperlivre.jar
+bash ferramentas/baixar-jasperreports.sh     # uma vez: versões em build/conteudo/jasperreports/
+java -jar build/entrada/jasperlivre.jar testes/relatorios/pedidos.jrxml
+```
+
+Também dá para abrir o `pom.xml` numa IDE (IntelliJ, Eclipse, VS Code) e rodar `jano.jasperlivre.App`.
+Nesse caso a versão aparece como `dev`, porque o `versao.txt` é gerado pelo `compilar.sh` a partir do arquivo `VERSAO`.
+
+## Testar
+
+```bash
+bash ferramentas/testar.sh
+```
+
+| Etapa | O que confere |
+|---|---|
+| 1. Modelo | `testes/TestesModelo.java`: ler, editar, desfazer e gravar `.jrxml`; ordem do schema; seções, grupos, campos e consulta. Grava `build/testes/*.jrxml` |
+| 2. Interface | `testes/FumacaInterface.java`: abre a janela com um relatório, desenha o designer, seleciona um elemento, liga a prévia, abre a aba XML e a ajuda. Qualquer exceção reprova |
+| 3. Compilação real | Compila `testes/relatorios/*.jrxml` e os gerados na etapa 1 com **cada versão** do JasperReports baixada |
+
+Ao achar um relatório que o editor não trata bem, coloque uma cópia **sem dados sensíveis** em `testes/relatorios/`. Ele passa a ser compilado em todos os testes.
+
+## Empacotar
+
+```bash
+bash empacotar/linux.sh                                       # saida/*.deb e saida/*.rpm
+powershell -ExecutionPolicy Bypass -File empacotar\windows.ps1  # saida\JasperLivre-X.Y.Z-instalador-windows.exe
+```
+
+As versões do JasperReports incluídas estão em [`empacotar/versoes-jasperreports.txt`](../empacotar/versoes-jasperreports.txt), uma por linha.
+
+## Publicar uma versão
+
+1. Atualize o arquivo `VERSAO` (ex.: `0.3.0`).
+2. Escreva a seção `## 0.3.0 — data` no `CHANGELOG.md`. Ela vira o texto da página de Releases. Para conferir: `python3 ferramentas/notas-da-versao.py`.
+3. Commit, tag e envio:
+   ```bash
+   git commit -am "JasperLivre 0.3.0"
+   git tag v0.3.0
+   git push && git push origin v0.3.0
+   ```
+4. O workflow **Lançamento** testa, gera os instaladores, homologa em Debian, Ubuntu, Fedora e Windows e só então publica. Acompanhe com `gh run watch`.
+
+Se a tag não bater com o arquivo `VERSAO`, o lançamento para no primeiro passo.
+
+## Configurar o repositório no GitHub
+
+Uma vez, ou sempre que quiser reaplicar: descrição, tópicos, só *squash merge*, proteção da `main` e das tags, segurança (Dependabot, varredura de segredos, CodeQL, aviso em sigilo) e rótulos.
+
+```bash
+bash ferramentas/configurar-github.sh
+```
+
+## Onde ficam os dados do usuário
+
+| O quê | Windows | Linux |
+|---|---|---|
+| Programa | `C:\Program Files\JasperLivre` | `/opt/jasperlivre` |
+| Versões do JasperReports do instalador | `C:\Program Files\JasperLivre\jasperreports` (ou dentro de `app`) | `/opt/jasperlivre/lib/jasperreports` |
+| Versões importadas | `%APPDATA%\JasperLivre\jasperreports` | `~/.config/jasperlivre/jasperreports` |
+| Preferências (janela, zoom, recentes, versão escolhida) | Registro: `HKCU\Software\JavaSoft\Prefs\jano\jasperlivre` | `~/.java/.userPrefs/jano/jasperlivre` |

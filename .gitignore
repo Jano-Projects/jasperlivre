@@ -1,7 +1,9 @@
 build/
+saida/
 dist/
 target/
 *.class
+*.jasper
 .idea/
 .vscode/
 *.iml

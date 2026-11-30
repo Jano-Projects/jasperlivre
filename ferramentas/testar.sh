@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Roda os testes do JasperLivre:
+#   1. testes do modelo (ler, editar, desfazer e gravar .jrxml)                 — sempre
+#   2. fumaça da interface: abre a janela, o designer e a prévia               — se houver tela (ou xvfb-run)
+#   3. compilação real: os .jrxml de testes/relatorios e os gerados no passo 1
+#      são compilados com cada versão do JasperReports de build/conteudo/      — se as versões estiverem baixadas
+#
+# Uso: bash ferramentas/testar.sh
+#      (antes, para o passo 3: bash ferramentas/baixar-jasperreports.sh)
+set -euo pipefail
+RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$RAIZ"
+
+ok() { printf '\033[32m✓\033[0m %s\n' "$1"; }
+etapa() { printf '\n\033[1m%s\033[0m\n' "$1"; }
+
+etapa "Compilar"
+bash ferramentas/compilar.sh
+rm -rf build/testes && mkdir -p build/testes/classes
+javac -encoding UTF-8 --release 17 -cp build/entrada/jasperlivre.jar -d build/testes/classes testes/*.java
+CP="build/entrada/jasperlivre.jar:build/testes/classes"
+
+etapa "1. Modelo do relatório"
+java -Dstdout.encoding=UTF-8 -Djava.awt.headless=true -cp "$CP" TestesModelo
+
+etapa "2. Interface"
+if [ -n "${DISPLAY:-}" ]; then
+  java -Dstdout.encoding=UTF-8 -cp "$CP" FumacaInterface
+elif command -v xvfb-run >/dev/null; then
+  xvfb-run -a -s "-screen 0 1440x900x24" java -Dstdout.encoding=UTF-8 -cp "$CP" FumacaInterface
+else
+  echo "  (pulado: sem tela e sem xvfb-run)"
+fi
+
+etapa "3. Compilação com o JasperReports"
+VERSOES_DIR="build/conteudo/jasperreports"
+if ! ls "$VERSOES_DIR"/*/jasperreports-*.jar >/dev/null 2>&1; then
+  echo "  (pulado: rode antes  bash ferramentas/baixar-jasperreports.sh)"
+  exit 0
+fi
+for dir in "$VERSOES_DIR"/*/; do
+  v="$(basename "$dir")"
+  for jrxml in testes/relatorios/*.jrxml build/testes/*.jrxml; do
+    saida="build/testes/$(basename "${jrxml%.jrxml}")-$v.jasper"
+    java -Djava.awt.headless=true -cp "$dir*:build/entrada/jasperlivre.jar" jano.jasperlivre.App --compilar "$jrxml" "$saida" >/dev/null \
+      || { echo "  ✘ $jrxml não compilou com JasperReports $v:"; java -cp "$dir*:build/entrada/jasperlivre.jar" jano.jasperlivre.App --compilar "$jrxml" "$saida"; exit 1; }
+    [ -s "$saida" ] || { echo "  ✘ $saida não foi gerado"; exit 1; }
+    ok "$(basename "$jrxml") → .jasper com JasperReports $v"
+  done
+done

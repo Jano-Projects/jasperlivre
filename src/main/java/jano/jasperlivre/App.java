@@ -10,15 +10,26 @@ import javax.swing.*;
  * JasperLivre — editor livre de relatórios JasperReports.
  * Uso: jasperlivre [arquivo.jrxml]
  * Modo interno de compilação: --compilar entrada.jrxml saida.jasper (com a versão do JasperReports no classpath).
+ * Versão instalada: --versao
  */
 public final class App {
 
-    public static final String VERSAO = "0.2.0";
+    /** Versão do programa: vem do arquivo VERSAO, gravado em versao.txt na compilação (ferramentas/compilar.sh). */
+    public static final String VERSAO = lerVersao();
+
+    private static String lerVersao() {
+        try (java.io.InputStream in = App.class.getResourceAsStream("versao.txt")) {
+            return in == null ? "dev" : new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).trim();
+        } catch (java.io.IOException e) {
+            return "dev";
+        }
+    }
 
     private App() {}
 
     public static void main(String[] args) {
         if (args.length == 3 && args[0].equals("--compilar")) { Compilador.compilarAqui(args[1], args[2]); return; }
+        if (args.length == 1 && args[0].equals("--versao")) { System.out.println(VERSAO); return; }
         System.setProperty("awt.useSystemAAFontSettings", "lcd");
         System.setProperty("swing.aatext", "true");
         SwingUtilities.invokeLater(() -> {

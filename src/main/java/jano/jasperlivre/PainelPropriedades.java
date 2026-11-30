@@ -59,13 +59,16 @@ public class PainelPropriedades extends JPanel {
         secao("Página");
         texto(String.format("%s · %s", nomePapel(rel.larguraPagina(), rel.alturaPagina()), rel.paisagem() ? "Paisagem" : "Retrato"));
         texto(String.format("%.0f × %.0f mm", rel.larguraPagina() / Designer.MM, rel.alturaPagina() / Designer.MM));
-        texto(String.format("Margens: %.0f / %.0f / %.0f / %.0f mm (esq./dir./sup./inf.)", rel.margem("left") / Designer.MM,
+        texto(String.format("Margens: %.0f · %.0f · %.0f · %.0f mm", rel.margem("left") / Designer.MM,
             rel.margem("right") / Designer.MM, rel.margem("top") / Designer.MM, rel.margem("bottom") / Designer.MM));
+        texto("(esquerda · direita · superior · inferior)");
         JButton b = new JButton("Configurar página…", Icones.de("pagina", 16));
         b.addActionListener(e -> configurarPagina.run());
         largo(b);
         secao("Conteúdo");
-        texto(rel.campos().size() + " campo(s), " + rel.parametros().size() + " parâmetro(s), " + rel.variaveis().size() + " variável(is)");
+        texto(rel.campos().size() + " campo(s)");
+        texto(rel.parametros().size() + " parâmetro(s)");
+        texto(rel.variaveis().size() + " variável(is)");
         texto(rel.consulta().isBlank() ? "Sem consulta SQL" : "Com consulta SQL");
         dica("Dica: clique numa seção (à esquerda da folha) ou em um elemento para editar as propriedades dele.");
     }
@@ -206,10 +209,10 @@ public class PainelPropriedades extends JPanel {
         largo(l);
     }
 
-    private void texto(String s) { largo(new JLabel("<html><div style='width:220px'>" + s + "</div></html>")); }
+    private void texto(String s) { largo(new JLabel("<html><div style='width:190px'>" + s + "</div></html>")); }
 
     private void dica(String s) {
-        JLabel l = new JLabel("<html><div style='width:230px'>" + s + "</div></html>");
+        JLabel l = new JLabel("<html><div style='width:190px'>" + s + "</div></html>");
         l.setForeground(new Color(0x5F6B78));
         l.setFont(l.getFont().deriveFont(11.5f));
         l.setBorder(new EmptyBorder(6, 0, 6, 0));

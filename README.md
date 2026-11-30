@@ -1,85 +1,186 @@
+<div align="center">
+
+<img src="empacotar/icone/jasperlivre.png" width="112" alt="Ícone do JasperLivre: uma folha de relatório azul">
+
 # JasperLivre
 
-Editor **livre e gratuito** de relatórios **JasperReports**: abre, edita (visualmente ou em XML) e **compila** arquivos `.jrxml` em `.jasper`, com a mesma versão da biblioteca usada pelo seu sistema.
+**Editor livre de relatórios JasperReports.**
 
-Feito para quem precisa manter relatórios Jasper sem depender do Jaspersoft Studio, que deixou de ter o código aberto a partir da versão 6.21.
+Edita o `.jrxml` **no formato da página impressa**, como no Crystal Reports,
+e compila o `.jasper` com **a mesma versão da biblioteca usada pelo seu sistema**.
 
-## Instalação
+[![Testes](https://github.com/Jano-Projects/jasperlivre/actions/workflows/testes.yml/badge.svg)](https://github.com/Jano-Projects/jasperlivre/actions/workflows/testes.yml)
+[![Lançamento](https://github.com/Jano-Projects/jasperlivre/actions/workflows/lancamento.yml/badge.svg)](https://github.com/Jano-Projects/jasperlivre/actions/workflows/lancamento.yml)
+[![Versão](https://img.shields.io/github/v/release/Jano-Projects/jasperlivre?label=vers%C3%A3o&color=2f6fb2)](https://github.com/Jano-Projects/jasperlivre/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/Jano-Projects/jasperlivre/total?label=downloads&color=1c2b33)](https://github.com/Jano-Projects/jasperlivre/releases)
+![Plataformas](https://img.shields.io/badge/plataformas-Windows%20%7C%20Debian%20%7C%20Ubuntu%20%7C%20Fedora-6b7280)
+![Java](https://img.shields.io/badge/Java-17%2B%20(embutido)-ED8B00?logo=openjdk&logoColor=white)
+![Offline](https://img.shields.io/badge/execu%C3%A7%C3%A3o-100%25%20offline-0e6b5a)
+[![Licença: MIT](https://img.shields.io/badge/licen%C3%A7a-MIT-2f6fb2)](LICENSE)
 
-Baixe **um único arquivo** na página de [Releases](../../releases) e execute:
+[**Baixar**](https://github.com/Jano-Projects/jasperlivre/releases/latest) · [Como usar](#como-usar) · [Como funciona](docs/arquitetura.md) · [Desenvolver](docs/desenvolvimento.md)
 
-| Sistema | Arquivo | Como instalar |
-|---|---|---|
-| Windows 10/11 | `JasperLivre-X.Y.Z.exe` | Dois cliques. Instala para todos os usuários em *Arquivos de Programas*, com atalho no Menu Iniciar e na Área de Trabalho. |
-| Debian, Ubuntu, Mint | `jasperlivre_X.Y.Z_amd64.deb` | `sudo apt install ./jasperlivre_X.Y.Z_amd64.deb` |
-| Fedora, openSUSE, RHEL | `jasperlivre-X.Y.Z-1.x86_64.rpm` | `sudo dnf install ./jasperlivre-X.Y.Z-1.x86_64.rpm` |
+<img src="docs/capturas/designer.png" width="760" alt="O designer do JasperLivre: a folha A4 com as seções Título, Cabeçalho da coluna, grupo, Detalhe, Rodapé e Resumo, um campo selecionado e o painel de propriedades">
 
-O instalador já traz **tudo** de que o programa precisa: o Java, o compilador e as versões do JasperReports listadas em [`empacotamento/versoes.txt`](empacotamento/versoes.txt). Não é preciso instalar nada antes. No Linux, o programa fica em `/opt/jasperlivre` e aparece no menu de aplicativos. Nos dois sistemas, os arquivos `.jrxml` passam a abrir com o JasperLivre.
+</div>
+
+---
+
+## Sumário
+
+- [A ideia](#a-ideia) · [O que ele faz](#o-que-ele-faz) · [Como instalar](#como-instalar) · [Como usar](#como-usar)
+- [Versões do JasperReports](#versões-do-jasperreports) · [Como funciona](#como-funciona) · [Estrutura do repositório](#estrutura-do-repositório)
+- [Desenvolver](#desenvolver) · [Documentação](#documentação) · [Autor](#autor) · [Licença](#licença)
+
+---
+
+## A ideia
+
+Muitos ERPs e sistemas internos imprimem com **JasperReports**: o relatório é um `.jrxml` (o fonte, em XML)
+compilado num `.jasper`. A ferramenta oficial para editar esses arquivos, o Jaspersoft Studio, **fechou o código
+a partir da versão 6.21**. Já a biblioteca JasperReports continua livre (LGPL).
+
+O JasperLivre resolve o dia a dia de quem mantém esses relatórios: abrir o `.jrxml`, ajustar o layout vendo a
+página como ela vai sair na impressora e gerar o `.jasper` com **a mesma versão** que o sistema usa, para que
+ele abra sem surpresas. Tudo com software livre, rodando no seu computador.
 
 ## O que ele faz
 
-- **Designer no formato da página**: a folha aparece no tamanho real (A4, Carta, Ofício… em retrato ou paisagem), com margens, réguas em centímetros e as seções empilhadas como no Crystal Reports.
-- **Prévia da página**: mostra como uma página impressa vai ficar, com o detalhe repetido e o rodapé no fim da folha.
-- **Editar elementos**: textos, campos (expressões), linhas e retângulos. Dá para arrastar, redimensionar, mover entre seções, ajustar fonte, alinhamento, cores, bordas e formato de números e datas.
-- **Dados**: consulta SQL, campos, parâmetros e variáveis. Dois cliques num campo criam a coluna no relatório, e os campos podem ser gerados a partir do `SELECT`.
-- **XML**: o mesmo relatório em texto, sempre sincronizado com o designer.
-- **Compilar** (F9, ou automaticamente ao salvar) com a versão escolhida do JasperReports. Ao abrir um relatório, o programa detecta a versão com que ele foi criado.
-- **Importar versões**: use a pasta de bibliotecas do seu sistema (onde estiver o `jasperreports-X.Y.Z.jar`) para compilar exatamente com a mesma versão dele.
-- **Ajuda integrada** (F1), dicas em todos os botões, desfazer/refazer ilimitado.
+- **Página no formato de impressão**: a folha em tamanho real (A4, A3, A5, Carta, Ofício ou personalizado), **retrato ou paisagem**, com margens, réguas em centímetros e as seções empilhadas: título, cabeçalhos, grupos, detalhe, rodapés e resumo.
+- **Prévia da página** (F5): o detalhe repetido até encher a folha e o rodapé no fim, para ver o resultado antes de imprimir.
+- **Editar arrastando**: textos, campos, linhas e retângulos. Dá para mover entre seções e redimensionar pelas alças, e a seção cresce sozinha quando o elemento não cabe.
+- **Propriedades**: fonte, estilo, alinhamento, cores, borda e formato de números e datas (`#,##0.00`, `dd/MM/yyyy`), em milímetros.
+- **Dados**: consulta SQL, campos, parâmetros e variáveis. Dois cliques num campo criam a coluna, e os campos podem ser gerados a partir do `SELECT`.
+- **Aba XML** sempre sincronizada com o designer, para quem prefere editar o texto.
+- **Compilar** (F9, ou ao salvar) com a versão escolhida. Ao abrir, a versão com que o relatório foi feito é **selecionada sozinha**.
+- **Ajuda completa** (F1), dicas em todos os botões, desfazer e refazer.
 
-> O designer visual trabalha com o formato **JasperReports 6.x**. Relatórios no formato 7.x podem ser editados e compilados pela aba XML.
+<table>
+<tr>
+<td><img src="docs/capturas/previa-paisagem.png" alt="Prévia de uma página em paisagem, com o detalhe repetido e o rodapé no fim da folha"></td>
+<td><img src="docs/capturas/xml.png" alt="Aba XML com o mesmo relatório, com números de linha"></td>
+</tr>
+</table>
 
-## Gerar os instaladores
+## Como instalar
 
-Os instaladores são gerados automaticamente pelo GitHub Actions ([`.github/workflows/instaladores.yml`](.github/workflows/instaladores.yml)). Para publicar uma versão, crie uma tag:
+Baixe o instalador do seu sistema na [página de lançamentos](https://github.com/Jano-Projects/jasperlivre/releases/latest):
 
-```bash
-git tag v0.2.0 && git push origin v0.2.0
+| Sistema | Arquivo | Como instalar |
+|---|---|---|
+| **Windows 10/11** | `JasperLivre-…-instalador-windows.exe` | Dois cliques e siga as telas. Instala para todos os usuários, com atalhos no Menu Iniciar e na Área de Trabalho. |
+| **Debian / Ubuntu / Mint** | `jasperlivre_…_amd64.deb` | Dois cliques, ou `sudo apt install ./jasperlivre_…_amd64.deb` |
+| **Fedora** | `jasperlivre-…-1.x86_64.rpm` | Dois cliques, ou `sudo dnf install ./jasperlivre-…-1.x86_64.rpm` |
+
+O instalador traz **tudo**: o Java, o editor e as versões do JasperReports. Não é preciso instalar nada antes,
+e o programa funciona **sem internet**. Os arquivos `.jrxml` passam a abrir com o JasperLivre em dois cliques.
+
+## Como usar
+
+1. **Abra** o `.jrxml` (Ctrl+O, dois cliques no arquivo ou arrastando para a janela). Antes de mexer num relatório em produção, guarde uma cópia do `.jrxml` e do `.jasper`.
+2. **Edite** no designer: clique num elemento para ver as propriedades à direita, arraste para mover e use as alças para redimensionar. Para criar, escolha *Texto*, *Campo*, *Linha* ou *Retângulo* na barra e clique na folha.
+3. **Confira** na prévia (F5). Para mudar para paisagem: *Relatório › Configurar página*.
+4. **Salve** (Ctrl+S). Com *Compilar ao salvar* ligado, o `.jasper` é gerado ao lado do `.jrxml`.
+5. **Copie o `.jasper`** para o sistema que imprime o relatório.
+
+| Atalho | Faz |
+|---|---|
+| `Ctrl+S` / `F9` | Salvar / Compilar |
+| `F5` | Designer ↔ Prévia da página |
+| `Ctrl+Z` / `Ctrl+Y` | Desfazer / Refazer |
+| `Setas` / `Shift+Setas` | Mover 1 / 10 pontos |
+| `Ctrl+D` / `Delete` | Duplicar / Excluir |
+| `Ctrl+9` / `Ctrl+0` | Página inteira na janela / Tamanho real |
+| `F1` | Guia completo |
+
+## Versões do JasperReports
+
+O `.jasper` precisa ser compilado com a mesma versão (ou compatível) do JasperReports usada pelo sistema que
+imprime. Para descobrir qual é, procure o arquivo `jasperreports-X.Y.Z.jar` na pasta de instalação do sistema.
+
+- O instalador já traz as versões listadas em [`empacotar/versoes-jasperreports.txt`](empacotar/versoes-jasperreports.txt).
+- Qualquer outra pode ser **importada** em *Compilar › Gerenciar versões*, a partir da pasta onde está o `jasperreports-X.Y.Z.jar`. Todas as bibliotecas daquela pasta são copiadas.
+- O designer visual trabalha com o formato **6.x**. Relatórios no formato 7.x podem ser editados na aba XML e compilados com uma versão 7.x.
+
+## Como funciona
+
+```
+ relatorio.jrxml ──► modelo (XML em árvore) ◄── designer · propriedades · dados · aba XML
+                                │
+                                │ salvar + compilar
+                                ▼
+     Java embutido, numa JVM separada, só com a versão escolhida do JasperReports no classpath
+                                │
+                                ▼
+            JasperCompileManager.compileReportToFile ──► relatorio.jasper
 ```
 
-Também dá para gerar localmente. Isso exige JDK 21+ e Maven, e só quem gera o instalador precisa deles:
+- **Nada se perde**: o que o editor não conhece (estilos, componentes, sub-relatórios) continua intacto no arquivo.
+- **Versões isoladas**: cada versão do JasperReports fica numa pasta. Por isso várias convivem sem conflito, e o mesmo editor compila para 6.x e 7.x.
+- **Sem banco de dados**: o relatório guarda a consulta SQL, mas quem conecta no banco é o sistema que imprime.
 
-```bash
-# Linux (.deb e/ou .rpm) — requer fakeroot e/ou rpm-build
-./empacotamento/construir.sh
+Detalhes e decisões em [docs/arquitetura.md](docs/arquitetura.md).
 
-# Windows (.exe) — requer WiX Toolset
-powershell -ExecutionPolicy Bypass -File empacotamento\construir.ps1
-```
-
-## Desenvolvimento
-
-O editor não tem dependências: é Java 17+ com Swing.
-
-```bash
-mvn package
-java -jar target/jasperlivre.jar
-```
-
-Para compilar relatórios durante o desenvolvimento, coloque as versões do JasperReports em `build/conteudo/jasperreports/<versão>/`. O `construir.sh` já faz isso.
+## Estrutura do repositório
 
 ```
 src/main/java/jano/jasperlivre/
-  App.java                 ponto de entrada (e modo --compilar)
-  Janela.java              janela principal, menus, arquivos
-  Designer.java            área de desenho, réguas, prévia
-  Relatorio.java           modelo do .jrxml (DOM) + desfazer/refazer
-  PainelPropriedades.java  painel da direita
-  PainelDados.java         painel da esquerda (SQL, campos, parâmetros)
-  Compilador.java          versões do JasperReports e compilação
-  DialogoPagina.java       papel, orientação e margens
-  DialogoVersoes.java      importar/remover versões
-  Ajuda.java + ajuda.html  guia de uso
-  Icones.java              ícones vetoriais
-empacotamento/             scripts e arquivos dos instaladores
+├── App.java                  ponto de entrada (--compilar, --versao)
+├── Janela.java               janela principal: menus, barra, abas, arquivos
+├── Designer.java             a folha: seções, elementos, réguas, prévia
+├── Relatorio.java            modelo do .jrxml (XML em árvore) + desfazer/refazer
+├── PainelPropriedades.java   painel da direita
+├── PainelDados.java          painel da esquerda: SQL, campos, parâmetros
+├── Compilador.java           versões do JasperReports e compilação
+├── DialogoPagina.java        papel, orientação e margens
+├── DialogoVersoes.java       importar e remover versões
+├── Ajuda.java                janela de ajuda (ajuda.html, em resources/)
+└── Icones.java               ícones desenhados em código
+ferramentas/
+├── compilar.sh               gera build/entrada/jasperlivre.jar (versão do arquivo VERSAO)
+├── baixar-jasperreports.sh   baixa as versões da biblioteca para build/conteudo/
+├── testar.sh                 modelo, interface e compilação real
+├── notas-da-versao.py        texto da página de Releases, tirado do CHANGELOG.md
+└── configurar-github.sh      proteções, segurança e rótulos do repositório no GitHub
+testes/                       testes do modelo, fumaça da interface e relatórios de exemplo
+empacotar/                    ícone e instaladores (linux.sh: .deb e .rpm · windows.ps1: .exe)
+.github/                      testes a cada envio; instaladores, homologação e release a cada tag;
+                              modelos de issue e de pull request; Dependabot
+docs/                         arquitetura, desenvolvimento, homologação e capturas
 ```
 
-### Como a compilação funciona
+## Desenvolver
 
-Cada versão do JasperReports fica numa pasta própria. Ao compilar, o editor inicia uma JVM separada só com a pasta da versão escolhida no classpath e chama `JasperCompileManager.compileReportToFile` por reflexão. Assim, várias versões convivem sem conflito, e o editor funciona tanto com 6.x quanto com 7.x.
+```sh
+bash ferramentas/compilar.sh                     # gera build/entrada/jasperlivre.jar (JDK 17+)
+bash ferramentas/baixar-jasperreports.sh         # uma vez: versões do JasperReports (Maven)
+java -jar build/entrada/jasperlivre.jar          # abre o editor
+bash ferramentas/testar.sh                       # modelo, interface e compilação real
+```
 
-## Licenças
+Empacotar, publicar uma versão e o passo a passo completo: [docs/desenvolvimento.md](docs/desenvolvimento.md).
 
-- **JasperLivre**: MIT (veja [LICENSE](LICENSE)).
-- **JasperReports Library**, incluída nos instaladores: LGPL v3, © Cloud Software Group / Jaspersoft. JasperReports® é marca registrada de seus donos. Este projeto não é afiliado a eles.
-- **Java embutido** (Eclipse Temurin / OpenJDK): GPL v2 com Classpath Exception.
+## Documentação
+
+O [índice da documentação](docs/README.md) indica por onde começar conforme o que você quer fazer.
+
+| Para quem usa | Técnico |
+|---|---|
+| [Como usar](#como-usar) e o guia do programa (tecla **F1**) | [Arquitetura](docs/arquitetura.md): o modelo, o designer e a compilação |
+| [Versões do JasperReports](#versões-do-jasperreports) | [Desenvolvimento](docs/desenvolvimento.md): compilar, testar, empacotar e publicar |
+| [Mudanças](CHANGELOG.md) | [Homologação](docs/homologacao.md): como cada versão é conferida |
+| [Segurança](SECURITY.md): o que o programa faz no seu computador | [Como contribuir](CONTRIBUTING.md) · [Código de conduta](CODE_OF_CONDUCT.md) |
+
+## Autor
+
+**Victor Hugo dos Santos Correa**, desenvolvedor Oracle PL/SQL. [LinkedIn](https://www.linkedin.com/in/victor-hsc) · [GitHub @Jano-Projects](https://github.com/Jano-Projects)
+
+## Licença
+
+Copyright © 2026 Victor Hugo dos Santos Correa.
+
+[MIT](LICENSE): você pode usar, estudar, modificar e redistribuir, inclusive em projetos comerciais, mantendo o aviso de copyright.
+
+Componentes de terceiros, distribuídos com os instaladores:
+[JasperReports Library](https://github.com/TIBCOSoftware/jasperreports) (LGPL-3.0, © Cloud Software Group; JasperReports® é marca de seus donos, e este projeto não é afiliado a eles) e
+o Java embutido, [Eclipse Temurin / OpenJDK](https://adoptium.net) (GPL-2.0 com Classpath Exception).

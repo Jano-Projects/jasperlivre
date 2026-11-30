@@ -479,9 +479,20 @@ public class Relatorio {
     /** Extrai os nomes das colunas de um SELECT simples (alias ou último identificador). */
     public static List<String> colunasDoSelect(String sql) {
         List<String> l = new ArrayList<>();
-        Matcher m = Pattern.compile("(?is)^\\s*select\\s+(?:distinct\\s+)?(.*?)\\s+from\\s").matcher(sql);
+        Matcher m = Pattern.compile("(?is)^\\s*select\\s+(?:distinct\\s+)?").matcher(sql);
         if (!m.find()) return l;
-        String lista = m.group(1);
+        // o FROM principal é o primeiro que aparece fora de parênteses (subconsultas e funções ficam de fora)
+        int fim = -1, prof = 0;
+        String minusculo = sql.toLowerCase();
+        for (int i = m.end(); i < sql.length() && fim < 0; i++) {
+            char c = sql.charAt(i);
+            if (c == '(') prof++;
+            else if (c == ')') prof--;
+            else if (prof == 0 && minusculo.startsWith("from", i) && Character.isWhitespace(sql.charAt(i - 1))
+                     && (i + 4 >= sql.length() || !Character.isLetterOrDigit(sql.charAt(i + 4)))) fim = i;
+        }
+        if (fim < 0) return l;
+        String lista = sql.substring(m.end(), fim);
         int nivel = 0; StringBuilder atual = new StringBuilder();
         List<String> partes = new ArrayList<>();
         for (char c : lista.toCharArray()) {

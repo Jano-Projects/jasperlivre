@@ -1,0 +1,199 @@
+# ==========================================================================
+#  JASPERLIVRE — LANÇAMENTO AUTOMÁTICO
+#
+#  Ao criar uma tag de versão (ex.:  git tag v0.2.1 && git push --tags):
+#    1. confere a tag contra o arquivo VERSAO e monta as notas a partir do CHANGELOG.md
+#    2. roda os testes (modelo, interface e compilação real com o JasperReports)
+#    3. gera os pacotes Linux (.deb e .rpm) e abre o programa instalado numa tela virtual
+#    4. gera o instalador do Windows (.exe) numa máquina Windows e confere o aplicativo
+#       montado: arquivos, versão e compilação real de um relatório com o Java embutido
+#    5. homologa os pacotes Linux em sistemas limpos (Debian, Ubuntu e Fedora):
+#       instala, confere arquivos, atalho do menu e versão, compila um relatório
+#       com o Java e as bibliotecas instaladas, e desinstala
+#    6. publica tudo na página de Releases, com as notas e o SHA256SUMS.txt
+#  Também dá para rodar à mão (aba Actions > Lançamento > Run workflow): aí gera
+#  e homologa os arquivos (ficam em "Artifacts"), sem publicar.
+# ==========================================================================
+name: Lançamento
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+# Só leitura por padrão; o job "publicar" pede a escrita de que precisa.
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    name: Testar e empacotar (Linux)
+    # 22.04: as dependências do .deb ficam compatíveis com Debian 12/13, Ubuntu 22.04+ e derivados
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Versão (da tag, ou do arquivo VERSAO)
+        run: |
+          VERSAO="$(tr -d '[:space:]' < VERSAO)"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            [ "${GITHUB_REF_NAME#v}" = "$VERSAO" ] || { echo "::error::A tag ${GITHUB_REF_NAME} não bate com o arquivo VERSAO ($VERSAO)."; exit 1; }
+          fi
+          echo "VERSAO=$VERSAO" >> "$GITHUB_ENV"
+
+      - name: Notas da versão (a seção do CHANGELOG.md precisa existir)
+        run: python3 ferramentas/notas-da-versao.py "$VERSAO" > notas.md
+
+      - name: Ferramentas (tela virtual e empacotamento)
+        run: sudo apt-get update -q && sudo apt-get install -y -q xvfb fakeroot rpm
+
+      - name: Testes (modelo, interface e compilação real)
+        run: |
+          bash ferramentas/baixar-jasperreports.sh
+          bash ferramentas/testar.sh
+
+      - name: Pacotes .deb e .rpm
+        run: TIPOS="deb rpm" bash empacotar/linux.sh
+
+      - name: Abrir o programa instalado (.deb) numa tela virtual
+        run: |
+          sudo apt-get install -y -q ./saida/jasperlivre_*_amd64.deb
+          [ "$(/opt/jasperlivre/lib/runtime/bin/java -cp /opt/jasperlivre/lib/app/jasperlivre.jar jano.jasperlivre.App --versao)" = "$VERSAO" ]
+          xvfb-run -a -s "-screen 0 1440x900x24" /opt/jasperlivre/lib/runtime/bin/java -Dstdout.encoding=UTF-8 \
+            -cp /opt/jasperlivre/lib/app/jasperlivre.jar:build/testes/classes FumacaInterface
+
+      - uses: actions/upload-artifact@v7
+        with: { name: pacotes-linux, path: "saida/*" }
+      - uses: actions/upload-artifact@v7
+        with: { name: notas, path: notas.md }
+
+  windows:
+    name: Instalador do Windows
+    needs: linux
+    # windows-2022 traz o WiX Toolset 3, usado pelo jpackage do JDK 21
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: WiX Toolset no PATH
+        shell: pwsh
+        run: |
+          $wix = Get-ChildItem "${env:ProgramFiles(x86)}" -Directory -Filter "WiX Toolset*" | Select-Object -First 1
+          if (-not $wix) { choco install wixtoolset -y --no-progress; $wix = Get-ChildItem "${env:ProgramFiles(x86)}" -Directory -Filter "WiX Toolset*" | Select-Object -First 1 }
+          Add-Content $env:GITHUB_PATH (Join-Path $wix.FullName "bin")
+      - name: Gerar o instalador
+        shell: pwsh
+        run: ./empacotar/windows.ps1
+      - name: Homologar o aplicativo montado (arquivos, versão e compilação real)
+        shell: pwsh
+        run: |
+          $app = "build\imagem\JasperLivre"
+          $java = Join-Path $app "runtime\bin\java.exe"
+          $jar = Join-Path $app "app\jasperlivre.jar"
+          foreach ($f in "JasperLivre.exe", "runtime\bin\java.exe", "app\jasperlivre.jar") {
+            if (-not (Test-Path (Join-Path $app $f))) { throw "faltou $f" }
+          }
+          $versao = (Get-Content VERSAO -Raw).Trim()
+          $lida = (& $java -cp $jar jano.jasperlivre.App --versao).Trim()
+          if ($lida -ne $versao) { throw "versão $lida, esperada $versao" }
+          $libs = Get-ChildItem $app -Recurse -Filter "jasperreports-*.jar" | Where-Object { $_.Name -match '^jasperreports-\d[\d.]*\.jar$' }
+          if (-not $libs) { throw "nenhuma versão do JasperReports dentro do aplicativo" }
+          foreach ($l in $libs) {
+            $saida = Join-Path $env:RUNNER_TEMP ("pedidos-" + $l.Directory.Name + ".jasper")
+            & $java -Djava.awt.headless=true -cp "$($l.DirectoryName)\*;$jar" jano.jasperlivre.App --compilar testes\relatorios\pedidos.jrxml $saida
+            if ($LASTEXITCODE -or -not (Test-Path $saida)) { throw "não compilou com JasperReports $($l.Directory.Name)" }
+            Write-Host "compilado com JasperReports $($l.Directory.Name)"
+          }
+          "| Windows (aplicativo do instalador) | success |" >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v7
+        with: { name: instalador-windows, path: "saida/*.exe" }
+
+  # ---------------- homologação: instalar, conferir e remover em sistemas limpos ----------------
+  homologar-linux:
+    name: Homologação · ${{ matrix.nome }}
+    needs: linux
+    runs-on: ubuntu-latest
+    container: ${{ matrix.imagem }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nome: "Debian (estável)", imagem: "debian:stable", pacote: deb }
+          - { nome: "Ubuntu (LTS)", imagem: "ubuntu:latest", pacote: deb }
+          - { nome: "Ubuntu (mais recente)", imagem: "ubuntu:rolling", pacote: deb }
+          - { nome: "Fedora (mais recente)", imagem: "fedora:latest", pacote: rpm }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: pacotes-linux, path: pacotes }
+      - name: Instalar o pacote
+        run: |
+          # pastas do menu de aplicativos, que um desktop de verdade já tem
+          mkdir -p /usr/share/applications /usr/share/desktop-directories /usr/share/mime/packages
+          if [ "${{ matrix.pacote }}" = deb ]; then
+            apt-get update -q && apt-get install -y -q ./pacotes/jasperlivre_*_amd64.deb
+          else
+            dnf install -y -q ./pacotes/jasperlivre-*.x86_64.rpm
+          fi
+      - name: Conferir arquivos, versão e atalho do menu
+        run: |
+          for f in /opt/jasperlivre/bin/JasperLivre /opt/jasperlivre/lib/app/jasperlivre.jar \
+                   /opt/jasperlivre/lib/runtime/bin/java /opt/jasperlivre/lib/JasperLivre.png; do
+            [ -s "$f" ] || { echo "::error::faltou $f"; exit 1; }
+          done
+          ls /opt/jasperlivre/lib/jasperreports/*/jasperreports-*.jar
+          atalho="$(ls /usr/share/applications/*JasperLivre*.desktop)"
+          grep -q '^Exec=/opt/jasperlivre/bin/JasperLivre' "$atalho"
+          grep -q '^Terminal=false' "$atalho"
+          grep -q 'application/x-jrxml' "$atalho"
+          [ "$(/opt/jasperlivre/lib/runtime/bin/java -cp /opt/jasperlivre/lib/app/jasperlivre.jar jano.jasperlivre.App --versao)" = "$(tr -d '[:space:]' < VERSAO)" ]
+      - name: Compilar um relatório com o Java e as bibliotecas instaladas
+        run: |
+          for d in /opt/jasperlivre/lib/jasperreports/*/; do
+            v="$(basename "$d")"
+            /opt/jasperlivre/lib/runtime/bin/java -Djava.awt.headless=true -cp "$d*:/opt/jasperlivre/lib/app/jasperlivre.jar" \
+              jano.jasperlivre.App --compilar testes/relatorios/pedidos.jrxml "/tmp/pedidos-$v.jasper"
+            [ -s "/tmp/pedidos-$v.jasper" ]
+          done
+      - name: Desinstalar
+        run: |
+          if [ "${{ matrix.pacote }}" = deb ]; then apt-get remove -y -q jasperlivre; else dnf remove -y -q jasperlivre; fi
+          [ ! -e /opt/jasperlivre/bin/JasperLivre ]
+      - name: Resumo
+        if: always()
+        run: echo "| ${{ matrix.nome }} | ${{ job.status }} |" >> "$GITHUB_STEP_SUMMARY"
+
+  publicar:
+    name: Publicar na página de Releases
+    # Só publica se todas as homologações passaram.
+    if: github.ref_type == 'tag'
+    needs: [linux, windows, homologar-linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { path: arquivos, merge-multiple: true }
+      - name: Somas de conferência (SHA256SUMS.txt)
+        run: |
+          cd arquivos
+          sha256sum *.exe *.deb *.rpm > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v3
+        with:
+          name: JasperLivre ${{ github.ref_name }}
+          body_path: arquivos/notas.md
+          files: |
+            arquivos/*.exe
+            arquivos/*.deb
+            arquivos/*.rpm
+            arquivos/SHA256SUMS.txt

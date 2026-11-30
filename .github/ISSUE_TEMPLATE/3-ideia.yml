@@ -1,0 +1,16 @@
+name: Ideia
+description: Um recurso novo ou uma melhoria no editor
+labels: ["ideia"]
+body:
+  - type: textarea
+    id: ideia
+    attributes:
+      label: A ideia
+      description: O que você gostaria de ver no JasperLivre.
+    validations:
+      required: true
+  - type: textarea
+    id: porque
+    attributes:
+      label: Que problema ela resolve
+      description: Em que situação do dia a dia ela ajudaria.

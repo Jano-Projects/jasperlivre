@@ -1,0 +1,51 @@
+name: Problema
+description: O JasperLivre não instala, não abre ou trava
+labels: ["problema"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por avisar. A versão aparece em **Ajuda › Sobre o JasperLivre**.
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do JasperLivre
+      placeholder: "0.2.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: sistema
+    attributes:
+      label: Sistema
+      options:
+        - Windows 10
+        - Windows 11
+        - Debian
+        - Ubuntu
+        - Linux Mint
+        - Fedora
+        - Outro Linux
+    validations:
+      required: true
+  - type: dropdown
+    id: forma
+    attributes:
+      label: Como você instalou
+      options:
+        - Instalador (.exe, .deb ou .rpm)
+        - Pelo código (ferramentas/compilar.sh)
+    validations:
+      required: true
+  - type: textarea
+    id: oque
+    attributes:
+      label: O que aconteceu
+      description: O que você fez, o que esperava e o que apareceu. Prints ajudam.
+    validations:
+      required: true
+  - type: textarea
+    id: mensagens
+    attributes:
+      label: Mensagens de erro
+      description: No Linux, rode `/opt/jasperlivre/bin/JasperLivre` no terminal e cole o que aparecer.
+      render: text

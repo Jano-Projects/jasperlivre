@@ -1,0 +1,32 @@
+# JasperLivre — a cada envio e pull request: compila o editor, roda os testes do modelo,
+# abre a interface numa tela virtual e compila relatórios de verdade com cada versão do
+# JasperReports incluída nos instaladores. É a verificação obrigatória da main.
+name: Testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Só leitura: este workflow não publica nada.
+permissions:
+  contents: read
+
+jobs:
+  testes:
+    name: Testes do JasperLivre
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Tela virtual (para o teste da interface)
+        run: sudo apt-get update -q && sudo apt-get install -y -q xvfb
+      - name: Baixar as versões do JasperReports
+        run: bash ferramentas/baixar-jasperreports.sh
+      - name: Testes (modelo, interface e compilação real)
+        run: bash ferramentas/testar.sh

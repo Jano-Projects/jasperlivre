@@ -1,0 +1,41 @@
+name: Relatório
+description: Um .jrxml que não abre, aparece errado no designer ou não compila
+labels: ["relatório"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Se puder, anexe o `.jrxml` (ou um trecho dele que mostre o problema). **Tire antes dados sensíveis**:
+        nomes de clientes, senhas, endereços de servidores e consultas SQL internas que não possam ser públicas.
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do JasperLivre
+      placeholder: "0.2.1"
+    validations:
+      required: true
+  - type: input
+    id: jasper
+    attributes:
+      label: Versão do JasperReports usada para compilar
+      description: Aparece na barra de ferramentas, ao lado do botão Compilar.
+      placeholder: "6.21.3"
+  - type: dropdown
+    id: onde
+    attributes:
+      label: Onde está o problema
+      options:
+        - O arquivo não abre
+        - Aparece errado no designer ou na prévia
+        - Não compila (mensagem de erro)
+        - Compila, mas o sistema não abre o .jasper
+        - Ao salvar, o .jrxml muda o que não devia
+    validations:
+      required: true
+  - type: textarea
+    id: oque
+    attributes:
+      label: O que aconteceu
+      description: Passo a passo e a mensagem da área "Mensagens", se houver.
+    validations:
+      required: true
