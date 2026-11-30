@@ -1,0 +1,32 @@
+#!/bin/sh
+# postinst do JasperLivre (substitui o gerado pelo jpackage).
+# O jpackage usa só "xdg-desktop-menu install", que falha em máquinas sem a pasta de menus
+# (servidores, WSL, instalações mínimas) e derruba a instalação inteira. Aqui o atalho é
+# instalado de qualquer jeito, e nenhuma etapa do menu impede o programa de ser instalado.
+set -e
+
+ATALHO=/opt/jasperlivre/lib/jasperlivre-JasperLivre.desktop
+TIPO=/opt/jasperlivre/lib/jasperlivre-JasperLivre-MimeInfo.xml
+
+case "$1" in
+    configure)
+        if ! xdg-desktop-menu install --novendor "$ATALHO" >/dev/null 2>&1; then
+            mkdir -p /usr/share/applications
+            cp "$ATALHO" /usr/share/applications/
+        fi
+        xdg-mime install --novendor "$TIPO" >/dev/null 2>&1 || {
+            mkdir -p /usr/share/mime/packages
+            cp "$TIPO" /usr/share/mime/packages/
+            command -v update-mime-database >/dev/null && update-mime-database /usr/share/mime >/dev/null 2>&1 || true
+        }
+        command -v update-desktop-database >/dev/null && update-desktop-database -q /usr/share/applications 2>/dev/null || true
+    ;;
+    abort-upgrade|abort-remove|abort-deconfigure)
+    ;;
+    *)
+        echo "postinst chamado com argumento desconhecido \`$1'" >&2
+        exit 1
+    ;;
+esac
+
+exit 0

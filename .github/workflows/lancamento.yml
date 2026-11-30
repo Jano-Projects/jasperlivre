@@ -137,8 +137,7 @@ jobs:
         with: { name: pacotes-linux, path: pacotes }
       - name: Instalar o pacote
         run: |
-          # pastas do menu de aplicativos, que um desktop de verdade já tem
-          mkdir -p /usr/share/applications /usr/share/desktop-directories /usr/share/mime/packages
+          # contêiner mínimo, sem as pastas de menu de um desktop: o pacote precisa instalar assim mesmo
           if [ "${{ matrix.pacote }}" = deb ]; then
             apt-get update -q && apt-get install -y -q ./pacotes/jasperlivre_*_amd64.deb
           else

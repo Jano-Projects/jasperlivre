@@ -37,7 +37,9 @@ mkdir -p saida
 for t in $TIPOS; do
   echo "==> .$t"
   extra=()
-  [ "$t" = "rpm" ] && extra+=(--linux-rpm-license-type MIT)
+  [ "$t" = "rpm" ] && extra+=(--linux-rpm-license-type MIT --resource-dir empacotar/linux/rpm)
+  # scripts de instalação próprios, que não falham sem a pasta de menus (veja empacotar/linux/deb/postinst)
+  [ "$t" = "deb" ] && extra+=(--resource-dir empacotar/linux/deb)
   [ "$t" = "deb" ] && extra+=(--linux-deb-maintainer "${MANTENEDOR:-354442016+Jano-Projects@users.noreply.github.com}")
   jpackage --type "$t" \
     --name JasperLivre --app-version "$VERSAO" \

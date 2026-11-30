@@ -3,6 +3,7 @@
 ## 0.2.1 — 2026-11-30
 
 ### Correções
+- **O `.deb` e o `.rpm` não instalavam em máquinas sem a pasta de menus de um desktop** (servidores, WSL, instalações mínimas): o script de pós-instalação gerado pelo `jpackage` parava em `xdg-desktop-menu: No writable system menu directory found` e derrubava a instalação inteira. Agora os pacotes têm scripts próprios (`empacotar/linux/`): o atalho é instalado de qualquer jeito, e a homologação instala em contêineres sem essas pastas.
 - **Criar campos a partir do SELECT** parava no primeiro `FROM`: com uma subconsulta na lista de colunas (`(select max(x) from t) maior`), só a primeira coluna era encontrada. Agora o `FROM` principal é procurado fora dos parênteses.
 - **Mensagens da compilação com acento**: a saída do compilador chegava com `?` no lugar de letras acentuadas em sistemas que não usam UTF-8 por padrão.
 

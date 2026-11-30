@@ -13,7 +13,7 @@ publicar**, confere cada um. Se alguma plataforma falhar, a versão não é publ
 |---|---|---|
 | Testes | `ubuntu-22.04` | modelo do relatório, interface numa tela virtual e compilação real dos relatórios de teste com cada versão do JasperReports |
 | Programa instalado | `ubuntu-22.04` | o `.deb` instala; `--versao` bate com o arquivo `VERSAO`; a interface abre com o **Java instalado** numa tela virtual, sem exceções |
-| Debian (estável) | `debian:stable` | o `.deb` instala; programa, Java embutido, ícone e versões do JasperReports em `/opt/jasperlivre`; atalho do menu sem terminal e com o `.jrxml` associado; versão certa; **compila um relatório** com o Java e as bibliotecas instaladas, em cada versão; a remoção apaga o programa |
+| Debian (estável) | `debian:stable` | o `.deb` instala num sistema **sem as pastas de menu de um desktop**; programa, Java embutido, ícone e versões do JasperReports em `/opt/jasperlivre`; atalho do menu sem terminal e com o `.jrxml` associado; versão certa; **compila um relatório** com o Java e as bibliotecas instaladas, em cada versão; a remoção apaga o programa |
 | Ubuntu (LTS) | `ubuntu:latest` | o mesmo, com o `.deb` |
 | Ubuntu (mais recente) | `ubuntu:rolling` | o mesmo, com o `.deb` |
 | Fedora (mais recente) | `fedora:latest` | o mesmo, com o `.rpm` |

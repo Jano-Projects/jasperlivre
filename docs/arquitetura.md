@@ -62,4 +62,4 @@ Gerados pelo `jpackage` do JDK:
 
 - `jlink` monta um **Java reduzido** com os módulos de [`empacotar/modulos-java.txt`](../empacotar/modulos-java.txt): o Java SE completo, mais o compilador, o suporte a locais (datas e números em português) e conjuntos de caracteres.
 - O editor (`jasperlivre.jar`) é o único item no *classpath* do programa. As versões do JasperReports entram como **conteúdo extra** (`--app-content`), fora do classpath.
-- Linux: `/opt/jasperlivre`, atalho no menu e `.jrxml` associado. Windows: *Arquivos de Programas*, para todos os usuários, com atalhos no Menu Iniciar e na Área de Trabalho.
+- Linux: `/opt/jasperlivre`, atalho no menu e `.jrxml` associado. Os scripts de instalação e remoção são próprios ([`empacotar/linux/`](../empacotar/linux/)): os do `jpackage` usam só o `xdg-desktop-menu`, que falha sem a pasta de menus e derrubava a instalação. Windows: *Arquivos de Programas*, para todos os usuários, com atalhos no Menu Iniciar e na Área de Trabalho.
