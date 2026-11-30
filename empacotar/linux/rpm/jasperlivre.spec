@@ -81,17 +81,13 @@ sed -i -e 's/.*/%dir "&"/' %{package_filelist}
 %post
 package_type=rpm
 LAUNCHER_AS_SERVICE_SCRIPTS
-# JasperLivre: o jpackage instalaria o atalho só com o xdg-desktop-menu, que falha em máquinas
-# sem a pasta de menus. Aqui o atalho é instalado de qualquer jeito e nada impede a instalação.
-ATALHO=/opt/jasperlivre/lib/jasperlivre-JasperLivre.desktop
-TIPO=/opt/jasperlivre/lib/jasperlivre-JasperLivre-MimeInfo.xml
-if ! xdg-desktop-menu install --novendor "$ATALHO" >/dev/null 2>&1; then
-  mkdir -p /usr/share/applications && cp "$ATALHO" /usr/share/applications/ || true
-fi
-if ! xdg-mime install --novendor "$TIPO" >/dev/null 2>&1; then
-  mkdir -p /usr/share/mime/packages && cp "$TIPO" /usr/share/mime/packages/ || true
-  command -v update-mime-database >/dev/null && update-mime-database /usr/share/mime >/dev/null 2>&1 || true
-fi
+# JasperLivre: como os pacotes das próprias distribuições, o atalho e o tipo .jrxml vão sempre
+# para /usr/share/applications e /usr/share/mime (o xdg-desktop-menu falha sem a pasta de menus
+# e, quando funciona, grava em pastas que variam de um sistema para outro).
+mkdir -p /usr/share/applications /usr/share/mime/packages
+cp /opt/jasperlivre/lib/jasperlivre-JasperLivre.desktop /usr/share/applications/ || true
+cp /opt/jasperlivre/lib/jasperlivre-JasperLivre-MimeInfo.xml /usr/share/mime/packages/ || true
+command -v update-mime-database >/dev/null && update-mime-database /usr/share/mime >/dev/null 2>&1 || true
 command -v update-desktop-database >/dev/null && update-desktop-database -q /usr/share/applications 2>/dev/null || true
 LAUNCHER_AS_SERVICE_COMMANDS_INSTALL
 exit 0
@@ -109,10 +105,9 @@ LAUNCHER_AS_SERVICE_SCRIPTS
 # JasperLivre: só na remoção ($1 = 0). Numa atualização, o %post da versão nova já rodou
 # e o atalho dela não pode ser apagado. Nenhuma etapa do menu impede a remoção.
 if [ "$1" = 0 ]; then
-  xdg-desktop-menu uninstall --novendor /opt/jasperlivre/lib/jasperlivre-JasperLivre.desktop >/dev/null 2>&1 || true
   rm -f /usr/share/applications/jasperlivre-JasperLivre.desktop
-  xdg-mime uninstall --novendor /opt/jasperlivre/lib/jasperlivre-JasperLivre-MimeInfo.xml >/dev/null 2>&1 || true
   rm -f /usr/share/mime/packages/jasperlivre-JasperLivre-MimeInfo.xml
+  command -v update-mime-database >/dev/null && update-mime-database /usr/share/mime >/dev/null 2>&1 || true
   command -v update-desktop-database >/dev/null && update-desktop-database -q /usr/share/applications 2>/dev/null || true
 fi
 LAUNCHER_AS_SERVICE_COMMANDS_UNINSTALL

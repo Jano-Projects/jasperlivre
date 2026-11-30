@@ -1,5 +1,5 @@
 #!/bin/sh
-# prerm do JasperLivre: o gerado pelo jpackage, com as etapas do menu tolerantes a falha (veja o postinst).
+# prerm do JasperLivre: o gerado pelo jpackage, removendo o atalho e o tipo .jrxml de onde o postinst os grava.
 # prerm script for jasperlivre
 #
 # see: dh_installdeb(1)
@@ -127,10 +127,9 @@ trace ()
 
 case "$1" in
     remove|upgrade|deconfigure)
-xdg-desktop-menu uninstall --novendor /opt/jasperlivre/lib/jasperlivre-JasperLivre.desktop >/dev/null 2>&1 || true
 rm -f /usr/share/applications/jasperlivre-JasperLivre.desktop
-xdg-mime uninstall --novendor /opt/jasperlivre/lib/jasperlivre-JasperLivre-MimeInfo.xml >/dev/null 2>&1 || true
 rm -f /usr/share/mime/packages/jasperlivre-JasperLivre-MimeInfo.xml
+command -v update-mime-database >/dev/null && update-mime-database /usr/share/mime >/dev/null 2>&1 || true
 uninstall_default_mime_handler jasperlivre-JasperLivre.desktop application/x-jrxml || true
 command -v update-desktop-database >/dev/null && update-desktop-database -q /usr/share/applications 2>/dev/null || true
 
