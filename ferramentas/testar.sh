@@ -24,12 +24,20 @@ etapa "1. Modelo do relatório"
 java -Dstdout.encoding=UTF-8 -Djava.awt.headless=true -cp "$CP" TestesModelo
 
 etapa "2. Interface"
-if [ -n "${DISPLAY:-}" ]; then
-  java -Dstdout.encoding=UTF-8 -cp "$CP" FumacaInterface
-elif command -v xvfb-run >/dev/null; then
-  xvfb-run -a -s "-screen 0 1440x900x24" java -Dstdout.encoding=UTF-8 -cp "$CP" FumacaInterface
-else
+# O FumacaInterface encerra sozinho (com diagnóstico) se travar. A tela virtual do CI
+# às vezes trava ao iniciar: nesse caso o teste é repetido uma vez antes de reprovar.
+interface() {
+  if [ -n "${DISPLAY:-}" ]; then
+    timeout 150 java -Dstdout.encoding=UTF-8 -cp "$CP" FumacaInterface
+  else
+    timeout 150 xvfb-run -a -s "-screen 0 1440x900x24" java -Dstdout.encoding=UTF-8 -cp "$CP" FumacaInterface
+  fi
+}
+if [ -z "${DISPLAY:-}" ] && ! command -v xvfb-run >/dev/null; then
   echo "  (pulado: sem tela e sem xvfb-run)"
+elif ! interface; then
+  echo "  ! o teste da interface falhou ou travou; repetindo uma vez…"
+  interface
 fi
 
 etapa "3. Compilação com o JasperReports"

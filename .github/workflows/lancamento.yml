@@ -30,6 +30,7 @@ jobs:
     name: Testar e empacotar (Linux)
     # 22.04: as dependências do .deb ficam compatíveis com Debian 12/13, Ubuntu 22.04+ e derivados
     runs-on: ubuntu-22.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -64,7 +65,7 @@ jobs:
         run: |
           sudo apt-get install -y -q ./saida/jasperlivre_*_amd64.deb
           [ "$(/opt/jasperlivre/lib/runtime/bin/java -cp /opt/jasperlivre/lib/app/jasperlivre.jar jano.jasperlivre.App --versao)" = "$VERSAO" ]
-          xvfb-run -a -s "-screen 0 1440x900x24" /opt/jasperlivre/lib/runtime/bin/java -Dstdout.encoding=UTF-8 \
+          timeout 150 xvfb-run -a -s "-screen 0 1440x900x24" /opt/jasperlivre/lib/runtime/bin/java -Dstdout.encoding=UTF-8 \
             -cp /opt/jasperlivre/lib/app/jasperlivre.jar:build/testes/classes FumacaInterface
 
       - uses: actions/upload-artifact@v7
@@ -78,6 +79,7 @@ jobs:
     # JDK 25: o lançador do jpackage aceita win.norestart (veja empacotar/windows.ps1).
     # windows-2022 traz o WiX Toolset 3, que o jpackage do JDK 25 ainda aceita.
     runs-on: windows-2022
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -126,6 +128,7 @@ jobs:
     name: Homologação · ${{ matrix.nome }}
     needs: linux
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     container: ${{ matrix.imagem }}
     strategy:
       fail-fast: false

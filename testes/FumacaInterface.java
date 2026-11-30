@@ -17,6 +17,7 @@ public class FumacaInterface {
     private static final List<Throwable> erros = new ArrayList<>();
 
     public static void main(String[] args) throws Exception {
+        vigia(90);
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> { synchronized (erros) { erros.add(e); } });
         System.setProperty("java.util.prefs.userRoot", Path.of("build/testes/prefs").toAbsolutePath().toString());
         jano.jasperlivre.App.main(new String[]{"testes/relatorios/pedidos.jrxml"});
@@ -60,6 +61,31 @@ public class FumacaInterface {
             System.out.println(erros.isEmpty() ? "\nInterface sem erros." : "\nA interface lançou exceções.");
             System.exit(erros.isEmpty() ? 0 : 1);
         }
+    }
+
+    /**
+     * Se o teste não terminar em N segundos, mostra as janelas abertas (um diálogo modal esquecido
+     * trava tudo) e onde cada thread está parada, e encerra com erro, em vez de travar o CI.
+     */
+    private static void vigia(int segundos) {
+        Thread t = new Thread(() -> {
+            try { Thread.sleep(segundos * 1000L); } catch (InterruptedException e) { return; }
+            System.out.println("\n  ✘ o teste da interface passou de " + segundos + " s: provavelmente travou.");
+            System.out.println("  Janelas abertas:");
+            for (Window w : Window.getWindows())
+                if (w.isShowing()) System.out.println("    - " + w.getClass().getSimpleName() + ": "
+                    + (w instanceof Frame ? ((Frame) w).getTitle() : w instanceof Dialog ? ((Dialog) w).getTitle() : ""));
+            System.out.println("  Threads:");
+            Thread.getAllStackTraces().forEach((th, pilha) -> {
+                if (!th.getName().startsWith("AWT") && !th.getName().equals("main") && !th.getName().startsWith("Java2D")) return;
+                System.out.println("    " + th.getName() + " (" + th.getState() + ")");
+                for (int i = 0; i < Math.min(pilha.length, 12); i++) System.out.println("        at " + pilha[i]);
+            });
+            System.out.flush();
+            Runtime.getRuntime().halt(1);
+        }, "vigia");
+        t.setDaemon(true);
+        t.start();
     }
 
     interface Passo { boolean executar() throws Exception; }
