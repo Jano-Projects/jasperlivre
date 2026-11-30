@@ -21,6 +21,8 @@ public class Janela extends JFrame {
 
     private static final Preferences PREFS = Preferences.userNodeForPackage(Janela.class);
     private static final int MENU = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+    /** Janelas abertas (o principal e os sub-relatórios): o programa só encerra quando a última fecha. */
+    private static int janelasAbertas;
 
     private Relatorio rel;
     private Path arquivo;
@@ -119,6 +121,9 @@ public class Janela extends JFrame {
         designer.aoMoverMouse = s -> stPosicao.setText(s);
         designer.aoTrocarFerramenta = () -> ferramentas.forEach((k, b) -> b.setSelected(k.equals(designer.ferramenta())));
         designer.expressaoPadrao = dados::expressaoSelecionada;
+        designer.aoAbrirSubrelatorio = this::abrirSubrelatorio;
+        dados.aoAbrirSubrelatorio(this::abrirSubrelatorio);
+        janelasAbertas++;
 
         arrastarESoltar();
         carregarVersoes();
@@ -445,7 +450,46 @@ public class Janela extends JFrame {
         if ((getExtendedState() & MAXIMIZED_BOTH) == 0) { PREFS.putInt("largura", getWidth()); PREFS.putInt("altura", getHeight()); }
         PREFS.putDouble("zoom", designer.zoom());
         dispose();
-        System.exit(0);
+        if (--janelasAbertas <= 0) System.exit(0);
+    }
+
+    /**
+     * Abre o .jrxml de um sub-relatório numa janela nova. Procura, na pasta do relatório atual,
+     * o arquivo com o mesmo nome do .jasper da expressão; se não achar, pergunta onde ele está.
+     */
+    private void abrirSubrelatorio(org.w3c.dom.Element el) {
+        String arq = Relatorio.arquivoSubrelatorio(el);
+        Path pasta = arquivo != null ? arquivo.getParent() : Paths.get(PREFS.get("pasta", System.getProperty("user.home")));
+        String base = arq == null ? null : arq.replaceAll("(?i)\\.(jasper|jrxml)$", "");
+        Path achado = null;
+        if (base != null) {
+            try (java.util.stream.Stream<Path> s = Files.list(pasta)) {
+                achado = s.filter(p -> p.getFileName().toString().equalsIgnoreCase(base + ".jrxml")).findFirst().orElse(null);
+            } catch (Exception ignorado) { }
+        }
+        if (achado == null) {
+            String msg = base == null
+                ? "A expressão do sub-relatório não tem um nome de arquivo fixo:\n" + Relatorio.expressao(el, "subreportExpression")
+                  + "\n\nEscolha o .jrxml do sub-relatório."
+                : "Não encontrei " + base + ".jrxml na pasta do relatório:\n" + pasta
+                  + "\n\nEscolha onde ele está. Se existir só o " + arq + " (já compilado), sem o .jrxml,"
+                  + "\no JasperLivre ainda não consegue abri-lo.";
+            if (JOptionPane.showConfirmDialog(this, msg, "Abrir sub-relatório", JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.INFORMATION_MESSAGE) != JOptionPane.OK_OPTION) return;
+            JFileChooser fc = new JFileChooser(pasta.toFile());
+            fc.setFileFilter(new FileNameExtensionFilter("Relatórios JasperReports (*.jrxml)", "jrxml"));
+            if (base != null) fc.setSelectedFile(pasta.resolve(base + ".jrxml").toFile());
+            if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
+            achado = fc.getSelectedFile().toPath().toAbsolutePath();
+        }
+        for (Frame f : Frame.getFrames())
+            if (f instanceof Janela && f.isDisplayable() && achado.equals(((Janela) f).arquivo)) { f.toFront(); return; }
+        Janela j = new Janela();
+        j.setExtendedState(NORMAL);
+        j.setLocation(getX() + 40, getY() + 40);
+        j.setVisible(true);
+        j.abrir(achado);
+        status("Sub-relatório aberto numa janela nova: " + achado.getFileName());
     }
 
     private String nomeArquivo() { return arquivo == null ? "Novo relatório" : arquivo.getFileName().toString(); }

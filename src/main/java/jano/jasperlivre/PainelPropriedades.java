@@ -165,6 +165,8 @@ public class PainelPropriedades extends JPanel {
             }
         }
 
+        if (el.getTagName().equals("subreport")) subrelatorio(rel, el);
+
         secao("Aparência");
         JPanel cores = new JPanel(new GridLayout(1, 2, 6, 0));
         cores.add(botaoCor("Cor", re, "forecolor", Color.BLACK, rel));
@@ -184,6 +186,49 @@ public class PainelPropriedades extends JPanel {
         largo(acoes);
         dica("Arraste para mover, use as alças para redimensionar. Setas movem 1 pt (Shift: 10). Dois cliques editam o texto.");
     }
+
+    private void subrelatorio(Relatorio rel, Element el) {
+        secao("Sub-relatório");
+        String arq = arquivoSubrelatorio(el);
+        JLabel nome = new JLabel(arq != null ? arq : "(nome definido por expressão)");
+        nome.setFont(nome.getFont().deriveFont(Font.BOLD, 13f));
+        nome.setIcon(Icones.de("pagina", 16));
+        campo("Arquivo usado", nome, "Arquivo .jasper que o sistema carrega na hora de imprimir");
+        JButton abrir = new JButton("Abrir sub-relatório…", Icones.de("abrir", 16));
+        abrir.setToolTipText("Abre o .jrxml do sub-relatório numa janela nova (dois cliques na caixa fazem o mesmo)");
+        abrir.addActionListener(e -> d.aoAbrirSubrelatorio.accept(el));
+        largo(abrir);
+
+        JTextArea expr = new JTextArea(expressao(el, "subreportExpression"), 2, 20);
+        expr.setLineWrap(true);
+        expr.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+        expr.addFocusListener(new FocusAdapter() {
+            @Override public void focusLost(FocusEvent e) {
+                if (!expr.getText().trim().equals(expressao(el, "subreportExpression")))
+                    aplicar(() -> rel.definirExpressao(el, "subreportExpression", expr.getText().trim()));
+            }
+        });
+        JScrollPane spExpr = new JScrollPane(expr);
+        spExpr.setPreferredSize(new Dimension(100, 52));
+        spExpr.setMinimumSize(new Dimension(50, 52));
+        campo("Expressão do arquivo", spExpr, "Ex.: $P{SUBREPORT_DIR} + \"itens.jasper\". O sistema procura o .jasper nesse caminho.");
+
+        String[] origem = origemSubrelatorio(el);
+        if (origem != null) {
+            JLabel o = new JLabel("<html><div style='width:190px'>" + origem[0] + ": <code>" + html(origem[1]) + "</code></div></html>");
+            campo("Dados", o, origem[0].equals("Conexão")
+                ? "O sub-relatório roda a própria consulta SQL, usando esta conexão"
+                : "O sub-relatório recebe os dados prontos desta expressão");
+        }
+        java.util.List<String[]> params = parametrosSubrelatorio(el);
+        StringBuilder sb = new StringBuilder("<html><div style='width:190px'>");
+        if (params.isEmpty()) sb.append("<i>nenhum</i>");
+        for (String[] p : params) sb.append("<b>").append(html(p[0])).append("</b> = <code>").append(html(p[1])).append("</code><br>");
+        campo("Parâmetros passados (" + params.size() + ")", new JLabel(sb.append("</div></html>").toString()),
+            "Valores que o relatório principal envia ao sub-relatório. Para alterar, use a aba XML.");
+    }
+
+    private static String html(String s) { return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"); }
 
     // ------------------------------------------------------------------ componentes
 

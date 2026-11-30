@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="PedidoItens" pageWidth="535" pageHeight="842" columnWidth="535" leftMargin="0" rightMargin="0" topMargin="0" bottomMargin="0">
+    <parameter name="PEDIDO" class="java.lang.Integer"/>
+    <queryString language="SQL">
+        <![CDATA[SELECT i.produto AS PRODUTO, i.quantidade AS QTD FROM itens i WHERE i.pedido = $P{PEDIDO}]]>
+    </queryString>
+    <field name="PRODUTO" class="java.lang.String"/>
+    <field name="QTD" class="java.math.BigDecimal"/>
+    <detail>
+        <band height="18">
+            <textField>
+                <reportElement x="0" y="0" width="400" height="18"/>
+                <textFieldExpression><![CDATA[$F{PRODUTO}]]></textFieldExpression>
+            </textField>
+            <textField pattern="#,##0.00">
+                <reportElement x="410" y="0" width="125" height="18"/>
+                <textElement textAlignment="Right"/>
+                <textFieldExpression><![CDATA[$F{QTD}]]></textFieldExpression>
+            </textField>
+        </band>
+    </detail>
+</jasperReport>

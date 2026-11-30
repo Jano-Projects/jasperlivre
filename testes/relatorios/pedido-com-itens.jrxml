@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="PedidoComItens" pageWidth="595" pageHeight="842" columnWidth="555" leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20">
+    <parameter name="SUBREPORT_DIR" class="java.lang.String" isForPrompting="false">
+        <defaultValueExpression><![CDATA[""]]></defaultValueExpression>
+    </parameter>
+    <queryString language="SQL">
+        <![CDATA[SELECT p.numero AS NUMERO, c.nome AS CLIENTE FROM pedidos p JOIN clientes c ON c.id = p.cliente]]>
+    </queryString>
+    <field name="NUMERO" class="java.lang.Integer"/>
+    <field name="CLIENTE" class="java.lang.String"/>
+    <title>
+        <band height="30">
+            <staticText>
+                <reportElement x="0" y="0" width="555" height="30"/>
+                <textElement textAlignment="Center"><font size="16" isBold="true"/></textElement>
+                <text><![CDATA[Pedidos com itens]]></text>
+            </staticText>
+        </band>
+    </title>
+    <detail>
+        <band height="62">
+            <textField>
+                <reportElement x="0" y="0" width="555" height="20"/>
+                <textFieldExpression><![CDATA["Pedido " + $F{NUMERO} + " — " + $F{CLIENTE}]]></textFieldExpression>
+            </textField>
+            <subreport>
+                <reportElement x="20" y="22" width="535" height="40"/>
+                <subreportParameter name="PEDIDO">
+                    <subreportParameterExpression><![CDATA[$F{NUMERO}]]></subreportParameterExpression>
+                </subreportParameter>
+                <connectionExpression><![CDATA[$P{REPORT_CONNECTION}]]></connectionExpression>
+                <subreportExpression><![CDATA[$P{SUBREPORT_DIR} + "pedido-itens.jasper"]]></subreportExpression>
+            </subreport>
+        </band>
+    </detail>
+</jasperReport>

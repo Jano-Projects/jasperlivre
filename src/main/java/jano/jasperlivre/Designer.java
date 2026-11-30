@@ -45,6 +45,7 @@ public class Designer extends JComponent {
     public Consumer<String> aoMoverMouse = s -> { };
     public Runnable aoTrocarFerramenta = () -> { };
     public Supplier<String> expressaoPadrao = () -> "\"Expressão\"";
+    public Consumer<Element> aoAbrirSubrelatorio = el -> { };
 
     public Designer() {
         setFocusable(true);
@@ -230,6 +231,7 @@ public class Designer extends JComponent {
             if (retanguloTela(al.get(i)).contains(p)) {
                 selecionar((Element) al.get(i)[0]);
                 if (e.getClickCount() == 2 && ehTexto(selElemento)) { editarConteudo(selElemento); return; }
+                if (e.getClickCount() == 2 && selElemento.getTagName().equals("subreport")) { aoAbrirSubrelatorio.accept(selElemento); return; }
                 modo = 1; guardarOriginal(); return;
             }
         }
@@ -638,7 +640,12 @@ public class Designer extends JComponent {
                 g.setColor(new Color(0x6F6345));
                 g.setFont(getFont().deriveFont(Math.max(8f, 10 * (float) zoom)));
                 Shape c = g.getClip(); g.clip(r);
-                g.drawString(tipoAmigavel(el), r.x + 4, r.y + g.getFontMetrics().getAscent() + 2);
+                String rotulo = tipoAmigavel(el);
+                if (tag.equals("subreport")) {
+                    String arq = arquivoSubrelatorio(el);
+                    rotulo += " · " + (arq != null ? arq : expressao(el, "subreportExpression"));
+                }
+                g.drawString(rotulo, r.x + 4, r.y + g.getFontMetrics().getAscent() + 2);
                 g.setClip(c);
             }
         }

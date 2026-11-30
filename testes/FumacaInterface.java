@@ -38,6 +38,20 @@ public class FumacaInterface {
         passo("aba XML", () -> { ((JTabbedPane) campo(janela, "abas")).setSelectedIndex(1); return true; });
         passo("voltar para o designer", () -> { ((JTabbedPane) campo(janela, "abas")).setSelectedIndex(0); return true; });
         passo("ajuda", () -> { jano.jasperlivre.Ajuda.mostrar(janela, "atalhos"); return true; });
+        passo("abrir relatório com sub-relatório", () -> {
+            Method m = janela.getClass().getMethod("abrir", Path.class);
+            m.invoke(janela, Path.of("testes/relatorios/pedido-com-itens.jrxml").toAbsolutePath());
+            return ((jano.jasperlivre.Relatorio) campo(janela, "rel")).subrelatorios().size() == 1;
+        });
+        passo("abrir o sub-relatório numa janela nova", () -> {
+            jano.jasperlivre.Relatorio r = (jano.jasperlivre.Relatorio) campo(janela, "rel");
+            Method m = janela.getClass().getDeclaredMethod("abrirSubrelatorio", org.w3c.dom.Element.class);
+            m.setAccessible(true);
+            m.invoke(janela, r.subrelatorios().get(0));
+            long janelas = java.util.Arrays.stream(Frame.getFrames())
+                .filter(f -> f instanceof jano.jasperlivre.Janela && f.isShowing()).count();
+            return janelas == 2;
+        });
 
         Thread.sleep(1500);
         SwingUtilities.invokeAndWait(() -> { });

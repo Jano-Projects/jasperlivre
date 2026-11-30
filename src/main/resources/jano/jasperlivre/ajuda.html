@@ -24,6 +24,7 @@ th { background-color: #F1F3F5; text-align: left; }
 <li><a href="#elementos">Elementos: textos, campos, linhas e retângulos</a></li>
 <li><a href="#dados">Campos, parâmetros, variáveis e expressões</a></li>
 <li><a href="#sql">Consulta SQL e banco de dados</a></li>
+<li><a href="#subrelatorios">Sub-relatórios</a></li>
 <li><a href="#pagina">Página, orientação e prévia de impressão</a></li>
 <li><a href="#compilar">Compilar e versões do JasperReports</a></li>
 <li><a href="#atalhos">Atalhos de teclado</a></li>
@@ -112,6 +113,17 @@ Quem fornece a conexão é o sistema que executa o relatório (por exemplo, o vi
 <li><code>$P!{NOME}</code> é colado como texto no SQL (use só para trechos como <code>ORDER BY</code>).</li>
 </ul>
 <p>O botão <i>Criar campos a partir do SELECT</i> lê os nomes das colunas da consulta e cria os campos que faltam.</p>
+
+<h2><a name="subrelatorios"></a>Sub-relatórios</h2>
+<p>Um sub-relatório é um relatório comum, com o próprio <b>.jrxml</b>, encaixado dentro de outro. O relatório principal guarda só a
+caixa do sub-relatório e o caminho do <b>.jasper</b> dele, por exemplo <code>$P{SUBREPORT_DIR} + "itens.jasper"</code>.</p>
+<ul>
+<li>A caixa mostra o arquivo usado: <i>Sub-relatório · itens.jasper</i>. O painel Dados lista todos em <i>Sub-relatórios</i>.</li>
+<li>Selecionando a caixa, o painel Propriedades mostra o arquivo, a expressão, de onde vêm os dados e os parâmetros que o principal envia.</li>
+<li><b>Dois cliques</b> na caixa (ou na lista) abrem o .jrxml do sub-relatório <b>numa janela nova</b>. O JasperLivre procura o arquivo na pasta do principal, com o mesmo nome do .jasper, e pergunta onde ele está se não achar.</li>
+</ul>
+<p class="cuidado">Cada sub-relatório é <b>compilado separadamente</b>: depois de alterá-lo, salve e compile na janela dele, e copie o .jasper novo
+para a mesma pasta do sistema onde está o original. Use a mesma versão do JasperReports do relatório principal.</p>
 
 <h2><a name="pagina"></a>7. Página, orientação e prévia de impressão</h2>
 <p>Em <i>Relatório → Configurar página</i> você escolhe o papel (A4, Carta, Ofício…), a <b>orientação</b> (retrato ou paisagem) e as margens.

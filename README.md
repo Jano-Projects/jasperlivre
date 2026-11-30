@@ -51,6 +51,7 @@ ele abra sem surpresas. Tudo com software livre, rodando no seu computador.
 - **Editar arrastando**: textos, campos, linhas e retângulos. Dá para mover entre seções e redimensionar pelas alças, e a seção cresce sozinha quando o elemento não cabe.
 - **Propriedades**: fonte, estilo, alinhamento, cores, borda e formato de números e datas (`#,##0.00`, `dd/MM/yyyy`), em milímetros.
 - **Dados**: consulta SQL, campos, parâmetros e variáveis. Dois cliques num campo criam a coluna, e os campos podem ser gerados a partir do `SELECT`.
+- **Sub-relatórios**: a caixa mostra o arquivo usado, as propriedades mostram os parâmetros e a origem dos dados, e dois cliques abrem o `.jrxml` dele numa janela nova.
 - **Aba XML** sempre sincronizada com o designer, para quem prefere editar o texto.
 - **Compilar** (F9, ou ao salvar) com a versão escolhida. Ao abrir, a versão com que o relatório foi feito é **selecionada sozinha**.
 - **Ajuda completa** (F1), dicas em todos os botões, desfazer e refazer.

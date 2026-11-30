@@ -26,6 +26,11 @@ public class PainelDados extends JPanel {
         @Override public String toString() { return nome; }
     }
 
+    private Consumer<Element> abrirSubrelatorio = el -> { };
+
+    /** O que fazer com dois cliques num sub-relatório da lista. */
+    public void aoAbrirSubrelatorio(Consumer<Element> c) { abrirSubrelatorio = c; }
+
     public PainelDados(Designer d, Consumer<String> mensagem) {
         super(new BorderLayout());
         this.d = d;
@@ -85,6 +90,15 @@ public class PainelDados extends JPanel {
             grupo("Campos", "field", rel.campos());
             grupo("Parâmetros", "parameter", rel.parametros());
             grupo("Variáveis", "variable", rel.variaveis());
+            List<Element> subs = rel.subrelatorios();
+            if (!subs.isEmpty()) {
+                DefaultMutableTreeNode g = new DefaultMutableTreeNode("Sub-relatórios (" + subs.size() + ")");
+                for (Element s : subs) {
+                    String arq = arquivoSubrelatorio(s);
+                    g.add(new DefaultMutableTreeNode(new Item("S", arq != null ? arq : expressao(s, "subreportExpression"), "", s)));
+                }
+                raiz.add(g);
+            }
         }
         ((DefaultTreeModel) arvore.getModel()).reload();
         for (int i = 0; i < arvore.getRowCount(); i++) arvore.expandRow(i);
@@ -109,7 +123,7 @@ public class PainelDados extends JPanel {
     /** Expressão do item selecionado (usada ao criar um campo com a ferramenta). */
     public String expressaoSelecionada() {
         Item i = selecionado();
-        if (i != null && !i.tipo.equals("SQL")) return i.expressao();
+        if (i != null && !i.tipo.equals("SQL") && !i.tipo.equals("S")) return i.expressao();
         Relatorio rel = d.relatorio();
         if (rel != null && !rel.campos().isEmpty()) return "$F{" + rel.campos().get(0).getAttribute("name") + "}";
         return "\"Expressão\"";
@@ -119,6 +133,7 @@ public class PainelDados extends JPanel {
         Item i = selecionado();
         if (i == null) return;
         if (i.tipo.equals("SQL")) { editarConsulta(); return; }
+        if (i.tipo.equals("S")) { d.selecionar(i.el); abrirSubrelatorio.accept(i.el); return; }
         if (i.tipo.equals("F")) { inserirColuna(i.nome); return; }
         d.setFerramenta("campo");
         mensagem.accept("Clique na folha onde o " + (i.tipo.equals("P") ? "parâmetro" : "variável") + " " + i.nome + " deve aparecer.");
@@ -131,6 +146,15 @@ public class PainelDados extends JPanel {
         Item i = selecionado();
         if (i == null || i.tipo.equals("SQL")) return;
         JPopupMenu m = new JPopupMenu();
+        if (i.tipo.equals("S")) {
+            JMenuItem abrir = new JMenuItem("Abrir sub-relatório");
+            abrir.addActionListener(a -> { d.selecionar(i.el); abrirSubrelatorio.accept(i.el); });
+            JMenuItem mostrar = new JMenuItem("Selecionar na folha");
+            mostrar.addActionListener(a -> d.selecionar(i.el));
+            m.add(abrir); m.add(mostrar);
+            m.show(arvore, e.getX(), e.getY());
+            return;
+        }
         if (i.tipo.equals("F")) {
             JMenuItem col = new JMenuItem("Criar coluna no detalhe");
             col.addActionListener(a -> inserirColuna(i.nome));
@@ -226,7 +250,12 @@ public class PainelDados extends JPanel {
             setFont(t.getFont());
             if (o instanceof Item) {
                 Item i = (Item) o;
-                setIcon(Icones.de(i.tipo.equals("SQL") ? "dados" : i.tipo.equals("F") ? "campo" : i.tipo.equals("P") ? "texto" : "versoes", 14));
+                setIcon(Icones.de(i.tipo.equals("SQL") ? "dados" : i.tipo.equals("S") ? "pagina" : i.tipo.equals("F") ? "campo" : i.tipo.equals("P") ? "texto" : "versoes", 14));
+                if (i.tipo.equals("S")) {
+                    setText(i.nome);
+                    setToolTipText("Dois cliques para abrir o sub-relatório · " + expressao(i.el, "subreportExpression"));
+                    return this;
+                }
                 String tipo = i.classe.isEmpty() ? "" : i.classe.substring(i.classe.lastIndexOf('.') + 1);
                 setText(i.tipo.equals("SQL") ? i.nome : "<html>" + i.nome + " <font color='#8792A0'>" + tipo + "</font></html>");
                 setToolTipText(i.tipo.equals("SQL") ? "Dois cliques para editar a consulta" : i.expressao() + " · " + i.classe);

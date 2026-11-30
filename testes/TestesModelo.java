@@ -103,6 +103,20 @@ public class TestesModelo {
             novo.temSecao("title") && novo.temSecao("columnHeader") && novo.temSecao("detail") && novo.temSecao("pageFooter"));
         Files.writeString(Path.of("build/testes/novo.jrxml"), novo.xml());
 
+        // ---------------------------------------------------------------- sub-relatórios
+        Relatorio comItens = new Relatorio(Files.readString(Path.of("testes/relatorios/pedido-com-itens.jrxml")));
+        List<Element> subs = comItens.subrelatorios();
+        conferir("encontra o sub-relatório", subs.size() == 1);
+        Element sub = subs.get(0);
+        conferir("nome do arquivo tirado da expressão", "pedido-itens.jasper".equals(Relatorio.arquivoSubrelatorio(sub)));
+        conferir("parâmetros passados ao sub-relatório", Relatorio.parametrosSubrelatorio(sub).size() == 1
+            && Relatorio.parametrosSubrelatorio(sub).get(0)[0].equals("PEDIDO"));
+        conferir("origem dos dados (conexão)", "Conexão".equals(Relatorio.origemSubrelatorio(sub)[0]));
+        comItens.definirExpressao(sub, "subreportExpression", "$P{SUBREPORT_DIR} + \"relatorios\\\\itens_v2.jasper\"");
+        conferir("nome do arquivo sem a pasta (Windows)", "itens_v2.jasper".equals(Relatorio.arquivoSubrelatorio(sub)));
+        comItens.definirExpressao(sub, "subreportExpression", "$P{SUB_ITENS}");
+        conferir("expressão sem nome fixo", Relatorio.arquivoSubrelatorio(sub) == null);
+
         // ---------------------------------------------------------------- XML inválido
         boolean recusou;
         try { new Relatorio("<relatorio/>"); recusou = false; } catch (Exception e) { recusou = true; }

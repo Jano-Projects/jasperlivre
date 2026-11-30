@@ -1,5 +1,16 @@
 # Histórico de versões
 
+## 0.3.0 — 2026-11-30
+
+### Sub-relatórios
+- **A caixa do sub-relatório mostra o arquivo que ele usa** (ex.: *Sub-relatório · NFE_DANFE_FATURA.jasper*), tirado da expressão do `.jasper`.
+- **Lista de sub-relatórios** no painel Dados, com todos os sub-relatórios do arquivo, inclusive os que estão dentro de molduras e grupos.
+- **Propriedades do sub-relatório**: o arquivo usado, a expressão (editável), de onde vêm os dados (conexão ou fonte de dados) e os parâmetros passados pelo relatório principal.
+- **Abrir o sub-relatório**: dois cliques na caixa ou na lista, ou o botão *Abrir sub-relatório*, abrem o `.jrxml` dele **numa janela nova**, com o relatório principal ainda aberto. O programa procura o arquivo na pasta do relatório principal pelo nome do `.jasper` e pergunta onde ele está, se não achar. Fechar uma janela só encerra o programa quando ela é a última.
+
+### Testes
+- Relatório de exemplo com sub-relatório (`testes/relatorios/pedido-com-itens.jrxml` e `pedido-itens.jrxml`), compilados de verdade com cada versão do JasperReports, e testes do nome do arquivo, dos parâmetros, da origem dos dados e da abertura numa janela nova.
+
 ## 0.2.2 — 2026-11-30
 
 ### Correções

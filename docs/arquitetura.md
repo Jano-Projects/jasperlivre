@@ -47,6 +47,7 @@ título → cabeçalho da página → cabeçalho da coluna → cabeçalhos dos g
 - **A seção cresce sozinha** quando um elemento passa do limite de baixo, evitando o erro *element bottom reaches outside band area*.
 - **Elementos fora da largura útil** ficam com contorno vermelho, porque o JasperReports recusaria compilar.
 - **Prévia**: monta uma página com título, cabeçalhos, o detalhe repetido até a área disponível e o rodapé da página no fim da folha. As expressões viram valores legíveis (`$F{NOME}` → `‹NOME›`, `$V{PAGE_NUMBER}` → `1`).
+- **Sub-relatórios**: o nome do arquivo sai da `subreportExpression` (o último texto entre aspas, sem a pasta). Dois cliques abrem o `.jrxml` de mesmo nome, da pasta do relatório principal, numa nova `Janela`. O programa conta as janelas abertas e só encerra quando a última fecha.
 - Formato 7 do JasperReports (`<element kind="…">`): o designer mostra um aviso, e a edição é feita na aba XML.
 
 ## A compilação: `Compilador`

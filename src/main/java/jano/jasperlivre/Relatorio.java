@@ -298,6 +298,60 @@ public class Relatorio {
         }
     }
 
+    // ------------------------------------------------------------------ sub-relatórios
+
+    /** Todos os sub-relatórios do relatório, inclusive dentro de molduras e grupos. */
+    public List<Element> subrelatorios() {
+        List<Element> l = new ArrayList<>();
+        NodeList nl = doc.getElementsByTagName("subreport");
+        for (int i = 0; i < nl.getLength(); i++) l.add((Element) nl.item(i));
+        return l;
+    }
+
+    /** Texto de um filho de expressão (ex.: subreportExpression), ou "" se não existir. */
+    public static String expressao(Element el, String tag) {
+        Element e = filho(el, tag);
+        return e == null ? "" : e.getTextContent().trim();
+    }
+
+    /**
+     * Nome do arquivo que o sub-relatório usa, tirado da expressão: o último texto entre aspas,
+     * sem a pasta. Ex.: $P{SUBREPORT_DIR} + "NFE_DANFE_FATURA.jasper" → NFE_DANFE_FATURA.jasper.
+     * Devolve null quando a expressão não tem um nome fixo (ex.: um parâmetro com o relatório já carregado).
+     */
+    public static String arquivoSubrelatorio(Element el) {
+        Matcher m = Pattern.compile("\"([^\"]+)\"").matcher(expressao(el, "subreportExpression"));
+        String ultimo = null;
+        while (m.find()) ultimo = m.group(1);
+        if (ultimo == null || ultimo.isBlank()) return null;
+        return ultimo.replaceAll(".*[/\\\\]", "");
+    }
+
+    /** Parâmetros passados ao sub-relatório: {nome, expressão}. */
+    public static List<String[]> parametrosSubrelatorio(Element el) {
+        List<String[]> l = new ArrayList<>();
+        for (Element p : filhos(el, "subreportParameter"))
+            l.add(new String[]{p.getAttribute("name"), expressao(p, "subreportParameterExpression")});
+        return l;
+    }
+
+    /** De onde o sub-relatório tira os dados: {tipo, expressão}, ou null. */
+    public static String[] origemSubrelatorio(Element el) {
+        if (filho(el, "connectionExpression") != null) return new String[]{"Conexão", expressao(el, "connectionExpression")};
+        if (filho(el, "dataSourceExpression") != null) return new String[]{"Fonte de dados", expressao(el, "dataSourceExpression")};
+        return null;
+    }
+
+    /** Altera a expressão de um filho (cria o filho se não existir). */
+    public void definirExpressao(Element el, String tag, String valor) {
+        antesDeAlterar("expr" + tag + System.identityHashCode(el));
+        Element c = filho(el, tag);
+        if (c == null) { c = criar(tag); el.appendChild(c); }
+        while (c.getFirstChild() != null) c.removeChild(c.getFirstChild());
+        c.appendChild(doc.createCDATASection(valor));
+        alterado();
+    }
+
     public static boolean ehTexto(Element el) { return el.getTagName().equals("staticText") || el.getTagName().equals("textField"); }
 
     /** Cria um novo elemento de um dos tipos básicos dentro da banda. */
