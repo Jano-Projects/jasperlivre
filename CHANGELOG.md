@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 0.3.1 — 2026-11-30
+
+### Correções
+- **Windows: compilar falhava com `InvalidPathException: Illegal char <*>`.** O classpath da compilação (`pasta\*`, todos os jars da versão) era montado como caminho de arquivo, e o Windows não aceita `*` em caminhos. Agora é montado como texto. No Linux funcionava, e a homologação do Windows chamava o Java direto, sem passar por esse código.
+
+### Testes
+- Novo modo `--compilar-arquivo entrada.jrxml saida.jasper [versão]`, que compila pelo **mesmo código do botão Compilar**. Os testes e a homologação (Windows, Debian, Ubuntu e Fedora) passam a usá-lo, com o programa instalado.
+
 ## 0.3.0 — 2026-11-30
 
 ### Sub-relatórios

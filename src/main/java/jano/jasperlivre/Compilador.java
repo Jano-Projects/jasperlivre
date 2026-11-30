@@ -125,7 +125,9 @@ public final class Compilador {
     public static int compilar(Versao v, Path jrxml, Path jasper, Consumer<String> saida) throws IOException, InterruptedException {
         String app = Paths.get(System.getProperty("jasperlivre.jar", pastaDoApp().resolve("jasperlivre.jar").toString())).toString();
         Path classes = pastaDoApp();
-        String cp = v.pasta.resolve("*") + File.pathSeparator + (Files.exists(Paths.get(app)) ? app : classes.toString());
+        // "pasta/*" (todos os jars da pasta) é texto do classpath, não um caminho: no Windows,
+        // Path.resolve("*") lança InvalidPathException, porque * não é válido em nomes de arquivo.
+        String cp = v.pasta.toString() + File.separator + "*" + File.pathSeparator + (Files.exists(Paths.get(app)) ? app : classes.toString());
         Process p = new ProcessBuilder(java(), "-Djava.awt.headless=true", "-Dstdout.encoding=UTF-8", "-Dfile.encoding=UTF-8", "-cp", cp,
             App.class.getName(), "--compilar", jrxml.toString(), jasper.toString()).redirectErrorStream(true).start();
         try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), java.nio.charset.StandardCharsets.UTF_8))) {

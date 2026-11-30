@@ -11,6 +11,7 @@ import javax.swing.*;
  * Uso: jasperlivre [arquivo.jrxml]
  * Modo interno de compilação: --compilar entrada.jrxml saida.jasper (com a versão do JasperReports no classpath).
  * Versão instalada: --versao
+ * Compilar como o botão Compilar faz: --compilar-arquivo entrada.jrxml saida.jasper [versão do JasperReports]
  */
 public final class App {
 
@@ -30,6 +31,7 @@ public final class App {
     public static void main(String[] args) {
         if (args.length == 3 && args[0].equals("--compilar")) { Compilador.compilarAqui(args[1], args[2]); return; }
         if (args.length == 1 && args[0].equals("--versao")) { System.out.println(VERSAO); return; }
+        if ((args.length == 3 || args.length == 4) && args[0].equals("--compilar-arquivo")) { compilarArquivo(args); return; }
         System.setProperty("awt.useSystemAAFontSettings", "lcd");
         System.setProperty("swing.aatext", "true");
         SwingUtilities.invokeLater(() -> {
@@ -38,6 +40,23 @@ public final class App {
             j.setVisible(true);
             if (args.length > 0 && Files.isRegularFile(Paths.get(args[0]))) j.abrir(Paths.get(args[0]));
         });
+    }
+
+    /**
+     * Compila pelo mesmo caminho do botão Compilar (versões encontradas pelo Compilador e JVM separada).
+     * Usado na homologação dos instaladores e nos testes; sem versão, usa a mais nova instalada.
+     */
+    private static void compilarArquivo(String[] args) {
+        java.util.List<Compilador.Versao> vs = Compilador.versoes();
+        Compilador.Versao v = vs.stream().filter(x -> args.length < 4 || x.nome.equals(args[3])).findFirst().orElse(null);
+        if (v == null) { System.out.println("ERRO: versão do JasperReports não encontrada: " + (args.length < 4 ? "(nenhuma)" : args[3])); System.exit(2); }
+        try {
+            int rc = Compilador.compilar(v, Paths.get(args[1]).toAbsolutePath(), Paths.get(args[2]).toAbsolutePath(), System.out::println);
+            System.exit(rc);
+        } catch (Exception e) {
+            System.out.println("ERRO: " + e);
+            System.exit(3);
+        }
     }
 
     /** Visual nativo no Windows; Nimbus com tons neutros nos demais sistemas. */

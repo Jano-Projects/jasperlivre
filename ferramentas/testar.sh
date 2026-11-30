@@ -42,8 +42,9 @@ for dir in "$VERSOES_DIR"/*/; do
   v="$(basename "$dir")"
   for jrxml in testes/relatorios/*.jrxml build/testes/*.jrxml; do
     saida="build/testes/$(basename "${jrxml%.jrxml}")-$v.jasper"
-    java -Djava.awt.headless=true -cp "$dir*:build/entrada/jasperlivre.jar" jano.jasperlivre.App --compilar "$jrxml" "$saida" >/dev/null \
-      || { echo "  ✘ $jrxml não compilou com JasperReports $v:"; java -cp "$dir*:build/entrada/jasperlivre.jar" jano.jasperlivre.App --compilar "$jrxml" "$saida"; exit 1; }
+    # --compilar-arquivo percorre o mesmo código do botão Compilar (Compilador + JVM separada)
+    java -Djava.awt.headless=true -cp build/entrada/jasperlivre.jar jano.jasperlivre.App --compilar-arquivo "$jrxml" "$saida" "$v" >/dev/null \
+      || { echo "  ✘ $jrxml não compilou com JasperReports $v:"; java -cp build/entrada/jasperlivre.jar jano.jasperlivre.App --compilar-arquivo "$jrxml" "$saida" "$v"; exit 1; }
     [ -s "$saida" ] || { echo "  ✘ $saida não foi gerado"; exit 1; }
     ok "$(basename "$jrxml") → .jasper com JasperReports $v"
   done

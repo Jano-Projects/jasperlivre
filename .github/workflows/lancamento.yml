@@ -111,8 +111,9 @@ jobs:
           if (-not $libs) { throw "nenhuma versão do JasperReports dentro do aplicativo" }
           foreach ($l in $libs) {
             $saida = Join-Path $env:RUNNER_TEMP ("pedidos-" + $l.Directory.Name + ".jasper")
-            # no PowerShell, argumentos -Dchave=valor precisam de aspas, senão são partidos no ponto
-            & $java '-Djava.awt.headless=true' -cp "$($l.DirectoryName)\*;$jar" jano.jasperlivre.App --compilar testes\relatorios\pedidos.jrxml $saida
+            # --compilar-arquivo percorre o mesmo código do botão Compilar: acha as versões ao lado do
+            # aplicativo e monta o classpath da JVM de compilação (foi aí que o Windows falhou na 0.3.0)
+            & $java '-Djava.awt.headless=true' -cp $jar jano.jasperlivre.App --compilar-arquivo testes\relatorios\pedidos.jrxml $saida $l.Directory.Name
             if ($LASTEXITCODE -or -not (Test-Path $saida)) { throw "não compilou com JasperReports $($l.Directory.Name)" }
             Write-Host "compilado com JasperReports $($l.Directory.Name)"
           }
@@ -162,8 +163,8 @@ jobs:
         run: |
           for d in /opt/jasperlivre/lib/jasperreports/*/; do
             v="$(basename "$d")"
-            /opt/jasperlivre/lib/runtime/bin/java -Djava.awt.headless=true -cp "$d*:/opt/jasperlivre/lib/app/jasperlivre.jar" \
-              jano.jasperlivre.App --compilar testes/relatorios/pedidos.jrxml "/tmp/pedidos-$v.jasper"
+            /opt/jasperlivre/lib/runtime/bin/java -Djava.awt.headless=true -cp /opt/jasperlivre/lib/app/jasperlivre.jar \
+              jano.jasperlivre.App --compilar-arquivo testes/relatorios/pedidos.jrxml "/tmp/pedidos-$v.jasper" "$v"
             [ -s "/tmp/pedidos-$v.jasper" ]
           done
       - name: Desinstalar
