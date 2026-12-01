@@ -1,5 +1,36 @@
 # Histórico de versões
 
+## 0.5.0 — 2026-12-01
+
+### Conferência das fórmulas
+- **Conferir fórmulas (F8)**: todas as expressões do relatório são compiladas pelo compilador Java embutido, com os campos, parâmetros e variáveis nos tipos declarados, como o JasperReports faz. Os erros aparecem em português, com o trecho marcado e o lugar exato, e **um clique na mensagem leva ao elemento**. Exemplos: `BigDecimal` com `*` (indica `multiply`), condição de "imprimir quando" que não é verdadeiro/falso, código de barras com número em vez de texto, campo que não existe, parêntese aberto.
+- Armadilhas que compilam mas saem erradas na impressão: texto comparado com `==`, método ou conta com campo que pode vir nulo (NullPointerException), "null" escrito no texto, divisão inteira, `BigDecimal.divide` sem arredondamento, formato de número num texto, total no título sem "avaliar no fim", "Página X de Y" num campo só, variável de soma com tipo não numérico, campo que não está no SELECT.
+- Quando a compilação falha, a conferência roda sozinha para apontar o elemento com problema.
+- O **assistente de expressões** confere enquanto você escreve, mostra o tipo do resultado e sabe o tipo esperado em cada lugar.
+- Com uma versão do JasperReports instalada, funções como `TRIM` e `IF` também são conferidas.
+- Novo modo `--conferir relatorio.jrxml [versão]`, sem abrir a janela.
+
+### Variáveis, grupos, parâmetros e estilos
+- **Variáveis**: criar e editar soma, contagem, média, menor, maior…, com o momento em que voltam a zero (relatório, página ou grupo).
+- **Grupos**: criar (com subtotal pronto no rodapé, se quiser), editar a expressão, nova página por grupo, repetir o cabeçalho, reiniciar a numeração, manter junto, mudar a ordem e excluir.
+- **Campos e parâmetros**: editar o tipo e a descrição; parâmetro com valor padrão e opção de pedir ao usuário. **Renomear atualiza todas as expressões** (e a consulta SQL).
+- **Estilos**: criar e editar (fonte, cores, alinhamento, formato, estilo padrão, herança) e aplicar a um ou vários elementos. O designer desenha com o estilo.
+
+### Impressão
+- Em cada elemento: **posição** (desce junto com o que estica acima, ou presa à base), **altura** (acompanha o mais alto ou a seção), remover o espaço quando vazio e não repetir valores iguais.
+- Em campos: **texto maior que a caixa** (cortar, esticar ou diminuir a fonte) e **avaliar** agora, no fim do relatório, da página ou do grupo (para "Página X de Y" e totais no topo).
+- No relatório: o que fazer **sem dados**, título e resumo em páginas separadas, rodapé da coluna flutuante, sem paginação, **colunas** (etiquetas) e imports Java.
+
+### Designer
+- Aba **Estrutura** ao lado de Dados: todas as seções e elementos, com busca, sincronizada com a seleção, para achar elementos escondidos ou minúsculos.
+- **Guias de alinhamento** ao arrastar (Alt desliga) e **trazer para a frente / mandar para o fundo** (Ctrl+] e Ctrl+[).
+- Botões das caixas de diálogo em português em qualquer sistema.
+
+### Testes
+- Testes de variáveis, grupos, estilos, renomear, opções de impressão e da conferência (erros e armadilhas). O relatório com os recursos novos é compilado de verdade com cada versão do JasperReports.
+- Nova etapa: todo relatório que o JasperReports compila não pode ter erro na conferência do editor (sem falsos alarmes, inclusive com `TRIM` e `IF`).
+- Teste da interface com a aba Estrutura, as propriedades novas e a conferência clicável.
+
 ## 0.4.0 — 2026-12-01
 
 ### Elementos novos

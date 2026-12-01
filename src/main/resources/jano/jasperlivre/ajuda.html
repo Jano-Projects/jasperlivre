@@ -23,7 +23,11 @@ th { background-color: #F1F3F5; text-align: left; }
 <li><a href="#secoes">Seções do relatório</a></li>
 <li><a href="#elementos">Elementos: textos, campos, imagens, códigos de barras e mais</a></li>
 <li><a href="#selecao">Selecionar, alinhar, copiar e colar</a></li>
+<li><a href="#impressao">Comportamento na impressão</a></li>
 <li><a href="#dados">Campos, parâmetros, variáveis e expressões</a></li>
+<li><a href="#variaveis">Variáveis, totais e grupos</a></li>
+<li><a href="#estilos">Estilos</a></li>
+<li><a href="#conferir">Conferir fórmulas</a></li>
 <li><a href="#sql">Consulta SQL e banco de dados</a></li>
 <li><a href="#subrelatorios">Sub-relatórios</a></li>
 <li><a href="#pagina">Página, orientação e prévia de impressão</a></li>
@@ -53,7 +57,8 @@ th { background-color: #F1F3F5; text-align: left; }
 <ul>
 <li><b>Barra de ferramentas</b> (topo): arquivo, desfazer, copiar e colar, alinhar, zoom, prévia, tema e compilação.</li>
 <li><b>Paleta</b> (coluna estreita ao lado da folha): as ferramentas para criar elementos. Passe o mouse sobre um ícone para ver o nome.</li>
-<li><b>Dados</b> (esquerda): consulta SQL, campos, parâmetros e variáveis.</li>
+<li><b>Dados</b> (esquerda): consulta SQL, campos, parâmetros, variáveis, grupos e estilos. O botão <i>+ Novo</i> cria cada um; <i>Editar</i> (ou F2) altera o selecionado.</li>
+<li><b>Estrutura</b> (aba ao lado de Dados): todas as seções e seus elementos, com busca. Um clique seleciona na folha, inclusive elementos escondidos atrás de outros.</li>
 <li><b>Designer</b> (centro): a folha no tamanho real, com as seções empilhadas. Os nomes das seções ficam na faixa colorida à esquerda da folha.</li>
 <li><b>Propriedades</b> (direita): o que estiver selecionado — o relatório, uma seção ou um elemento.</li>
 <li><b>Mensagens</b> (embaixo): resultado da compilação e avisos.</li>
@@ -110,6 +115,44 @@ Para <b>mostrar ou esconder seções</b>, use o menu <i>Relatório → Seções<
 <li><b>Alinhar:</b> menu <i>Formatar</i>, botão <i>Alinhar</i> da barra, o painel Propriedades ou Ctrl+Shift+setas. Também é possível igualar largura, altura ou tamanho e distribuir os espaços na horizontal e na vertical.</li>
 <li><b>Copiar, recortar e colar</b> (Ctrl+C, Ctrl+X, Ctrl+V) funcionam <b>entre relatórios</b>, mesmo em janelas diferentes: os campos e parâmetros usados pelos elementos vão junto e são criados no relatório de destino quando faltam.</li>
 </ul>
+
+<h2><a name="impressao"></a>Comportamento na impressão</h2>
+<p>Em Propriedades, na parte <b>Na impressão</b> de cada elemento:</p>
+<table border="0">
+<tr><th>Posição: desce junto</th><td>Quando um campo acima estica (uma descrição longa), este elemento desce junto, em vez de ficar por baixo do texto.</td></tr>
+<tr><th>Altura: acompanha</th><td>Linhas e retângulos de grade crescem junto com o elemento mais alto ou com a seção.</td></tr>
+<tr><th>Remover o espaço quando vazio</th><td>Se o elemento não sair (vazio ou "imprimir quando" falso), o espaço dele é retirado.</td></tr>
+<tr><th>Repetir valores iguais</th><td>Desmarcado, um valor igual ao da linha anterior não é impresso de novo.</td></tr>
+<tr><th>Texto maior que a caixa</th><td>Cortar, <b>esticar a altura</b> (o texto quebra linha e a seção cresce) ou diminuir a fonte.</td></tr>
+<tr><th>Avaliar</th><td>Quando o campo é calculado. Para "Página 1 <b>de 5</b>" use dois campos: <code>"Página " + $V{PAGE_NUMBER} + " de"</code> (agora) e <code>" " + $V{PAGE_NUMBER}</code> (<b>no fim do relatório</b>). Totais no título ou no cabeçalho também precisam de "no fim do relatório" (ou do grupo).</td></tr>
+</table>
+<p>Clicando no fundo da folha (fora de seções e elementos), o painel mostra as opções do relatório: o que imprimir quando a consulta não traz dados, título e resumo em páginas separadas, colunas (etiquetas) e imports Java.</p>
+
+<h2><a name="variaveis"></a>Variáveis, totais e grupos</h2>
+<p>Em Dados, <i>+ Novo → Variável</i>. Uma variável calcula algo ao longo das linhas: <b>soma</b>, <b>contagem</b>, média, menor e maior valor.</p>
+<ul>
+<li><b>Total geral</b>: soma de <code>$F{VALOR}</code>, tipo BigDecimal, "volta a zero" nunca. Mostre no Resumo como <code>$V{TOTAL}</code>.</li>
+<li><b>Subtotal</b>: a mesma soma, voltando a zero a cada grupo. Mostre no rodapé do grupo.</li>
+</ul>
+<p><i>+ Novo → Grupo</i> agrupa as linhas por um campo (ex.: cliente): o cabeçalho do grupo sai sempre que o valor muda, e o rodapé fecha o grupo. A janela já pode criar o subtotal no rodapé.
+Nas opções do grupo: nova página para cada grupo, repetir o cabeçalho em cada página, reiniciar a numeração das páginas e manter o grupo junto.</p>
+<p class="cuidado">A consulta SQL precisa vir <b>ordenada</b> pelo campo do grupo (<code>ORDER BY</code>). Senão, o mesmo cliente aparece em vários grupos.</p>
+<p>Renomear um campo, parâmetro, variável ou grupo atualiza todas as expressões que o usam. Parâmetros podem ter um <b>valor padrão</b>, usado quando o sistema não informa o valor.</p>
+
+<h2><a name="estilos"></a>Estilos</h2>
+<p>Um estilo reúne fonte, tamanho, negrito, cores, alinhamento e formato com um nome (ex.: <i>Titulo</i>, <i>Valor</i>). Crie em <i>+ Novo → Estilo</i> e aplique em Propriedades → Estilo, para um ou vários elementos selecionados.
+Mudando o estilo, todos os elementos que o usam mudam juntos. O <b>estilo padrão</b> vale para os elementos sem estilo.</p>
+<p>O que for definido no próprio elemento tem prioridade sobre o estilo. O botão <i>Usar só o estilo</i> tira a formatação própria do elemento.</p>
+
+<h2><a name="conferir"></a>Conferir fórmulas</h2>
+<p><i>Compilar → Conferir fórmulas</i> (F8) confere <b>todas as expressões</b> do relatório antes de compilar, com o mesmo compilador Java que o JasperReports usa.
+Os problemas aparecem em <i>Mensagens</i>; <b>um clique na mensagem leva ao elemento</b>. Quando a compilação falha, a conferência roda sozinha.</p>
+<table border="0">
+<tr><th>✘ Erro</th><td>A compilação vai falhar. Ex.: <code>$F{VALOR} * 2</code> com BigDecimal (use <code>$F{VALOR}.multiply(new BigDecimal(2))</code>); "imprimir quando" que não é uma condição; código de barras com número (use <code>String.valueOf(...)</code>); campo que não existe.</td></tr>
+<tr><th>⚠ Atenção</th><td>Compila, mas pode sair errado ou parar na impressão. Ex.: texto comparado com <code>==</code> (use <code>"S".equals($F{X})</code>); <code>$F{X}.trim()</code> com campo que pode vir nulo; formato de número num texto; total no título sem "avaliar no fim".</td></tr>
+<tr><th>• Dica</th><td>Melhorias, como evitar a palavra "null" num texto montado com <code>+</code>.</td></tr>
+</table>
+<p>O assistente de expressões (fx) faz a mesma conferência enquanto você escreve e mostra o <b>tipo do resultado</b>. Funções como <code>TRIM</code> e <code>IF</code> são conferidas quando há uma versão do JasperReports instalada.</p>
 
 <h2><a name="dados"></a>5. Campos, parâmetros, variáveis e expressões</h2>
 <table border="0">
@@ -186,7 +229,10 @@ já com a versão que conseguiu ler selecionada. Sub-relatórios que só têm o 
 <tr><th>Ctrl+A</th><td>Selecionar todos os elementos</td></tr>
 <tr><th>Ctrl+D</th><td>Duplicar os elementos selecionados</td></tr>
 <tr><th>Delete</th><td>Excluir os elementos selecionados</td></tr>
-<tr><th>F2</th><td>Editar o texto ou a expressão do elemento</td></tr>
+<tr><th>F2</th><td>Editar o texto ou a expressão do elemento (no painel Dados: editar o item)</td></tr>
+<tr><th>Ctrl+] / Ctrl+[</th><td>Trazer para a frente / Mandar para o fundo</td></tr>
+<tr><th>Alt (arrastando)</th><td>Mover sem as guias de alinhamento</td></tr>
+<tr><th>F8</th><td>Conferir fórmulas</td></tr>
 <tr><th>Ctrl+Shift+setas</th><td>Alinhar à esquerda, direita, topo ou base</td></tr>
 <tr><th>Setas / Shift+setas</th><td>Mover 1 / 10 pontos</td></tr>
 <tr><th>Esc</th><td>Cancelar a ferramenta ou limpar a seleção</td></tr>

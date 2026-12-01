@@ -70,3 +70,15 @@ for dir in "$VERSOES_DIR"/*/; do
     || { echo "  ✘ o .jrxml recuperado não compilou com JasperReports $v"; exit 1; }
   ok "pedidos.jasper → .jrxml → .jasper com JasperReports $v"
 done
+
+etapa "5. Conferência das fórmulas × compilação real"
+# todo relatório que o JasperReports compilou na etapa 3 não pode ter "erro" na conferência do editor
+for dir in "$VERSOES_DIR"/*/; do
+  v="$(basename "$dir")"
+  for jrxml in testes/relatorios/*.jrxml build/testes/*.jrxml; do
+    java -Djava.awt.headless=true -cp build/entrada/jasperlivre.jar jano.jasperlivre.App --conferir "$jrxml" "$v" >/dev/null \
+      || { echo "  ✘ a conferência apontou erro em $jrxml, que o JasperReports $v compila:"; \
+           java -cp build/entrada/jasperlivre.jar jano.jasperlivre.App --conferir "$jrxml" "$v"; exit 1; }
+  done
+  ok "conferência sem falsos erros com JasperReports $v (inclusive TRIM e IF)"
+done

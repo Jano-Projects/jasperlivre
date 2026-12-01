@@ -52,6 +52,8 @@ public class Designer extends JComponent {
     private Point inicioTela;
     private Rectangle area;
     private boolean alterouNoArrasto, somarSelecao;
+    /** Guias de alinhamento mostradas durante o arrasto: {1 = vertical / 0 = horizontal, posição em pontos}. */
+    private final List<int[]> guias = new ArrayList<>();
 
     public Consumer<Designer> aoMudarSelecao = d -> { };
     public Consumer<String> aoMoverMouse = s -> { };
@@ -110,6 +112,22 @@ public class Designer extends JComponent {
         List<Element> todos = new ArrayList<>();
         for (Object[] a : alvos()) if (((Element) ((Element) a[0]).getParentNode()).getTagName().equals("band")) todos.add((Element) a[0]);
         selecionarVarios(todos);
+    }
+
+    /** Rola a folha até o elemento (ou seção) e pisca o contorno. */
+    public void mostrar(Element el) {
+        if (el == null) return;
+        Rectangle r = null;
+        if (el.getTagName().equals("band")) {
+            int topo = topoDaBanda(el);
+            r = new Rectangle(telaX(0), telaY(topo), 10, telaY(topo + altura(el)) - telaY(topo));
+        } else {
+            Object[] a = alvoDe(el);
+            if (a != null) r = retanguloTela(a);
+        }
+        if (r == null) return;
+        r.grow(60, 60);
+        scrollRectToVisible(r);
     }
 
     /** Recalcula posições depois de qualquer alteração no relatório. */
@@ -365,6 +383,8 @@ public class Designer extends JComponent {
             calcularFaixas(); revalidate();
         } else if (modo == 1) {
             int ix = encaixe(dx), iy = encaixe(dy);
+            guias.clear();
+            if (!e.isAltDown()) { int[] g = guiar(dx, dy); if (g[0] != Integer.MIN_VALUE) ix = g[0]; if (g[1] != Integer.MIN_VALUE) iy = g[1]; }
             for (Element el : sel) {
                 int[] o = originais.get(el);
                 if (o == null) continue;
@@ -411,6 +431,7 @@ public class Designer extends JComponent {
             area = null; modo = 0; repaint();
             return;
         }
+        guias.clear();
         if (alterouNoArrasto && rel != null) {
             if (modo == 1 && sel.size() == 1) reposicionar(sel.get(0));
             else for (Element el : sel) {
@@ -421,6 +442,51 @@ public class Designer extends JComponent {
             rel.alterado();
         }
         modo = 0; alterouNoArrasto = false;
+    }
+
+    /**
+     * Guias: encosta a seleção nas bordas e no centro dos outros elementos (e nas margens) quando
+     * passa perto. Devolve o deslocamento {dx, dy} já encaixado, ou MIN_VALUE onde não encaixou.
+     */
+    private int[] guiar(double dx, double dy) {
+        int[] r = {Integer.MIN_VALUE, Integer.MIN_VALUE};
+        double x0 = Double.MAX_VALUE, y0 = Double.MAX_VALUE, x1 = -Double.MAX_VALUE, y1 = -Double.MAX_VALUE;
+        Element banda = null;
+        for (Element el : sel) {
+            int[] o = originais.get(el), og = origem(el);
+            if (o == null) continue;
+            x0 = Math.min(x0, og[0] + o[0]); y0 = Math.min(y0, og[1] + o[1]);
+            x1 = Math.max(x1, og[0] + o[0] + o[2]); y1 = Math.max(y1, og[1] + o[1] + o[3]);
+            for (Node n = el.getParentNode(); n instanceof Element; n = n.getParentNode())
+                if (((Element) n).getTagName().equals("band")) { banda = (Element) n; break; }
+        }
+        if (x0 == Double.MAX_VALUE) return r;
+        double tol = 5 / escala();
+        List<Double> xs = new ArrayList<>(), ys = new ArrayList<>();
+        int esq = rel.margem("left");
+        xs.add((double) esq); xs.add((double) esq + rel.larguraColuna()); xs.add(esq + rel.larguraColuna() / 2.0);
+        int topoBanda = banda == null ? -1 : topoDaBanda(banda), baseBanda = banda == null ? -1 : topoBanda + altura(banda);
+        if (banda != null) { ys.add((double) topoBanda); ys.add((double) baseBanda); }
+        for (Object[] a : alvos()) {
+            Element el = (Element) a[0];
+            if (sel.contains(el) || sel.stream().anyMatch(s -> contem(s, el))) continue;
+            Element re = reportElement(el);
+            double ax = (Integer) a[1] + num(re, "x", 0), ay = (Integer) a[2] + num(re, "y", 0), w = num(re, "width", 0), h = num(re, "height", 0);
+            xs.add(ax); xs.add(ax + w); xs.add(ax + w / 2);
+            if (banda != null && ay >= topoBanda && ay <= baseBanda) { ys.add(ay); ys.add(ay + h); ys.add(ay + h / 2); }
+        }
+        double[] bordasX = {x0 + dx, (x0 + x1) / 2 + dx, x1 + dx}, bordasY = {y0 + dy, (y0 + y1) / 2 + dy, y1 + dy};
+        double melhor = tol + 1;
+        for (double c : xs) for (int i = 0; i < 3; i++) {
+            double d = Math.abs(c - bordasX[i]);
+            if (d < melhor) { melhor = d; r[0] = (int) Math.round(dx + c - bordasX[i]); guias.removeIf(g -> g[0] == 1); guias.add(new int[]{1, (int) Math.round(c)}); }
+        }
+        melhor = tol + 1;
+        for (double c : ys) for (int i = 0; i < 3; i++) {
+            double d = Math.abs(c - bordasY[i]);
+            if (d < melhor) { melhor = d; r[1] = (int) Math.round(dy + c - bordasY[i]); guias.removeIf(g -> g[0] == 0); guias.add(new int[]{0, (int) Math.round(c)}); }
+        }
+        return r;
     }
 
     /** Depois de mover um elemento: ele passa para a moldura ou seção onde o centro dele caiu. */
@@ -719,6 +785,12 @@ public class Designer extends JComponent {
                 g.setStroke(new BasicStroke(1f));
             }
         }
+        if (!guias.isEmpty()) {
+            g.setColor(new Color(0xE0338A));
+            for (int[] gu : guias)
+                if (gu[0] == 1) g.drawLine(telaX(gu[1]), telaY(0), telaX(gu[1]), telaY(alturaFolhaPt()));
+                else g.drawLine(telaX(0), telaY(gu[1]), telaX(rel.larguraPagina()), telaY(gu[1]));
+        }
         List<Element> s = selecionados();
         for (Element el : s) {
             Object[] a = alvoDe(el);
@@ -809,9 +881,9 @@ public class Designer extends JComponent {
 
     void desenharElemento(Graphics2D g, Element el, Rectangle r, boolean modoPrevia, int linha) {
         Element re = reportElement(el);
-        Color frente = cor(re.getAttribute("forecolor"), Color.BLACK);
-        boolean opaco = "Opaque".equals(re.getAttribute("mode"));
-        if (opaco) { g.setColor(cor(re.getAttribute("backcolor"), Color.WHITE)); g.fill(r); }
+        Color frente = cor(efetivo(el, "forecolor"), Color.BLACK);
+        boolean opaco = "Opaque".equals(efetivo(el, "mode"));
+        if (opaco) { g.setColor(cor(efetivo(el, "backcolor"), Color.WHITE)); g.fill(r); }
         String tipo = tipo(el);
         float esc = (float) escala();
         switch (tipo) {
@@ -992,22 +1064,21 @@ public class Designer extends JComponent {
     // ------------------------------------------------------------------ texto
 
     private Font fonteDe(Element el) {
-        Element f = fonte(el);
-        float tam = f != null && !f.getAttribute("size").isEmpty() ? Float.parseFloat(f.getAttribute("size")) : 10f;
-        int estilo = (f != null && "true".equals(f.getAttribute("isBold")) ? Font.BOLD : 0)
-                   | (f != null && "true".equals(f.getAttribute("isItalic")) ? Font.ITALIC : 0);
-        String nome = f == null ? "" : f.getAttribute("fontName").toLowerCase();
+        float tam = 10f;
+        try { if (!efetivo(el, "size").isEmpty()) tam = Float.parseFloat(efetivo(el, "size")); } catch (NumberFormatException ignorado) { }
+        int estilo = ("true".equals(efetivo(el, "isBold")) ? Font.BOLD : 0) | ("true".equals(efetivo(el, "isItalic")) ? Font.ITALIC : 0);
+        String nome = efetivo(el, "fontName").toLowerCase();
         String familia = nome.contains("mono") || nome.contains("courier") ? Font.MONOSPACED
                        : nome.contains("serif") && !nome.contains("sans") || nome.contains("times") ? Font.SERIF : Font.SANS_SERIF;
         return new Font(familia, estilo, 10).deriveFont(tam * (float) escala());
     }
 
     private void desenharTexto(Graphics2D g, Element el, Rectangle r, String texto, Color c) {
-        Element te = filho(el, "textElement"), f = fonte(el);
         g.setFont(fonteDe(el));
         g.setColor(c);
         FontMetrics fm = g.getFontMetrics();
-        String ha = te == null ? "" : te.getAttribute("textAlignment"), va = te == null ? "" : te.getAttribute("verticalAlignment");
+        String ha = efetivo(el, "textAlignment"), va = efetivo(el, "verticalAlignment");
+        boolean sublinhado = "true".equals(efetivo(el, "isUnderline"));
         List<String> linhas = quebrar(texto, fm, r.width - 4);
         int alturaTexto = linhas.size() * fm.getHeight();
         int y = va.equals("Middle") ? r.y + (r.height - alturaTexto) / 2 : va.equals("Bottom") ? r.y + r.height - alturaTexto : r.y + 1;
@@ -1017,7 +1088,7 @@ public class Designer extends JComponent {
             int w = fm.stringWidth(l);
             int x = ha.equals("Center") ? r.x + (r.width - w) / 2 : ha.equals("Right") ? r.x + r.width - w - 2 : r.x + 2;
             g.drawString(l, x, y + fm.getAscent());
-            if (f != null && "true".equals(f.getAttribute("isUnderline"))) g.drawLine(x, y + fm.getAscent() + 1, x + w, y + fm.getAscent() + 1);
+            if (sublinhado) g.drawLine(x, y + fm.getAscent() + 1, x + w, y + fm.getAscent() + 1);
             y += fm.getHeight();
         }
         g.setClip(clip);
@@ -1034,13 +1105,11 @@ public class Designer extends JComponent {
                          .replaceAll("</?style[^>]*>", "");
         if (markup.equals("rtf")) corpo = corpo.replaceAll("\\\\[a-z]+-?\\d* ?|[{}]", "");
         corpo = corpo.replace("\n", "<br>");
-        Element te = filho(el, "textElement");
-        String ha = te == null ? "" : te.getAttribute("textAlignment");
+        String ha = efetivo(el, "textAlignment"), va = efetivo(el, "verticalAlignment");
         String alinhar = ha.equals("Center") ? "center" : ha.equals("Right") ? "right" : "left";
         html.setFont(fonteDe(el));
         html.setForeground(c);
-        html.setVerticalAlignment(te != null && te.getAttribute("verticalAlignment").equals("Middle") ? SwingConstants.CENTER
-            : te != null && te.getAttribute("verticalAlignment").equals("Bottom") ? SwingConstants.BOTTOM : SwingConstants.TOP);
+        html.setVerticalAlignment(va.equals("Middle") ? SwingConstants.CENTER : va.equals("Bottom") ? SwingConstants.BOTTOM : SwingConstants.TOP);
         html.setText("<html><div style='text-align:" + alinhar + ";width:" + Math.max(10, r.width - 6) + "px'>" + corpo + "</div></html>");
         html.setBounds(0, 0, r.width - 4, r.height);
         Graphics2D g2 = (Graphics2D) g.create(r.x + 2, r.y, r.width - 4, r.height);

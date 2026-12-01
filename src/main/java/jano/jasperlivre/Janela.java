@@ -15,6 +15,8 @@ import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.undo.UndoManager;
+import org.w3c.dom.Element;
+import org.w3c.dom.Node;
 
 /** Janela principal do JasperLivre. */
 public class Janela extends JFrame {
@@ -30,6 +32,10 @@ public class Janela extends JFrame {
     private final Designer designer = new Designer();
     private final PainelPropriedades propriedades = new PainelPropriedades(designer, this::configurarPagina);
     private final PainelDados dados = new PainelDados(designer, this::status);
+    private final PainelEstrutura estrutura = new PainelEstrutura(designer);
+    private final JTabbedPane esquerda = new JTabbedPane();
+    /** Linhas das mensagens que levam a algum lugar ao clicar: posição inicial e fim no texto → ação. */
+    private final TreeMap<Integer, Object[]> acoesMensagem = new TreeMap<>();
     private final JTabbedPane abas = new JTabbedPane();
     private final JTextArea xml = new JTextArea();
     private final UndoManager desfazerXml = new UndoManager();
@@ -57,7 +63,12 @@ public class Janela extends JFrame {
         super("JasperLivre");
         setIconImage(App.iconeJanela());
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
-        addWindowListener(new WindowAdapter() { @Override public void windowClosing(WindowEvent e) { sair(); } });
+        addWindowListener(new WindowAdapter() {
+            @Override public void windowClosing(WindowEvent e) { sair(); }
+            @Override public void windowActivated(WindowEvent e) {
+                Conferencia.classpathPadrao = () -> Conferencia.classpath((Compilador.Versao) versao.getSelectedItem());
+            }
+        });
 
         // ---- designer com réguas
         JScrollPane spDesigner = new JScrollPane(designer);
@@ -97,6 +108,18 @@ public class Janela extends JFrame {
         // ---- mensagens
         mensagens.setEditable(false);
         mensagens.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+        mensagens.setToolTipText("");
+        mensagens.addMouseListener(new MouseAdapter() {
+            @Override public void mouseClicked(MouseEvent e) {
+                Runnable r = acaoEm(e.getPoint());
+                if (r != null) r.run();
+            }
+        });
+        mensagens.addMouseMotionListener(new MouseMotionAdapter() {
+            @Override public void mouseMoved(MouseEvent e) {
+                mensagens.setCursor(Cursor.getPredefinedCursor(acaoEm(e.getPoint()) != null ? Cursor.HAND_CURSOR : Cursor.TEXT_CURSOR));
+            }
+        });
         JScrollPane spMsg = new JScrollPane(mensagens);
         JLabel tituloMsg = new JLabel("  Mensagens");
         tituloMsg.setFont(tituloMsg.getFont().deriveFont(Font.BOLD, 11.5f));
@@ -108,12 +131,15 @@ public class Janela extends JFrame {
         // ---- divisões
         propriedades.setMinimumSize(new Dimension(250, 100));
         dados.setMinimumSize(new Dimension(190, 100));
+        esquerda.addTab("Dados", Icones.de("dados", 14), dados, "Consulta SQL, campos, parâmetros, variáveis, grupos e estilos");
+        esquerda.addTab("Estrutura", Icones.de("design", 14), estrutura, "Todas as seções e elementos, para achar e selecionar");
+        esquerda.setMinimumSize(new Dimension(190, 100));
         abas.setMinimumSize(new Dimension(300, 100));
         JSplitPane direita = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, abas, propriedades);
         direita.setResizeWeight(1);
         direita.setOneTouchExpandable(true);
         direita.setBorder(null);
-        JSplitPane centro = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, dados, direita);
+        JSplitPane centro = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, esquerda, direita);
         centro.setBorder(null);
         divisaoMensagens = new JSplitPane(JSplitPane.VERTICAL_SPLIT, centro, painelMsg);
         divisaoMensagens.setResizeWeight(1);
@@ -125,7 +151,7 @@ public class Janela extends JFrame {
         setJMenuBar(criarMenus());
 
         // ---- ligações do designer
-        designer.aoMudarSelecao = d -> { propriedades.atualizar(); atualizarAcoes(); };
+        designer.aoMudarSelecao = d -> { propriedades.atualizar(); atualizarAcoes(); estrutura.sincronizar(); };
         designer.aoMoverMouse = s -> stPosicao.setText(s);
         designer.aoTrocarFerramenta = () -> ferramentas.forEach((k, b) -> b.setSelected(k.equals(designer.ferramenta())));
         designer.expressaoPadrao = dados::expressaoSelecionada;
@@ -143,7 +169,7 @@ public class Janela extends JFrame {
         SwingUtilities.invokeLater(() -> {
             divisaoMensagens.setDividerLocation(divisaoMensagens.getHeight() - 120);
             direita.setDividerLocation(direita.getWidth() - 300);
-            centro.setDividerLocation(240);
+            centro.setDividerLocation(250);
             if (PREFS.get("zoom", null) == null) SwingUtilities.invokeLater(() -> ajustarZoom(false));
         });
         definirZoom(PREFS.getDouble("zoom", 1.0));
@@ -175,6 +201,8 @@ public class Janela extends JFrame {
     private final Action aRecortar = acao("Recortar", "recortar", tecla(KeyEvent.VK_X, MENU), "Recortar (Ctrl+X)", () -> { if (copiar()) designer.excluirSelecionados(); });
     private final Action aCopiar = acao("Copiar", "copiar", tecla(KeyEvent.VK_C, MENU), "Copiar (Ctrl+C) — dá para colar em outro relatório", this::copiar);
     private final Action aColar = acao("Colar", "colar", tecla(KeyEvent.VK_V, MENU), "Colar (Ctrl+V)", this::colar);
+    private final Action aConferir = acao("Conferir fórmulas", "expressao", tecla(KeyEvent.VK_F8, 0),
+        "Conferir todas as expressões do relatório: erros de tipo, campos que não existem e armadilhas (F8)", this::conferirRelatorio);
     private final Action aRecuperar = acao("Recuperar .jrxml de um .jasper…", "jasper", null,
         "Abre um relatório que só existe compilado (.jasper)", this::recuperarEscolhendo);
 
@@ -225,6 +253,7 @@ public class Janela extends JFrame {
         versao.setToolTipText(lv.getToolTipText());
         versao.addActionListener(e -> {
             Compilador.Versao v = (Compilador.Versao) versao.getSelectedItem();
+            Conferencia.classpathPadrao = () -> Conferencia.classpath((Compilador.Versao) versao.getSelectedItem());
             if (v != null) { PREFS.put("versao", v.nome); stVersao.setText("JasperReports " + v.nome); }
         });
         tb.add(versao);
@@ -233,6 +262,7 @@ public class Janela extends JFrame {
         comp.setFocusable(false);
         tb.add(comp);
         tb.add(botao(aCompilarTudo));
+        tb.add(botao(aConferir));
         tb.add(Box.createHorizontalStrut(6));
         tb.add(botao(aAjuda));
         return tb;
@@ -277,6 +307,13 @@ public class Janela extends JFrame {
         JMenu fm = new JMenu("Formatar");
         fm.setMnemonic('F');
         for (Component c : menuAlinhar().getComponents()) fm.add(c);
+        fm.addSeparator();
+        Action frente = acao("Trazer para a frente", null, tecla(KeyEvent.VK_CLOSE_BRACKET, MENU), null,
+            () -> { if (!designer.selecionados().isEmpty()) rel.ordem(designer.selecionados(), true); });
+        Action fundo = acao("Mandar para o fundo", null, tecla(KeyEvent.VK_OPEN_BRACKET, MENU), null,
+            () -> { if (!designer.selecionados().isEmpty()) rel.ordem(designer.selecionados(), false); });
+        acoesDeElemento.addAll(List.of(frente, fundo));
+        fm.add(frente); fm.add(fundo);
         mb.add(fm);
 
         JMenu ex = new JMenu("Exibir");
@@ -323,6 +360,7 @@ public class Janela extends JFrame {
         c.setMnemonic('C');
         c.add(aCompilar);
         c.add(aCompilarTudo);
+        c.add(aConferir);
         compilarAoSalvar.addActionListener(e -> PREFS.putBoolean("compilarAoSalvar", compilarAoSalvar.isSelected()));
         c.add(compilarAoSalvar);
         c.addSeparator();
@@ -397,6 +435,8 @@ public class Janela extends JFrame {
             designer.atualizar();
             propriedades.atualizar();
             dados.atualizar();
+        estrutura.atualizar();
+            estrutura.atualizar();
             atualizarTitulo();
             atualizarAcoes();
         });
@@ -404,6 +444,7 @@ public class Janela extends JFrame {
         designer.setPastaBase(origem == null ? null : origem.getParent());
         propriedades.atualizar();
         dados.atualizar();
+        estrutura.atualizar();
         if (abas.getSelectedIndex() == 1) mostrarXml();
         selecionarVersaoDeclarada(Relatorio.versaoDeclarada(conteudo));
         atualizarTitulo();
@@ -697,6 +738,7 @@ public class Janela extends JFrame {
         designer.repaint();
         propriedades.atualizar();
         dados.atualizar();
+        estrutura.atualizar();
         status(tema.equals("escuro") ? "Tema escuro." : "Tema claro.");
     }
 
@@ -951,7 +993,14 @@ public class Janela extends JFrame {
                 try {
                     int rc = get();
                     if (rc == 0) { log("✔ Concluído: " + destino); status("Compilado: " + destino.getFileName()); }
-                    else { log("✘ A compilação falhou. Veja as mensagens acima."); status("A compilação falhou."); mostrarMensagens(); Toolkit.getDefaultToolkit().beep(); }
+                    else {
+                        log("✘ A compilação falhou. Veja as mensagens acima.");
+                        status("A compilação falhou.");
+                        mostrarMensagens();
+                        Toolkit.getDefaultToolkit().beep();
+                        log("Conferindo as fórmulas para localizar o problema…");
+                        conferirRelatorio();
+                    }
                 } catch (Exception e) {
                     log("✘ Erro ao executar o compilador: " + e.getMessage());
                     mostrarMensagens();
@@ -970,6 +1019,77 @@ public class Janela extends JFrame {
     private void log(String s) {
         mensagens.append(s + "\n");
         mensagens.setCaretPosition(mensagens.getDocument().getLength());
+    }
+
+    /** Mensagem que leva a algum lugar ao clicar (o elemento com problema, a linha do XML…). */
+    private void logComAcao(String s, Runnable acao) {
+        int ini = mensagens.getDocument().getLength();
+        log(s);
+        acoesMensagem.put(ini, new Object[]{mensagens.getDocument().getLength(), acao});
+    }
+
+    private Runnable acaoEm(Point p) {
+        int pos = mensagens.viewToModel2D(p);
+        Map.Entry<Integer, Object[]> e = acoesMensagem.floorEntry(pos);
+        if (e != null && pos < (Integer) e.getValue()[0]) return (Runnable) e.getValue()[1];
+        try {   // linhas com "lineNumber: N" (erro de XML) levam à linha do XML
+            int l = mensagens.getLineOfOffset(pos);
+            String linha = mensagens.getText(mensagens.getLineStartOffset(l), mensagens.getLineEndOffset(l) - mensagens.getLineStartOffset(l));
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?:lineNumber|linha)[: ]+(\\d+)").matcher(linha);
+            if (m.find()) { int n = Integer.parseInt(m.group(1)); return () -> irParaLinhaXml(n); }
+        } catch (Exception ignorado) { }
+        return null;
+    }
+
+    private void irParaLinhaXml(int linha) {
+        abas.setSelectedIndex(1);
+        try {
+            int ini = xml.getLineStartOffset(Math.max(0, Math.min(linha - 1, xml.getLineCount() - 1)));
+            xml.setCaretPosition(ini);
+            xml.moveCaretPosition(xml.getLineEndOffset(xml.getLineOfOffset(ini)) - 1);
+            xml.requestFocusInWindow();
+        } catch (Exception ignorado) { }
+    }
+
+    /** Leva ao lugar do problema: o elemento na folha, a seção ou o item no painel Dados. */
+    private void irPara(Element alvo) {
+        if (alvo == null || rel == null) return;
+        Node n = alvo;
+        while (n != null && n != rel.raiz()) n = n.getParentNode();
+        if (n == null) { status("O item mudou desde a conferência. Confira de novo (F8)."); return; }
+        if (designer.isPrevia()) alternarPrevia(false);
+        abas.setSelectedIndex(0);
+        if (alvo.getTagName().equals("band")) { designer.selecionarBanda(alvo); designer.mostrar(alvo); }
+        else if (Relatorio.reportElement(alvo) != null) { designer.selecionar(alvo); designer.mostrar(alvo); }
+        else { esquerda.setSelectedComponent(dados); dados.editarItem(alvo); }
+    }
+
+    /** Confere as fórmulas de todo o relatório e lista os problemas nas mensagens, clicáveis. */
+    private void conferirRelatorio() {
+        if (rel == null) return;
+        if (!aplicarXmlPendente()) return;
+        Compilador.Versao v = (Compilador.Versao) versao.getSelectedItem();
+        List<java.nio.file.Path> cp = Conferencia.classpath(v);
+        status("Conferindo as fórmulas…");
+        new SwingWorker<Conferencia.Resultado, Void>() {
+            @Override protected Conferencia.Resultado doInBackground() { return Conferencia.conferir(rel, cp); }
+            @Override protected void done() {
+                Conferencia.Resultado r;
+                try { r = get(); } catch (Exception e) { log("Não foi possível conferir: " + e.getMessage()); return; }
+                log("── Conferência das fórmulas" + (v != null ? " (JasperReports " + v.nome + ")" : "") + " ──");
+                if (r.problemas.isEmpty()) log("✔ Nenhum problema encontrado nas " + r.tipos.size() + " expressões.");
+                for (Conferencia.Problema p : r.problemas) {
+                    String ic = p.nivel == Conferencia.Nivel.ERRO ? "✘" : p.nivel == Conferencia.Nivel.AVISO ? "⚠" : "•";
+                    String texto = ic + " " + p.onde + "\n    " + p.mensagem.replace("\n", "\n    ");
+                    if (p.alvo != null) logComAcao(texto + "   [clique para ir]", () -> irPara(p.alvo)); else log(texto);
+                }
+                if (!r.tiposConferidos) log("(Conferência simples: o compilador Java não está disponível neste computador.)");
+                else if (!r.funcoesConferidas && v == null) log("(Sem uma versão do JasperReports, funções como TRIM e IF não são conferidas.)");
+                status(r.erros() > 0 ? r.erros() + " erro(s) nas fórmulas. Clique nas mensagens para ir ao elemento."
+                    : r.avisos() > 0 ? r.avisos() + " ponto(s) de atenção nas fórmulas." : "Fórmulas conferidas: nenhum erro.");
+                if (!r.problemas.isEmpty()) mostrarMensagens();
+            }
+        }.execute();
     }
 
     private void status(String s) {

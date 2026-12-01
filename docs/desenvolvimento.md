@@ -36,6 +36,7 @@ bash ferramentas/testar.sh
 | 2. Interface | `testes/FumacaInterface.java`: abre a janela com um relatório, desenha o designer, cria os elementos novos, seleciona vários, alinha, copia e cola, troca o tema, liga a prévia, abre a aba XML e a ajuda. Qualquer exceção reprova |
 | 3. Compilação real | Compila `testes/relatorios/*.jrxml` e os gerados na etapa 1 (inclusive código de barras e QR Code) com **cada versão** do JasperReports baixada |
 | 4. Recuperação | Recupera o `.jrxml` de um `.jasper` compilado na etapa 3 e o compila de novo |
+| 5. Conferência × compilação | Todo relatório compilado na etapa 3 passa pela conferência das fórmulas (`--conferir`) sem nenhum erro |
 
 Ao achar um relatório que o editor não trata bem, coloque uma cópia **sem dados sensíveis** em `testes/relatorios/`. Ele passa a ser compilado em todos os testes.
 

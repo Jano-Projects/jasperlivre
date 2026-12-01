@@ -46,6 +46,8 @@ funcionou e anote o que não funcionou.
 - [ ] Mover um elemento, mudar uma fonte, criar um campo, desfazer e refazer.
 - [ ] Criar uma imagem, um código de barras e um QR Code; selecionar vários e alinhar; copiar um elemento para outro relatório.
 - [ ] Trocar para o tema escuro e voltar (*Exibir › Tema*).
+- [ ] Conferir fórmulas (F8) num relatório real: clicar numa mensagem leva ao elemento.
+- [ ] Criar um grupo com subtotal e uma variável de total; compilar e imprimir pelo sistema.
 - [ ] Abrir um `.jasper` e conferir o `.jrxml` recuperado.
 - [ ] Trocar para paisagem em *Relatório › Configurar página* e conferir a prévia (F5).
 - [ ] Salvar (Ctrl+S): o `.jasper` é gerado ao lado do `.jrxml`.

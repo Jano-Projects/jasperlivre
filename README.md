@@ -50,11 +50,15 @@ ele abra sem surpresas. Tudo com software livre, rodando no seu computador.
 - **Prévia da página** (F5): o detalhe repetido até encher a folha e o rodapé no fim, para ver o resultado antes de imprimir.
 - **Elementos**: textos, campos, linhas, retângulos, elipses, **imagens** (mostradas de verdade), **molduras**, **código de barras**, **QR Code**, **sub-relatórios** e **quebras de página**, numa paleta ao lado da folha. Dá para mover entre seções e para dentro de molduras, redimensionar pelas alças, e a seção cresce sozinha quando o elemento não cabe.
 - **Seleção múltipla**: alinhar, igualar tamanhos e distribuir (menu *Formatar*, Ctrl+Shift+setas), e **copiar e colar entre relatórios**, levando junto os campos e parâmetros usados.
+- **Conferir fórmulas** (F8): todas as expressões compiladas com os tipos dos campos, como o JasperReports faz, com erros em português e um clique para ir ao elemento. Pega também armadilhas que só aparecem na impressão (campo nulo, texto com `==`, total no título, "Página X de Y").
+- **Variáveis, grupos e estilos**: somas, contagens e subtotais por grupo, grupos com nova página e cabeçalho repetido, estilos aplicados a vários elementos. Renomear um campo atualiza todas as expressões.
+- **Impressão**: campos que esticam, elementos que descem junto, "avaliar no fim do relatório", o que fazer sem dados, colunas para etiquetas.
 - **Assistente de expressões** (*fx*): campos, parâmetros, variáveis e funções prontas (texto, datas, números, máscaras de CNPJ, CPF, CEP e chave da NF-e), com conferência de parênteses, aspas e nomes.
 - **Texto com HTML** (e *styled* e RTF), desenhado no designer como sai na impressão, e **"imprimir quando"** em qualquer elemento.
 - **Propriedades**: fonte, estilo, alinhamento, cores, borda e formatos prontos de moeda, porcentagem, números e datas, em milímetros.
 - **Dados**: consulta SQL, campos, parâmetros e variáveis. Dois cliques num campo criam a coluna, e os campos podem ser gerados a partir do `SELECT`.
 - **Sub-relatórios**: a caixa mostra o arquivo usado, as propriedades mostram os parâmetros e a origem dos dados, e dois cliques abrem o `.jrxml` dele numa janela nova.
+- **Aba Estrutura** com todas as seções e elementos, guias de alinhamento ao arrastar e frente/fundo.
 - **Aba XML** sempre sincronizada com o designer, com busca e substituição (Ctrl+F).
 - **Recuperar o `.jrxml` de um `.jasper`**: abra o `.jasper` e o programa tenta cada versão instalada até conseguir ler.
 - **Compilar** (F9, ou ao salvar) com a versão escolhida, ou **compilar tudo** com os sub-relatórios (Ctrl+F9). Ao abrir, a versão com que o relatório foi feito é **selecionada sozinha**.
@@ -65,6 +69,9 @@ ele abra sem surpresas. Tudo com software livre, rodando no seu computador.
 <tr>
 <td><img src="docs/capturas/previa-paisagem.png" alt="Prévia de uma página em paisagem, com o detalhe repetido e o rodapé no fim da folha"></td>
 <td><img src="docs/capturas/designer-escuro.png" alt="O designer no tema escuro, com logotipo, QR Code, código de barras e texto em HTML"></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/capturas/conferencia.png" alt="Conferência das fórmulas: a aba Estrutura à esquerda e, nas mensagens, os erros e avisos de cada expressão com o trecho marcado"></td>
 </tr>
 </table>
 
@@ -98,6 +105,7 @@ e o programa funciona **sem internet**. Os arquivos `.jrxml` passam a abrir com 
 | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copiar / Recortar / Colar (também entre relatórios) |
 | `Ctrl+D` / `Delete` | Duplicar / Excluir |
 | `Ctrl+Shift+Setas` | Alinhar os selecionados |
+| `F8` | Conferir fórmulas |
 | `Ctrl+F9` | Compilar com os sub-relatórios |
 | `Ctrl+9` / `Ctrl+0` | Página inteira na janela / Tamanho real |
 | `F1` | Guia completo |
@@ -134,13 +142,15 @@ Detalhes e decisões em [docs/arquitetura.md](docs/arquitetura.md).
 
 ```
 src/main/java/jano/jasperlivre/
-├── App.java                  ponto de entrada (--compilar, --recuperar, --versao)
+├── App.java                  ponto de entrada (--compilar, --recuperar, --conferir, --versao)
 ├── Janela.java               janela principal: menus, barra, abas, arquivos
 ├── Designer.java             a folha: seções, elementos, réguas, prévia
 ├── Relatorio.java            modelo do .jrxml (XML em árvore) + desfazer/refazer
 ├── PainelPropriedades.java   painel da direita (um ou vários elementos)
 ├── DialogoExpressao.java     assistente de expressões
-├── PainelDados.java          painel da esquerda: SQL, campos, parâmetros
+├── Conferencia.java          conferência das fórmulas (compilador Java embutido)
+├── PainelEstrutura.java      aba Estrutura: seções e elementos
+├── PainelDados.java          painel da esquerda: SQL, campos, parâmetros, variáveis, grupos, estilos
 ├── Compilador.java           versões do JasperReports e compilação
 ├── DialogoPagina.java        papel, orientação e margens
 ├── DialogoVersoes.java       importar e remover versões

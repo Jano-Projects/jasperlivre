@@ -40,6 +40,14 @@ public class PainelDados extends JPanel {
         arvore.setRowHeight(22);
         arvore.setToolTipText("");
         arvore.setCellRenderer(new Renderizador());
+        arvore.getInputMap().put(KeyStroke.getKeyStroke("F2"), "editar");
+        arvore.getActionMap().put("editar", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent e) { Item i = selecionado(); if (i != null) editar(i); }
+        });
+        arvore.getInputMap().put(KeyStroke.getKeyStroke("DELETE"), "excluir");
+        arvore.getActionMap().put("excluir", new AbstractAction() {
+            @Override public void actionPerformed(ActionEvent e) { Item i = selecionado(); if (i != null) excluir(i); }
+        });
         arvore.addMouseListener(new MouseAdapter() {
             @Override public void mouseClicked(MouseEvent e) {
                 if (e.getClickCount() == 2 && !SwingUtilities.isRightMouseButton(e)) usarSelecionado();
@@ -51,8 +59,18 @@ public class PainelDados extends JPanel {
         JToolBar tb = new JToolBar();
         tb.setFloatable(false);
         tb.add(botao("SQL", "Editar a consulta SQL do relatório", this::editarConsulta));
-        tb.add(botao("+ Campo", "Criar um campo (coluna retornada pela consulta)", () -> novoDado("field")));
-        tb.add(botao("+ Parâmetro", "Criar um parâmetro (valor informado ao rodar o relatório)", () -> novoDado("parameter")));
+        JButton novo = botao("+ Novo ▾", "Criar campo, parâmetro, variável, grupo ou estilo", () -> { });
+        novo.addActionListener(e -> {
+            JPopupMenu m = new JPopupMenu();
+            m.add(itemMenu("Campo…", "campo", () -> novoDado("field")));
+            m.add(itemMenu("Parâmetro…", "texto", () -> novoDado("parameter")));
+            m.add(itemMenu("Variável (soma, contagem…)…", "versoes", () -> editarVariavel(null)));
+            m.add(itemMenu("Grupo…", "design", () -> novoGrupo()));
+            m.add(itemMenu("Estilo…", "tema", () -> novoEstilo()));
+            m.show(novo, 0, novo.getHeight());
+        });
+        tb.add(novo);
+        tb.add(botao("Editar", "Editar o item selecionado (F2)", () -> { Item i = selecionado(); if (i != null) editar(i); }));
 
         JLabel dica = new JLabel("<html><div style='width:200px;color:#5F6B78'>Dois cliques num <b>campo</b> criam a coluna no relatório. "
             + "Em parâmetros e variáveis, dois cliques e depois um clique na folha.</div></html>");
@@ -90,6 +108,8 @@ public class PainelDados extends JPanel {
             grupo("Campos", "field", rel.campos());
             grupo("Parâmetros", "parameter", rel.parametros());
             grupo("Variáveis", "variable", rel.variaveis());
+            grupo("Grupos", "group", rel.grupos());
+            grupo("Estilos", "style", rel.estilos());
             List<Element> subs = rel.subrelatorios();
             if (!subs.isEmpty()) {
                 DefaultMutableTreeNode g = new DefaultMutableTreeNode("Sub-relatórios (" + subs.size() + ")");
@@ -107,8 +127,12 @@ public class PainelDados extends JPanel {
     private void grupo(String titulo, String tipo, List<Element> itens) {
         DefaultMutableTreeNode g = new DefaultMutableTreeNode(titulo + " (" + itens.size() + ")");
         for (Element e : itens) {
-            String prefixo = tipo.equals("field") ? "F" : tipo.equals("parameter") ? "P" : "V";
-            g.add(new DefaultMutableTreeNode(new Item(prefixo, e.getAttribute("name"), e.getAttribute("class"), e)));
+            String prefixo = tipo.equals("field") ? "F" : tipo.equals("parameter") ? "P" : tipo.equals("variable") ? "V" : tipo.equals("group") ? "G" : "E";
+            String classe = tipo.equals("group") ? "" : tipo.equals("style") ? ("true".equals(e.getAttribute("isDefault")) ? "padrão" : "")
+                : e.getAttribute("class").isEmpty() ? "java.lang.String" : e.getAttribute("class");
+            if (tipo.equals("variable") && !e.getAttribute("calculation").isEmpty() && !e.getAttribute("calculation").equals("Nothing"))
+                classe = classe + " · " + nomeDe(CALCULOS, e.getAttribute("calculation")).toLowerCase();
+            g.add(new DefaultMutableTreeNode(new Item(prefixo, e.getAttribute("name"), classe, e)));
         }
         raiz.add(g);
     }
@@ -123,7 +147,7 @@ public class PainelDados extends JPanel {
     /** Expressão do item selecionado (usada ao criar um campo com a ferramenta). */
     public String expressaoSelecionada() {
         Item i = selecionado();
-        if (i != null && !i.tipo.equals("SQL") && !i.tipo.equals("S")) return i.expressao();
+        if (i != null && "FPV".contains(i.tipo)) return i.expressao();
         Relatorio rel = d.relatorio();
         if (rel != null && !rel.campos().isEmpty()) return "$F{" + rel.campos().get(0).getAttribute("name") + "}";
         return "\"Expressão\"";
@@ -134,6 +158,7 @@ public class PainelDados extends JPanel {
         if (i == null) return;
         if (i.tipo.equals("SQL")) { editarConsulta(); return; }
         if (i.tipo.equals("S")) { d.selecionar(i.el); abrirSubrelatorio.accept(i.el); return; }
+        if (i.tipo.equals("G") || i.tipo.equals("E")) { editar(i); return; }
         if (i.tipo.equals("F")) { inserirColuna(i.nome); return; }
         d.setFerramenta("campo");
         mensagem.accept("Clique na folha onde o " + (i.tipo.equals("P") ? "parâmetro" : "variável") + " " + i.nome + " deve aparecer.");
@@ -155,28 +180,386 @@ public class PainelDados extends JPanel {
             m.show(arvore, e.getX(), e.getY());
             return;
         }
-        if (i.tipo.equals("F")) {
-            JMenuItem col = new JMenuItem("Criar coluna no detalhe");
-            col.addActionListener(a -> inserirColuna(i.nome));
-            m.add(col);
+        m.add(itemMenu("Editar…", null, () -> editar(i)));
+        if (i.tipo.equals("G")) {
+            List<Element> gs = d.relatorio().grupos();
+            JMenuItem fora = itemMenu("Mover para fora (agrupa antes)", null, () -> d.relatorio().moverGrupo(i.el, -1));
+            JMenuItem dentro = itemMenu("Mover para dentro", null, () -> d.relatorio().moverGrupo(i.el, 1));
+            fora.setEnabled(gs.indexOf(i.el) > 0); dentro.setEnabled(gs.indexOf(i.el) < gs.size() - 1);
+            m.add(fora); m.add(dentro);
         }
-        JMenuItem pos = new JMenuItem("Posicionar manualmente na folha");
-        pos.addActionListener(a -> { d.setFerramenta("campo"); mensagem.accept("Clique na folha para posicionar " + i.expressao()); });
-        m.add(pos);
-        JMenuItem copiar = new JMenuItem("Copiar expressão " + i.expressao());
-        copiar.addActionListener(a -> Toolkit.getDefaultToolkit().getSystemClipboard()
-            .setContents(new java.awt.datatransfer.StringSelection(i.expressao()), null));
-        m.add(copiar);
-        if (!i.tipo.equals("V")) {
-            m.addSeparator();
-            JMenuItem rem = new JMenuItem("Excluir");
-            rem.addActionListener(a -> {
-                if (JOptionPane.showConfirmDialog(this, "Excluir " + i.nome + "? Expressões que usam " + i.expressao()
-                    + " deixarão de compilar.", "Excluir", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) d.relatorio().removerDado(i.el);
-            });
-            m.add(rem);
+        if (i.tipo.equals("E")) {
+            m.add(itemMenu("Aplicar aos elementos selecionados", null, () -> {
+                if (d.selecionados().isEmpty()) mensagem.accept("Selecione um ou mais elementos na folha antes.");
+                else d.relatorio().aplicarEstilo(d.selecionados(), i.nome);
+            }));
         }
+        if (i.tipo.equals("F")) m.add(itemMenu("Criar coluna no detalhe", null, () -> inserirColuna(i.nome)));
+        if ("FPV".contains(i.tipo)) {
+            m.add(itemMenu("Posicionar manualmente na folha", null, () -> { d.setFerramenta("campo"); mensagem.accept("Clique na folha para posicionar " + i.expressao()); }));
+            m.add(itemMenu("Copiar expressão " + i.expressao(), null, () -> Toolkit.getDefaultToolkit().getSystemClipboard()
+                .setContents(new java.awt.datatransfer.StringSelection(i.expressao()), null)));
+        }
+        m.addSeparator();
+        m.add(itemMenu("Excluir", null, () -> excluir(i)));
         m.show(arvore, e.getX(), e.getY());
+    }
+
+    private static JMenuItem itemMenu(String rotulo, String icone, Runnable r) {
+        JMenuItem it = new JMenuItem(rotulo, icone == null ? null : Icones.de(icone, 16));
+        it.addActionListener(a -> r.run());
+        return it;
+    }
+
+    static String nomeDe(String[][] opcoes, String valor) {
+        for (String[] o : opcoes) if (o[0].equals(valor)) return o[1];
+        return valor;
+    }
+
+    /** Abre a edição certa para o item da árvore. */
+    private void editar(Item i) {
+        switch (i.tipo) {
+            case "SQL": editarConsulta(); break;
+            case "S": d.selecionar(i.el); abrirSubrelatorio.accept(i.el); break;
+            case "F": case "P": editarDado(i.el); break;
+            case "V": editarVariavel(i.el); break;
+            case "G": editarGrupo(i.el); break;
+            case "E": editarEstilo(i.el); break;
+            default: break;
+        }
+    }
+
+    /** Edição chamada de fora (ex.: ao clicar num problema da conferência). */
+    public void editarItem(Element el) {
+        switch (el.getTagName()) {
+            case "field": case "parameter": editarDado(el); break;
+            case "variable": editarVariavel(el); break;
+            case "group": editarGrupo(el); break;
+            case "style": editarEstilo(el); break;
+            default: break;
+        }
+    }
+
+    private void excluir(Item i) {
+        Relatorio rel = d.relatorio();
+        switch (i.tipo) {
+            case "F": case "P": case "V": {
+                int usos = rel.usos(i.el);
+                if (JOptionPane.showConfirmDialog(this, "Excluir " + i.nome + "?" + (usos > 0 ? "\n" + usos + " expressão(ões) usam " + i.expressao()
+                    + " e deixarão de compilar." : ""), "Excluir", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) rel.excluir(i.el);
+                break;
+            }
+            case "G": {
+                List<String> dep = rel.dependentesDoGrupo(i.el);
+                int els = 0;
+                for (String t : new String[]{"groupHeader", "groupFooter"})
+                    for (Element b : filhos(filho(i.el, t), "band")) els += elementos(b).size();
+                String msg = "Excluir o grupo " + i.nome + "?" + (els > 0 ? "\nO cabeçalho e o rodapé do grupo têm " + els + " elemento(s), que serão apagados." : "")
+                    + (dep.isEmpty() ? "" : "\nUsam o grupo: " + String.join(", ", dep) + " (passam a valer para o relatório inteiro).");
+                if (JOptionPane.showConfirmDialog(this, msg, "Excluir grupo", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) rel.excluirGrupo(i.el);
+                break;
+            }
+            case "E": {
+                int usos = rel.usosDoEstilo(i.nome).size();
+                if (JOptionPane.showConfirmDialog(this, "Excluir o estilo " + i.nome + "?" + (usos > 0 ? "\n" + usos + " elemento(s) usam o estilo e voltarão à aparência padrão." : ""),
+                    "Excluir estilo", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) rel.excluirEstilo(i.el);
+                break;
+            }
+            default: break;
+        }
+    }
+
+    // ------------------------------------------------------------------ formulários
+
+    /** Formulário simples: rótulo em cima, campo embaixo. */
+    private static final class Formulario extends JPanel {
+        private int linha;
+        Formulario() { super(new GridBagLayout()); }
+        Formulario campo(String rotulo, JComponent c) {
+            GridBagConstraints g = new GridBagConstraints();
+            g.gridx = 0; g.gridy = linha++; g.anchor = GridBagConstraints.WEST; g.insets = new Insets(6, 0, 2, 0);
+            if (rotulo != null) add(new JLabel(rotulo), g);
+            g.gridy = linha++; g.fill = GridBagConstraints.HORIZONTAL; g.weightx = 1; g.insets = new Insets(0, 0, 2, 0);
+            add(c, g);
+            return this;
+        }
+        Formulario dica(String texto) {
+            JLabel l = new JLabel("<html><div style='width:380px'>" + texto + "</div></html>");
+            l.setForeground(Tema.textoSecundario());
+            l.setFont(l.getFont().deriveFont(11.5f));
+            return campo(null, l);
+        }
+    }
+
+    private boolean confirmar(JComponent p, String titulo) {
+        return JOptionPane.showConfirmDialog(this, p, titulo, JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION;
+    }
+
+    /** Combo de tipos Java (editável, para outros tipos). */
+    private static JComboBox<String> comboTipo(String atual) {
+        JComboBox<String> c = new JComboBox<>();
+        c.setEditable(true);
+        for (String[] t : TIPOS_JAVA) c.addItem(t[0]);
+        c.setRenderer(new DefaultListCellRenderer() {
+            @Override public Component getListCellRendererComponent(JList<?> l, Object v, int i, boolean s, boolean f) {
+                super.getListCellRendererComponent(l, v, i, s, f);
+                for (String[] t : TIPOS_JAVA) if (t[0].equals(v)) setText(t[1] + "  (" + t[0] + ")");
+                return this;
+            }
+        });
+        c.setSelectedItem(atual == null || atual.isEmpty() ? "java.lang.String" : atual);
+        return c;
+    }
+
+    /** Campo de expressão com o botão fx. */
+    private JComponent campoExpressao(JTextArea ta, String titulo) {
+        ta.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+        ta.setLineWrap(true);
+        JButton fx = new JButton(Icones.de("expressao", 16));
+        fx.setToolTipText("Abrir o assistente de expressões");
+        fx.addActionListener(e -> {
+            String novo = DialogoExpressao.editar(this, d.relatorio(), titulo, ta.getText());
+            if (novo != null) ta.setText(novo);
+        });
+        JPanel p = new JPanel(new BorderLayout(4, 0));
+        JScrollPane sp = new JScrollPane(ta);
+        sp.setPreferredSize(new Dimension(380, 54));
+        p.add(sp); p.add(fx, BorderLayout.EAST);
+        return p;
+    }
+
+    private static boolean nomeValido(Component dono, String n) {
+        if (n.matches("[A-Za-z_][A-Za-z0-9_]*")) return true;
+        JOptionPane.showMessageDialog(dono, "Use apenas letras, números e _ (sem espaços e sem acentos), começando por letra.");
+        return false;
+    }
+
+    /** Campo ou parâmetro: nome, tipo, descrição e, no parâmetro, valor padrão e se é pedido. */
+    private void editarDado(Element el) {
+        Relatorio rel = d.relatorio();
+        boolean campo = el.getTagName().equals("field");
+        String velho = el.getAttribute("name");
+        JTextField nome = new JTextField(velho, 24);
+        JComboBox<String> tipo = comboTipo(el.getAttribute("class"));
+        JTextField descricao = new JTextField(expressao(el, campo ? "fieldDescription" : "parameterDescription"), 24);
+        JTextArea padrao = new JTextArea(expressao(el, "defaultValueExpression"), 2, 30);
+        JCheckBox pedir = new JCheckBox("Pedir ao usuário ao rodar o relatório", !"false".equals(el.getAttribute("isForPrompting")));
+        Formulario f = new Formulario().campo("Nome", nome).campo("Tipo", tipo).campo("Descrição (opcional)", descricao);
+        if (campo) f.dica("O nome do campo precisa ser igual ao nome (ou apelido) da coluna no SELECT. Ao renomear, as expressões que usam o campo são atualizadas.");
+        else f.campo("Valor padrão (quando o sistema não informar)", campoExpressao(padrao, "Valor padrão de " + velho)).campo(null, pedir)
+              .dica("Ex. de valor padrão: \"\" (texto vazio), 0, new java.util.Date(). Ao renomear, as expressões e a consulta SQL são atualizadas.");
+        if (!confirmar(f, (campo ? "Campo " : "Parâmetro ") + velho)) return;
+        String n = nome.getText().trim();
+        if (!nomeValido(this, n)) return;
+        if (!n.equals(velho) && rel.existe(el.getTagName(), n)) { JOptionPane.showMessageDialog(this, "Já existe um item com esse nome."); return; }
+        String cls = String.valueOf(tipo.getSelectedItem()).trim();
+        if (campo) rel.editarCampo(el, cls, descricao.getText().trim());
+        else rel.editarParametro(el, cls, descricao.getText().trim(), padrao.getText().trim(), pedir.isSelected());
+        if (!n.equals(velho)) rel.renomear(el, n);
+    }
+
+    /** Nova variável (v == null) ou edição. */
+    private void editarVariavel(Element v) {
+        Relatorio rel = d.relatorio();
+        boolean nova = v == null;
+        String velho = nova ? "" : v.getAttribute("name");
+        JTextField nome = new JTextField(nova ? "TOTAL" : velho, 24);
+        JComboBox<String> tipo = comboTipo(nova ? "java.math.BigDecimal" : v.getAttribute("class"));
+        JComboBox<String> calculo = new JComboBox<>();
+        for (String[] c : CALCULOS) calculo.addItem(c[1]);
+        String calcAtual = nova ? "Sum" : v.getAttribute("calculation").isEmpty() ? "Nothing" : v.getAttribute("calculation");
+        for (int i = 0; i < CALCULOS.length; i++) if (CALCULOS[i][0].equals(calcAtual)) calculo.setSelectedIndex(i);
+        JComboBox<String> reinicio = new JComboBox<>();
+        List<Element> gs = rel.grupos();
+        List<String[]> opcoes = new java.util.ArrayList<>();
+        for (String[] r : REINICIOS) {
+            if (r[0].equals("Group")) for (Element g : gs) opcoes.add(new String[]{"Group", "A cada grupo " + g.getAttribute("name"), g.getAttribute("name")});
+            else opcoes.add(new String[]{r[0], r[1], null});
+        }
+        String resetAtual = nova || v.getAttribute("resetType").isEmpty() ? "Report" : v.getAttribute("resetType");
+        for (int i = 0; i < opcoes.size(); i++) {
+            reinicio.addItem(opcoes.get(i)[1]);
+            if (opcoes.get(i)[0].equals(resetAtual) && (!resetAtual.equals("Group") || opcoes.get(i)[2].equals(v.getAttribute("resetGroup")))) reinicio.setSelectedIndex(i);
+        }
+        String exprInicial = nova ? (rel.campos().stream().filter(c -> c.getAttribute("class").matches(".*(BigDecimal|Double|Integer|Long)"))
+            .map(c -> "$F{" + c.getAttribute("name") + "}").findFirst().orElse("")) : expressao(v, "variableExpression");
+        JTextArea expr = new JTextArea(exprInicial, 2, 30), inicial = new JTextArea(nova ? "" : expressao(v, "initialValueExpression"), 1, 30);
+        Formulario f = new Formulario().campo("Nome", nome).campo("Tipo do resultado", tipo).campo("Cálculo", calculo)
+            .campo("Volta a zero", reinicio).campo("Expressão (o que somar, contar…)", campoExpressao(expr, "Expressão da variável"))
+            .campo("Valor inicial (opcional)", campoExpressao(inicial, "Valor inicial da variável"))
+            .dica("Ex.: soma de $F{VALOR} (BigDecimal) que volta a zero a cada grupo = subtotal; que nunca volta = total geral. "
+                + "Contagem conta as linhas em que a expressão não é nula. Use na folha como $V{NOME}.");
+        if (!confirmar(f, nova ? "Nova variável" : "Variável " + velho)) return;
+        String n = nome.getText().trim();
+        if (!nomeValido(this, n)) return;
+        if (!n.equals(velho) && rel.existe("variable", n)) { JOptionPane.showMessageDialog(this, "Já existe uma variável com esse nome."); return; }
+        String[] r = opcoes.get(Math.max(0, reinicio.getSelectedIndex()));
+        String calc = CALCULOS[calculo.getSelectedIndex()][0];
+        String cls = String.valueOf(tipo.getSelectedItem()).trim();
+        if (calc.matches("Count|DistinctCount") && !cls.matches(".*(Integer|Long|BigDecimal)")) cls = "java.lang.Integer";
+        rel.salvarVariavel(v, n, cls, calc, r[0], r[2], expr.getText().trim(), inicial.getText().trim());
+        if (nova) mensagem.accept("Variável " + n + " criada. Dois cliques nela e um clique na folha para mostrar o valor.");
+    }
+
+    private void novoGrupo() {
+        Relatorio rel = d.relatorio();
+        JTextField nome = new JTextField("Grupo" + (rel.grupos().size() + 1), 20);
+        JComboBox<String> porCampo = new JComboBox<>();
+        porCampo.addItem("(escrever a expressão)");
+        for (Element c : rel.campos()) porCampo.addItem(c.getAttribute("name"));
+        JTextArea expr = new JTextArea(rel.campos().isEmpty() ? "" : "$F{" + rel.campos().get(0).getAttribute("name") + "}", 2, 30);
+        if (!rel.campos().isEmpty()) porCampo.setSelectedIndex(1);
+        porCampo.addActionListener(e -> { if (porCampo.getSelectedIndex() > 0) expr.setText("$F{" + porCampo.getSelectedItem() + "}"); });
+        JCheckBox total = new JCheckBox("Criar um subtotal no rodapé do grupo", false);
+        JComboBox<String> somar = new JComboBox<>();
+        for (Element c : rel.campos()) if (c.getAttribute("class").matches(".*(BigDecimal|Double|Integer|Long|Float)")) somar.addItem(c.getAttribute("name"));
+        total.setEnabled(somar.getItemCount() > 0); somar.setEnabled(somar.getItemCount() > 0);
+        Formulario f = new Formulario().campo("Nome", nome).campo("Agrupar por campo", porCampo).campo("Expressão do grupo", campoExpressao(expr, "Expressão do grupo"))
+            .campo(null, total).campo("Somar o campo", somar)
+            .dica("O cabeçalho do grupo sai sempre que o valor da expressão muda. A consulta SQL precisa vir ordenada por ele (ORDER BY), "
+                + "senão o mesmo grupo aparece várias vezes.");
+        if (!confirmar(f, "Novo grupo")) return;
+        String n = nome.getText().trim();
+        if (!nomeValido(this, n)) return;
+        if (rel.existe("group", n)) { JOptionPane.showMessageDialog(this, "Já existe um grupo com esse nome."); return; }
+        Element g = rel.novoGrupo(n, expr.getText().trim(), 24, total.isSelected() ? 24 : 0);
+        if (!total.isSelected()) rel.definirSecaoGrupo(g, "groupFooter", false);
+        if (total.isSelected() && somar.getSelectedItem() != null) {
+            String campo = (String) somar.getSelectedItem(), var = "SUBTOTAL_" + campo + "_" + n;
+            String cls = rel.campos().stream().filter(c -> c.getAttribute("name").equals(campo)).map(c -> c.getAttribute("class")).findFirst().orElse("java.math.BigDecimal");
+            rel.salvarVariavel(null, var, cls, "Sum", "Group", n, "$F{" + campo + "}", "");
+            Element rod = filho(filho(rel.grupo(n), "groupFooter"), "band");
+            int larg = 120, x = Math.max(0, rel.larguraColuna() - larg);
+            Element rot = rel.novoElemento(rod, "staticText", Math.max(0, x - 125), 2, 120, 20, "Subtotal:");
+            rel.definirAlinhamento(rot, "Right");
+            rel.definirFonte(rot, "isBold", "true");
+            Element tf = rel.novoElemento(rod, "textField", x, 2, larg, 20, "$V{" + var + "}");
+            rel.definirAlinhamento(tf, "Right");
+            rel.definirAtributo(tf, "pattern", "#,##0.00", null);
+        }
+        mensagem.accept("Grupo " + n + " criado. Confira se a consulta SQL está ordenada por " + expr.getText().trim() + ".");
+    }
+
+    private void editarGrupo(Element g) {
+        Relatorio rel = d.relatorio();
+        String velho = g.getAttribute("name");
+        JTextField nome = new JTextField(velho, 20);
+        JTextArea expr = new JTextArea(expressao(g, "groupExpression"), 2, 30);
+        Object[][] opcoes = {{"isStartNewPage", "Começar cada grupo numa página nova"}, {"isStartNewColumn", "Começar cada grupo numa coluna nova"},
+            {"isReprintHeaderOnEachPage", "Repetir o cabeçalho do grupo em cada página"}, {"isResetPageNumber", "Reiniciar a numeração de páginas a cada grupo"},
+            {"keepTogether", "Manter o grupo inteiro na mesma página, se couber"}};
+        Formulario f = new Formulario().campo("Nome", nome).campo("Expressão (o grupo muda quando ela muda)", campoExpressao(expr, "Expressão do grupo"));
+        List<JCheckBox> caixas = new java.util.ArrayList<>();
+        for (Object[] o : opcoes) { JCheckBox c = new JCheckBox((String) o[1], "true".equals(g.getAttribute((String) o[0]))); caixas.add(c); f.campo(null, c); }
+        JCheckBox cab = new JCheckBox("Tem cabeçalho", filho(filho(g, "groupHeader"), "band") != null);
+        JCheckBox rod = new JCheckBox("Tem rodapé (subtotais)", filho(filho(g, "groupFooter"), "band") != null);
+        JPanel secoes = new JPanel(new GridLayout(1, 2)); secoes.add(cab); secoes.add(rod);
+        f.campo("Seções", secoes);
+        f.dica("Grupos de fora agrupam os de dentro (ex.: Cliente e, dentro, Pedido). Para mudar a ordem, use o menu do botão direito.");
+        if (!confirmar(f, "Grupo " + velho)) return;
+        String n = nome.getText().trim();
+        if (!nomeValido(this, n)) return;
+        if (!n.equals(velho) && rel.existe("group", n)) { JOptionPane.showMessageDialog(this, "Já existe um grupo com esse nome."); return; }
+        rel.definirExpressaoGrupo(g, expr.getText().trim());
+        for (int i = 0; i < opcoes.length; i++) rel.definirAtributo(g, (String) opcoes[i][0], caixas.get(i).isSelected() ? "true" : null, null);
+        rel.definirSecaoGrupo(g, "groupHeader", cab.isSelected());
+        rel.definirSecaoGrupo(g, "groupFooter", rod.isSelected());
+        if (!n.equals(velho)) rel.renomear(g, n);
+    }
+
+    private void novoEstilo() {
+        Relatorio rel = d.relatorio();
+        String n = JOptionPane.showInputDialog(this, "Nome do estilo (ex.: Titulo, Cabecalho, Valor):", "Novo estilo", JOptionPane.PLAIN_MESSAGE);
+        if (n == null || !nomeValido(this, n.trim())) return;
+        if (rel.estilo(n.trim()) != null) { JOptionPane.showMessageDialog(this, "Já existe um estilo com esse nome."); return; }
+        Element e = rel.novoEstilo(n.trim());
+        editarEstilo(e);
+    }
+
+    private void editarEstilo(Element s) {
+        Relatorio rel = d.relatorio();
+        String velho = s.getAttribute("name");
+        JTextField nome = new JTextField(velho, 20);
+        JComboBox<String> fonte = new JComboBox<>(PainelPropriedades.FONTES); fonte.setEditable(true); fonte.setSelectedItem(s.getAttribute("fontName"));
+        JTextField tamanho = new JTextField(s.getAttribute("fontSize"), 5);
+        JCheckBox negrito = new JCheckBox("Negrito", "true".equals(s.getAttribute("isBold"))), italico = new JCheckBox("Itálico", "true".equals(s.getAttribute("isItalic"))),
+            sublinhado = new JCheckBox("Sublinhado", "true".equals(s.getAttribute("isUnderline")));
+        JPanel estilosFonte = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        estilosFonte.add(new JLabel("Tamanho ")); estilosFonte.add(tamanho); estilosFonte.add(Box.createHorizontalStrut(10));
+        estilosFonte.add(negrito); estilosFonte.add(italico); estilosFonte.add(sublinhado);
+        String[] cores = {s.getAttribute("forecolor"), s.getAttribute("backcolor")};
+        JButton corTexto = new JButton("Cor do texto"), corFundo = new JButton("Cor de fundo");
+        JButton[] botoesCor = {corTexto, corFundo};
+        for (int i = 0; i < 2; i++) {
+            int k = i;
+            pintar(botoesCor[k], cores[k]);
+            botoesCor[k].addActionListener(e -> {
+                Color atual = null;
+                try { atual = cores[k].isEmpty() ? null : Color.decode(cores[k]); } catch (Exception ignorado) { }
+                Color c = JColorChooser.showDialog(this, botoesCor[k].getText(), atual == null ? (k == 0 ? Color.BLACK : Color.WHITE) : atual);
+                if (c != null) { cores[k] = String.format("#%06X", c.getRGB() & 0xFFFFFF); pintar(botoesCor[k], cores[k]); }
+            });
+        }
+        JCheckBox opaco = new JCheckBox("Fundo preenchido", "Opaque".equals(s.getAttribute("mode")));
+        JPanel coresP = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0)); coresP.add(corTexto); coresP.add(Box.createHorizontalStrut(6)); coresP.add(corFundo);
+        coresP.add(Box.createHorizontalStrut(6)); coresP.add(opaco);
+        String[][] alH = {{"", "(não definido)"}, {"Left", "Esquerda"}, {"Center", "Centro"}, {"Right", "Direita"}, {"Justified", "Justificado"}};
+        String[][] alV = {{"", "(não definido)"}, {"Top", "Topo"}, {"Middle", "Meio"}, {"Bottom", "Base"}};
+        JComboBox<String> h = new JComboBox<>(), v = new JComboBox<>();
+        String hAtual = !s.getAttribute("hTextAlign").isEmpty() ? s.getAttribute("hTextAlign") : s.getAttribute("hAlign");
+        String vAtual = !s.getAttribute("vTextAlign").isEmpty() ? s.getAttribute("vTextAlign") : s.getAttribute("vAlign");
+        for (String[] a : alH) { h.addItem(a[1]); if (a[0].equals(hAtual)) h.setSelectedItem(a[1]); }
+        for (String[] a : alV) { v.addItem(a[1]); if (a[0].equals(vAtual)) v.setSelectedItem(a[1]); }
+        JPanel al = new JPanel(new GridLayout(1, 2, 6, 0)); al.add(h); al.add(v);
+        JTextField formato = new JTextField(s.getAttribute("pattern"), 16);
+        JCheckBox branco = new JCheckBox("Em branco quando nulo", "true".equals(s.getAttribute("isBlankWhenNull")));
+        JCheckBox padrao = new JCheckBox("Estilo padrão (vale para os elementos sem estilo)", "true".equals(s.getAttribute("isDefault")));
+        JComboBox<String> herda = new JComboBox<>();
+        herda.addItem("");
+        for (Element o : rel.estilos()) if (o != s) herda.addItem(o.getAttribute("name"));
+        herda.setSelectedItem(s.getAttribute("style"));
+        int usos = rel.usosDoEstilo(velho).size();
+        Formulario f = new Formulario().campo("Nome", nome).campo("Fonte", fonte).campo(null, estilosFonte).campo("Cores", coresP)
+            .campo("Alinhamento (horizontal · vertical)", al).campo("Formato de número ou data (opcional)", formato).campo(null, branco)
+            .campo("Herda de", herda).campo(null, padrao)
+            .dica("Em branco = não definido (vale o do estilo de que herda, ou o padrão). Usado por " + usos + " elemento(s). "
+                + "O que for definido no próprio elemento tem prioridade sobre o estilo.");
+        if (!confirmar(f, "Estilo " + velho)) return;
+        String n = nome.getText().trim();
+        if (!nomeValido(this, n)) return;
+        String tam = tamanho.getText().trim().replace(',', '.');
+        if (!tam.isEmpty() && !tam.matches("\\d+(\\.\\d+)?")) { JOptionPane.showMessageDialog(this, "Tamanho inválido."); return; }
+        rel.definirEstilo(s, "fontName", fonte.getSelectedItem() == null ? "" : fonte.getSelectedItem().toString().trim());
+        rel.definirEstilo(s, "fontSize", tam);
+        rel.definirEstilo(s, "isBold", negrito.isSelected() ? "true" : null);
+        rel.definirEstilo(s, "isItalic", italico.isSelected() ? "true" : null);
+        rel.definirEstilo(s, "isUnderline", sublinhado.isSelected() ? "true" : null);
+        rel.definirEstilo(s, "forecolor", cores[0]);
+        rel.definirEstilo(s, "backcolor", cores[1]);
+        rel.definirEstilo(s, "mode", opaco.isSelected() ? "Opaque" : null);
+        rel.definirEstilo(s, "hAlign", null); rel.definirEstilo(s, "vAlign", null);
+        rel.definirEstilo(s, "hTextAlign", alH[h.getSelectedIndex()][0]);
+        rel.definirEstilo(s, "vTextAlign", alV[v.getSelectedIndex()][0]);
+        rel.definirEstilo(s, "pattern", formato.getText().trim());
+        rel.definirEstilo(s, "isBlankWhenNull", branco.isSelected() ? "true" : null);
+        rel.definirEstilo(s, "style", herda.getSelectedItem() == null ? "" : herda.getSelectedItem().toString());
+        rel.definirEstilo(s, "isDefault", padrao.isSelected() ? "true" : null);
+        if (!n.equals(velho)) rel.renomearEstilo(s, n);
+    }
+
+    private static void pintar(JButton b, String cor) {
+        Color c = null;
+        try { c = cor == null || cor.isEmpty() ? null : Color.decode(cor); } catch (Exception ignorado) { }
+        Color fim = c;
+        b.setIcon(new Icon() {
+            public int getIconWidth() { return 14; }
+            public int getIconHeight() { return 14; }
+            public void paintIcon(Component comp, Graphics g, int x, int y) {
+                if (fim != null) { g.setColor(fim); g.fillRect(x, y, 14, 14); }
+                g.setColor(Color.GRAY); g.drawRect(x, y, 13, 13);
+                if (fim == null) g.drawLine(x, y + 13, x + 13, y);
+            }
+        });
     }
 
     /** Cria o campo no detalhe e o título correspondente no cabeçalho da coluna, ao lado dos já existentes. */
@@ -250,7 +633,8 @@ public class PainelDados extends JPanel {
             setFont(t.getFont());
             if (o instanceof Item) {
                 Item i = (Item) o;
-                setIcon(Icones.de(i.tipo.equals("SQL") ? "dados" : i.tipo.equals("S") ? "pagina" : i.tipo.equals("F") ? "campo" : i.tipo.equals("P") ? "texto" : "versoes", 14));
+                setIcon(Icones.de(i.tipo.equals("SQL") ? "dados" : i.tipo.equals("S") ? "pagina" : i.tipo.equals("F") ? "campo" : i.tipo.equals("P") ? "texto"
+                    : i.tipo.equals("G") ? "design" : i.tipo.equals("E") ? "tema" : "versoes", 14));
                 if (i.tipo.equals("S")) {
                     setText(i.nome);
                     setToolTipText("Dois cliques para abrir o sub-relatório · " + expressao(i.el, "subreportExpression"));
@@ -258,7 +642,8 @@ public class PainelDados extends JPanel {
                 }
                 String tipo = i.classe.isEmpty() ? "" : i.classe.substring(i.classe.lastIndexOf('.') + 1);
                 setText(i.tipo.equals("SQL") ? i.nome : "<html>" + i.nome + " <font color='#8792A0'>" + tipo + "</font></html>");
-                setToolTipText(i.tipo.equals("SQL") ? "Dois cliques para editar a consulta" : i.expressao() + " · " + i.classe);
+                setToolTipText(i.tipo.equals("SQL") ? "Dois cliques para editar a consulta" : i.tipo.equals("G") ? "Grupo · dois cliques para editar"
+                    : i.tipo.equals("E") ? "Estilo · dois cliques para editar" : i.expressao() + " · " + i.classe + " · F2 edita");
             } else {
                 setFont(getFont().deriveFont(Font.BOLD));
                 setIcon(null);

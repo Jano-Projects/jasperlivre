@@ -16,7 +16,7 @@
     </group>
     <title><band height="60">
     	<staticText><reportElement x="0" y="5" width="555" height="30"/><textElement textAlignment="Center"><font size="20" isBold="true"/></textElement><text><![CDATA[Relatório de Pedidos]]></text></staticText>
-    	<textField pattern="dd/MM/yyyy"><reportElement x="0" y="38" width="555" height="16"/><textElement textAlignment="Center"/><textFieldExpression><![CDATA["Emitido em " + new java.util.Date()]]></textFieldExpression></textField>
+    	<textField pattern="'Emitido em' dd/MM/yyyy"><reportElement x="0" y="38" width="555" height="16"/><textElement textAlignment="Center"/><textFieldExpression><![CDATA[new java.util.Date()]]></textFieldExpression></textField>
     </band></title>
     <columnHeader><band height="22">
     	<staticText><reportElement x="0" y="0" width="80" height="20"/><textElement><font isBold="true"/></textElement><text><![CDATA[Número]]></text></staticText>

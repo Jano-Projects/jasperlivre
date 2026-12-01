@@ -84,12 +84,15 @@ public class DialogoExpressao extends JDialog {
     private final Relatorio rel;
     private final JTextArea texto = new JTextArea(7, 60);
     private final JLabel descricao = new JLabel(" ");
-    private final JTextArea avisos = new JTextArea(3, 60);
+    private final JTextArea avisos = new JTextArea(5, 60);
     private boolean confirmado;
+    private final String tipoEsperado;
+    private int conferencias;
 
-    private DialogoExpressao(Window dono, Relatorio rel, String titulo, String expressao) {
+    private DialogoExpressao(Window dono, Relatorio rel, String titulo, String expressao, String tipoEsperado) {
         super(dono, titulo, ModalityType.APPLICATION_MODAL);
         this.rel = rel;
+        this.tipoEsperado = tipoEsperado == null ? "java.lang.Object" : tipoEsperado;
         texto.setText(expressao);
         texto.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
         texto.setLineWrap(true);
@@ -146,8 +149,14 @@ public class DialogoExpressao extends JDialog {
         JButton conferir = new JButton("Conferir", Icones.de("expressao", 16)), ok = new JButton("OK"), cancelar = new JButton("Cancelar");
         conferir.addActionListener(e -> conferir());
         ok.addActionListener(e -> {
-            List<String> l = conferir();
-            if (!l.isEmpty() && JOptionPane.showConfirmDialog(this, "A conferência encontrou avisos:\n\n• " + String.join("\n• ", l)
+            setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+            Conferencia.Resultado r;
+            try { r = Conferencia.conferirExpressao(rel, texto.getText(), this.tipoEsperado, Conferencia.classpathPadrao.get()); }
+            finally { setCursor(Cursor.getDefaultCursor()); }
+            mostrar(r);
+            List<String> l = new java.util.ArrayList<>();
+            for (Conferencia.Problema p : r.problemas) if (p.nivel != Conferencia.Nivel.DICA) l.add(p.nivel.rotulo + ": " + p.mensagem.split("\n")[0]);
+            if (!l.isEmpty() && JOptionPane.showConfirmDialog(this, "A conferência encontrou problemas:\n\n• " + String.join("\n• ", l)
                 + "\n\nUsar a expressão assim mesmo?", "Expressão", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) != JOptionPane.YES_OPTION) return;
             confirmado = true;
             dispose();
@@ -211,16 +220,44 @@ public class DialogoExpressao extends JDialog {
         conferir();
     }
 
-    private List<String> conferir() {
-        List<String> l = rel.validarExpressao(texto.getText());
-        avisos.setText(l.isEmpty() ? "✔ Nenhum problema encontrado. (A conferência completa acontece na compilação.)" : "• " + String.join("\n• ", l));
-        avisos.setForeground(l.isEmpty() ? new Color(0x2E8B57) : new Color(0xC0392B));
-        return l;
+    /** Confere em segundo plano (o compilador Java leva uma fração de segundo) e mostra o resultado. */
+    private void conferir() {
+        int minha = ++conferencias;
+        String t = texto.getText();
+        avisos.setForeground(Tema.textoSecundario());
+        avisos.setText("Conferindo…");
+        new SwingWorker<Conferencia.Resultado, Void>() {
+            @Override protected Conferencia.Resultado doInBackground() {
+                return Conferencia.conferirExpressao(rel, t, tipoEsperado, Conferencia.classpathPadrao.get());
+            }
+            @Override protected void done() {
+                if (minha != conferencias) return;
+                try { mostrar(get()); } catch (Exception e) { avisos.setText("Não foi possível conferir: " + e.getMessage()); }
+            }
+        }.execute();
+    }
+
+    private void mostrar(Conferencia.Resultado r) {
+        StringBuilder sb = new StringBuilder();
+        String tipo = r.tipos.isEmpty() ? "?" : r.tipos.get(0);
+        if (r.tiposConferidos && !tipo.equals("?")) sb.append("Resultado: ").append(tipo.replaceAll("java\\.(lang|util|math|sql)\\.", "")).append("\n");
+        if (r.problemas.isEmpty()) sb.append("✔ Nenhum problema encontrado.");
+        for (Conferencia.Problema p : r.problemas) sb.append(p.nivel == Conferencia.Nivel.ERRO ? "✘ " : p.nivel == Conferencia.Nivel.AVISO ? "⚠ " : "• ")
+            .append(p.mensagem).append("\n");
+        if (!r.tiposConferidos) sb.append("\n(Conferência simples: o compilador Java não está disponível.)");
+        avisos.setText(sb.toString().trim());
+        avisos.setCaretPosition(0);
+        avisos.setForeground(r.erros() > 0 ? new Color(0xC0392B) : r.avisos() > 0 ? new Color(0xB9770E) : Tema.escuro() ? new Color(0x6FCF97) : new Color(0x2E8B57));
     }
 
     /** Abre o assistente. Devolve a nova expressão, ou null se o usuário cancelar. */
     public static String editar(Component dono, Relatorio rel, String titulo, String expressao) {
-        DialogoExpressao d = new DialogoExpressao(SwingUtilities.getWindowAncestor(dono), rel, titulo, expressao == null ? "" : expressao);
+        return editar(dono, rel, titulo, expressao, null);
+    }
+
+    /** Abre o assistente sabendo o tipo que o JasperReports espera (ex.: java.lang.Boolean em "imprimir quando"). */
+    public static String editar(Component dono, Relatorio rel, String titulo, String expressao, String tipoEsperado) {
+        DialogoExpressao d = new DialogoExpressao(SwingUtilities.getWindowAncestor(dono), rel, titulo, expressao == null ? "" : expressao, tipoEsperado);
         d.setVisible(true);
         return d.confirmado ? d.texto.getText().trim() : null;
     }
@@ -236,7 +273,7 @@ public class DialogoExpressao extends JDialog {
             case "subreport": atual = Relatorio.expressao(el, "subreportExpression"); titulo = "Arquivo do sub-relatório"; break;
             default: return;
         }
-        String novo = editar(dono, rel, titulo, atual);
+        String novo = editar(dono, rel, titulo, atual, tipo.matches("barcode|qrcode") ? "java.lang.String" : null);
         if (novo == null || novo.equals(atual)) return;
         switch (tipo) {
             case "textField": rel.definirConteudo(el, novo); break;

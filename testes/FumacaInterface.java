@@ -66,6 +66,40 @@ public class FumacaInterface {
             chamar1(janela, "trocarTema", "claro");
             return escuro && !jano.jasperlivre.Tema.escuro();
         });
+        passo("estrutura: lista as seções e acompanha a seleção", () -> {
+            jano.jasperlivre.Designer dz = (jano.jasperlivre.Designer) designer;
+            Object est = campo(janela, "estrutura");
+            JTree arvore = (JTree) campo(est, "arvore");
+            org.w3c.dom.Element el = jano.jasperlivre.Relatorio.elementos(rel.bandaDaSecao("summary")).get(0);
+            dz.selecionar(el);
+            return arvore.getModel().getChildCount(arvore.getModel().getRoot()) == rel.faixas().size()
+                && arvore.getSelectionCount() == 1;
+        });
+        passo("propriedades com estilo, impressão e avaliação", () -> {
+            jano.jasperlivre.Designer dz = (jano.jasperlivre.Designer) designer;
+            rel.novoEstilo("Teste");
+            org.w3c.dom.Element tf = rel.novoElemento(rel.bandaDaSecao("summary"), "textField", 0, 0, 100, 20, "$V{TOTAL}");
+            dz.selecionar(tf);
+            JComponent props = (JComponent) campo(janela, "propriedades");
+            return desenhar(props) && desenhar(dz);
+        });
+        passo("conferir fórmulas (F8)", () -> {
+            rel.novoElemento(rel.bandaDaSecao("detail"), "textField", 0, 0, 100, 20, "$F{VALOR} * 2");
+            Method m = janela.getClass().getDeclaredMethod("conferirRelatorio");
+            m.setAccessible(true);
+            m.invoke(janela);
+            return true;
+        });
+        JTextArea msgs = (JTextArea) campo(janela, "mensagens");
+        for (long fim = System.currentTimeMillis() + 30000; System.currentTimeMillis() < fim; Thread.sleep(200)) {
+            String[] t = {""};
+            SwingUtilities.invokeAndWait(() -> t[0] = msgs.getText());
+            if (t[0].contains("Conferência das fórmulas")) break;
+        }
+        passo("problemas da conferência clicáveis nas mensagens", () -> {
+            java.util.Map<?, ?> acoes = (java.util.Map<?, ?>) campo(janela, "acoesMensagem");
+            return msgs.getText().contains("multiply") && !acoes.isEmpty();
+        });
         passo("abrir relatório com sub-relatório", () -> {
             Method m = janela.getClass().getMethod("abrir", Path.class);
             m.invoke(janela, Path.of("testes/relatorios/pedido-com-itens.jrxml").toAbsolutePath());

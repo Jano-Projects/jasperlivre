@@ -55,6 +55,19 @@ título → cabeçalho da página → cabeçalho da coluna → cabeçalhos dos g
 - **Texto com marcação** (`markup` html, styled ou rtf) é desenhado por um `JLabel` com HTML, que se aproxima do que o JasperReports imprime.
 - Formato 7 do JasperReports (`<element kind="…">`): o designer mostra um aviso, e a edição é feita na aba XML.
 
+## A conferência das fórmulas: `Conferencia`
+
+O JasperReports transforma cada expressão num método Java e compila tudo junto; um erro de tipo só aparece nessa hora, com o código gerado.
+A `Conferencia` faz o mesmo antes, dentro do editor, com o **compilador Java embutido** (`javax.tools`, módulo `jdk.compiler`, que já vai no Java dos instaladores):
+
+1. Cada `$F{X}`, `$P{X}` e `$V{X}` vira um identificador do **mesmo comprimento** (`$F0  `), declarado com a classe do campo, parâmetro ou variável. Assim a coluna do erro bate com o texto original.
+2. Cada expressão vira `var xN = (expressão);` seguida de um *cast* para o tipo que o JasperReports espera ali (`Boolean` em "imprimir quando", `String` em códigos de barras, a classe da variável na expressão dela).
+3. Os imports são os do JasperReports (`java.util.*`, `java.math.*`, `net.sf.jasperreports.engine.*`…), mais os do relatório e, se a versão escolhida tiver o `jasperreports-functions`, um `import static` de cada classe de funções (`TRIM`, `IF`…).
+4. A análise (`JavacTask.analyze`, sem gerar classes) devolve os erros, traduzidos, e a árvore com tipos, que um `TreePathScanner` percorre atrás de armadilhas: `==` em texto, conta ou método com valor que pode ser nulo, divisão inteira, `BigDecimal.divide` sem escala.
+5. Regras do relatório completam: formato × tipo do valor, cálculo × tipo da variável, momento de avaliação de totais e de "Página X de Y", campos fora do SELECT.
+
+Os testes conferem que nenhum relatório compilado pelo JasperReports recebe "erro" da conferência.
+
 ## A compilação: `Compilador`
 
 1. **Onde estão as versões.** Pastas `jasperreports/<versão>/` ao lado da pasta do programa (nos instaladores), em `build/conteudo/jasperreports/` (em desenvolvimento) e na pasta do usuário (versões importadas).

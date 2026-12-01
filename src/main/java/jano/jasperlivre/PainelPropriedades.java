@@ -33,6 +33,14 @@ public class PainelPropriedades extends JPanel {
     static final String[][] ESCALAS = {{"RetainShape", "Manter proporção"}, {"FillFrame", "Esticar para preencher"},
         {"Clip", "Tamanho original (cortar)"}, {"RealSize", "Tamanho real"}, {"RealHeight", "Altura real"}};
     static final String[][] HALIGN = {{"Left", "Esquerda"}, {"Center", "Centro"}, {"Right", "Direita"}};
+    static final String[][] POSICOES = {{"FixRelativeToTop", "Fixa (padrão)"}, {"Float", "Desce junto com o que estica acima"},
+        {"FixRelativeToBottom", "Presa à base da seção"}};
+    static final String[][] ESTICAR = {{"NoStretch", "Altura fixa (padrão)"}, {"RelativeToTallestObject", "Acompanha o elemento mais alto"},
+        {"ContainerHeight", "Acompanha a altura da seção ou moldura"}, {"ContainerBottom", "Vai até a base da seção ou moldura"}};
+    static final String[][] AJUSTE_TEXTO = {{"CutText", "Cortar o que não couber (padrão)"}, {"StretchHeight", "Esticar a altura"},
+        {"ScaleFont", "Diminuir a fonte para caber"}};
+    static final String[][] AVALIAR = {{"Now", "Agora (padrão)"}, {"Report", "No fim do relatório"}, {"Page", "No fim da página"},
+        {"Column", "No fim da coluna"}, {"Group", "No fim do grupo…"}, {"Band", "Junto com a seção"}, {"Auto", "Automático (cada variável no seu momento)"}};
     static final String[] TIPOS_BARRAS = {"Code128", "Code128A", "Code128B", "Code128C", "EAN13", "UPCA", "Code39", "Int2of5", "Std2of5", "Codabar", "PDF417"};
 
     public PainelPropriedades(Designer d, Runnable configurarPagina) {
@@ -80,10 +88,50 @@ public class PainelPropriedades extends JPanel {
         JButton b = new JButton("Configurar página…", Icones.de("pagina", 16));
         b.addActionListener(e -> configurarPagina.run());
         largo(b);
+        secao("Impressão");
+        campo("Quando a consulta não traz dados", combo(SEM_DADOS, rel.raiz().getAttribute("whenNoDataType").isEmpty() ? "NoPages"
+            : rel.raiz().getAttribute("whenNoDataType"), v -> {
+                rel.definirAtributo(rel.raiz(), "whenNoDataType", v.equals("NoPages") ? null : v, null);
+                if (v.equals("NoDataSection") && !rel.temSecao("noData")) rel.criarSecao("noData", 30);
+            }), "O padrão do JasperReports é não gerar nenhuma página, e o sistema pode mostrar um relatório vazio sem aviso.");
+        for (String[] o : new String[][]{{"isTitleNewPage", "Título numa página separada"}, {"isSummaryNewPage", "Resumo começa numa página nova"},
+                {"isSummaryWithPageHeaderAndFooter", "Resumo com cabeçalho e rodapé da página"},
+                {"isFloatColumnFooter", "Rodapé da coluna logo abaixo do último detalhe"},
+                {"isIgnorePagination", "Uma página contínua, sem quebras (bom para Excel)"}})
+            largo(caixa(o[1], "true".equals(rel.raiz().getAttribute(o[0])), v -> rel.definirAtributo(rel.raiz(), o[0], v ? "true" : null, null)));
+        secao("Colunas");
+        int nCol = Math.max(1, num(rel.raiz(), "columnCount", 1));
+        JSpinner colunas = new JSpinner(new SpinnerNumberModel(nCol, 1, 20, 1));
+        JSpinner espaco = mm(num(rel.raiz(), "columnSpacing", 0), 0, 500, v -> { });
+        JCheckBox horizontal = new JCheckBox("Preencher na horizontal (lado a lado)", "Horizontal".equals(rel.raiz().getAttribute("printOrder")));
+        Runnable aplicarColunas = () -> aplicar(() -> rel.definirColunas((Integer) colunas.getValue(), pt(((Number) espaco.getValue()).doubleValue()), horizontal.isSelected()));
+        colunas.addChangeListener(e -> aplicarColunas.run());
+        espaco.addChangeListener(e -> aplicarColunas.run());
+        horizontal.addActionListener(e -> aplicarColunas.run());
+        JPanel col = new JPanel(new GridLayout(1, 2, 8, 0));
+        JPanel c1 = new JPanel(new BorderLayout(4, 0)); c1.add(rotuloPequeno("Quantas"), BorderLayout.WEST); c1.add(colunas);
+        JPanel c2 = new JPanel(new BorderLayout(4, 0)); c2.add(rotuloPequeno("Espaço mm"), BorderLayout.WEST); c2.add(espaco);
+        col.add(c1); col.add(c2);
+        campo("Colunas na página", col, "Para etiquetas ou listas em várias colunas. A largura de cada coluna é calculada sozinha.");
+        largo(horizontal);
+        if (nCol > 1) texto(String.format("Cada coluna: %.1f mm", rel.larguraColuna() / Designer.MM));
+        secao("Java (imports)");
+        JTextArea imps = new JTextArea(String.join("\n", rel.importacoes()), 3, 20);
+        imps.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+        imps.addFocusListener(new FocusAdapter() {
+            @Override public void focusLost(FocusEvent e) {
+                java.util.List<String> novos = java.util.Arrays.asList(imps.getText().split("\\s*\\n\\s*"));
+                if (!String.join("\n", novos).trim().equals(String.join("\n", rel.importacoes()).trim())) aplicar(() -> rel.definirImportacoes(novos));
+            }
+        });
+        JScrollPane spImps = new JScrollPane(imps);
+        spImps.setPreferredSize(new Dimension(100, 60));
+        campo("Um por linha", spImps, "Ex.: java.text.NumberFormat. Permite usar a classe nas expressões sem o nome completo.");
         secao("Conteúdo");
         texto(rel.campos().size() + " campo(s)");
         texto(rel.parametros().size() + " parâmetro(s)");
         texto(rel.variaveis().size() + " variável(is)");
+        texto(rel.grupos().size() + " grupo(s) · " + rel.estilos().size() + " estilo(s)");
         texto(rel.consulta().isBlank() ? "Sem consulta SQL" : "Com consulta SQL");
         dica("Dica: clique numa seção (à esquerda da folha) ou em um elemento para editar as propriedades dele.");
     }
@@ -136,6 +184,8 @@ public class PainelPropriedades extends JPanel {
             ig.add(b);
         }
         largo(ig);
+        secao("Estilo (em todos)");
+        largo(comboEstilo(rel, els));
         boolean textos = els.stream().allMatch(Relatorio::ehTexto);
         if (textos) {
             secao("Texto (em todos)");
@@ -217,7 +267,7 @@ public class PainelPropriedades extends JPanel {
             case "barcode": {
                 secao("Código de barras");
                 expressaoComAssistente("Conteúdo", codigo(el), v -> rel.definirCodigo(el, v), "Conteúdo do código de barras",
-                    "Ex.: $F{CHAVE_ACESSO} para a chave da NF-e no DANFE (Code128C).");
+                    "Ex.: $F{CHAVE_ACESSO} para a chave da NF-e no DANFE (Code128C). Precisa ser texto (String).", "java.lang.String");
                 Element comp = componente(el);
                 if (comp != null && comp.getTagName().endsWith("barbecue")) {
                     JComboBox<String> t = new JComboBox<>(TIPOS_BARRAS);
@@ -234,7 +284,7 @@ public class PainelPropriedades extends JPanel {
             case "qrcode": {
                 secao("QR Code");
                 expressaoComAssistente("Conteúdo", codigo(el), v -> rel.definirCodigo(el, v), "Conteúdo do QR Code",
-                    "Ex.: $F{URL_CONSULTA} para o QR Code da NFC-e.");
+                    "Ex.: $F{URL_CONSULTA} para o QR Code da NFC-e. Precisa ser texto (String).", "java.lang.String");
                 Element comp = componente(el);
                 campo("Correção de erros", combo(new String[][]{{"L", "Baixa (L, 7%)"}, {"M", "Média (M, 15%)"}, {"Q", "Alta (Q, 25%)"}, {"H", "Máxima (H, 30%)"}},
                     comp.getAttribute("errorCorrectionLevel").isEmpty() ? "M" : comp.getAttribute("errorCorrectionLevel"),
@@ -270,7 +320,7 @@ public class PainelPropriedades extends JPanel {
         if (tipo.equals("subreport")) subrelatorio(rel, el);
 
         secao("Posição e tamanho (mm)");
-        JPanel pos = new JPanel(new GridLayout(2, 2, 8, 4));
+        JPanel pos = new JPanel(new GridLayout(4, 1, 0, 4));
         for (String[] a : new String[][]{{"x", "X"}, {"y", "Y"}, {"width", "Largura"}, {"height", "Altura"}}) {
             String at = a[0];
             int minimo = at.equals("width") || (at.equals("height") && !el.getTagName().equals("line")) ? 1 : 0;
@@ -282,43 +332,49 @@ public class PainelPropriedades extends JPanel {
                 ajustarContainers((Element) el.getParentNode());
                 rel.alterado();
             })));
-            ((JLabel) celula.getComponent(0)).setPreferredSize(new Dimension(44, 10));
+            ((JLabel) celula.getComponent(0)).setPreferredSize(new Dimension(70, 10));
             pos.add(celula);
         }
         largo(pos);
 
         if (ehTexto(el)) {
             secao("Fonte");
-            Element f = fonte(el);
             JComboBox<String> nome = new JComboBox<>(FONTES);
             nome.setEditable(true);
-            nome.setSelectedItem(f == null ? "" : f.getAttribute("fontName"));
+            nome.setSelectedItem(efetivo(el, "fontName"));
             nome.addActionListener(e -> aplicar(() -> {
                 String v = (String) nome.getSelectedItem();
                 rel.definirFonte(el, "fontName", v == null || v.isBlank() ? null : v.trim());
             }));
             campo("Nome da fonte", nome, "Vazio = fonte padrão do JasperReports. A fonte precisa existir no computador que imprime (ou numa extensão de fontes).");
-            JSpinner tam = new JSpinner(new SpinnerNumberModel(f != null && !f.getAttribute("size").isEmpty()
-                ? (int) Float.parseFloat(f.getAttribute("size")) : 10, 4, 96, 1));
+            int tamAtual = 10;
+            try { if (!efetivo(el, "size").isEmpty()) tamAtual = (int) Float.parseFloat(efetivo(el, "size")); } catch (NumberFormatException ignorado) { }
+            JSpinner tam = new JSpinner(new SpinnerNumberModel(tamAtual, 4, 96, 1));
             tam.setPreferredSize(new Dimension(70, tam.getPreferredSize().height));
             tam.addChangeListener(e -> aplicar(() -> rel.definirFonte(el, "size", "" + tam.getValue())));
             campo("Tamanho", tam, null);
             JPanel estilos = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-            estilos.add(alternar("<html><b>N</b></html>", "Negrito", f, "isBold", rel, el));
-            estilos.add(alternar("<html><i>I</i></html>", "Itálico", f, "isItalic", rel, el));
-            estilos.add(alternar("<html><u>S</u></html>", "Sublinhado", f, "isUnderline", rel, el));
-            estilos.add(alternar("<html><s>T</s></html>", "Tachado", f, "isStrikeThrough", rel, el));
+            estilos.add(alternar("<html><b>N</b></html>", "Negrito", "isBold", rel, el));
+            estilos.add(alternar("<html><i>I</i></html>", "Itálico", "isItalic", rel, el));
+            estilos.add(alternar("<html><u>S</u></html>", "Sublinhado", "isUnderline", rel, el));
+            estilos.add(alternar("<html><s>T</s></html>", "Tachado", "isStrikeThrough", rel, el));
             campo("Estilo", estilos, null);
-            Element te = filho(el, "textElement");
-            campo("Alinhamento", combo(ALINHAMENTOS, te == null ? "Left" : te.getAttribute("textAlignment"), v -> rel.definirAlinhamento(el, v)), null);
-            campo("Vertical", combo(VERTICAIS, te == null ? "Top" : te.getAttribute("verticalAlignment"), v -> {
+            campo("Alinhamento", combo(ALINHAMENTOS, efetivo(el, "textAlignment"), v -> rel.definirAlinhamento(el, v)), null);
+            campo("Vertical", combo(VERTICAIS, efetivo(el, "verticalAlignment"), v -> {
                 rel.antesDeAlterar(null); rel.textElement(el, true).setAttribute("verticalAlignment", v); rel.alterado();
             }), null);
             if (tipo.equals("textField")) {
-                largo(caixa("Esticar se o texto não couber", "StretchHeight".equals(el.getAttribute("textAdjust")),
-                    v -> rel.definirAtributo(el, "textAdjust", v ? "StretchHeight" : null, null)));
+                String ajuste = !el.getAttribute("textAdjust").isEmpty() ? el.getAttribute("textAdjust")
+                    : "true".equals(el.getAttribute("isStretchWithOverflow")) ? "StretchHeight" : "CutText";
+                campo("Texto maior que a caixa", combo(AJUSTE_TEXTO, ajuste, v -> {
+                    rel.antesDeAlterar(null);
+                    el.removeAttribute("isStretchWithOverflow");
+                    if (v.equals("CutText")) el.removeAttribute("textAdjust"); else el.setAttribute("textAdjust", v);
+                    rel.alterado();
+                }), "Esticar: descrições longas quebram linha e a seção cresce na impressão. Use com \"Desce junto\" nos elementos de baixo.");
                 largo(caixa("Em branco quando nulo", "true".equals(el.getAttribute("isBlankWhenNull")),
                     v -> rel.definirAtributo(el, "isBlankWhenNull", v ? "true" : null, null)));
+                avaliar(rel, el);
             }
         }
 
@@ -334,9 +390,28 @@ public class PainelPropriedades extends JPanel {
                 largo(caixa("Borda", temBorda(el), v -> rel.definirBorda(el, v)));
         }
 
+        if (!tipo.equals("break")) {
+            secao("Estilo");
+            largo(comboEstilo(rel, java.util.List.of(el)));
+        }
+
+        if (!tipo.equals("break")) {
+            secao("Na impressão");
+            campo("Posição", combo(POSICOES, re.getAttribute("positionType").isEmpty() ? "FixRelativeToTop" : re.getAttribute("positionType"),
+                v -> rel.definirAtributo(re, "positionType", v.equals("FixRelativeToTop") ? null : v, null)),
+                "\"Desce junto\": quando um campo acima estica (descrição longa), este elemento desce junto em vez de ficar por baixo.");
+            campo("Altura", combo(ESTICAR, re.getAttribute("stretchType").isEmpty() ? "NoStretch" : re.getAttribute("stretchType"),
+                v -> rel.definirAtributo(re, "stretchType", v.equals("NoStretch") ? null : v, null)),
+                "Para linhas e retângulos de grade acompanharem um campo que estica.");
+            largo(caixa("Remover o espaço quando estiver vazio", "true".equals(re.getAttribute("isRemoveLineWhenBlank")),
+                v -> rel.definirAtributo(re, "isRemoveLineWhenBlank", v ? "true" : null, null)));
+            largo(caixa("Repetir valores iguais da linha anterior", !"false".equals(re.getAttribute("isPrintRepeatedValues")),
+                v -> rel.definirAtributo(re, "isPrintRepeatedValues", v ? null : "false", null)));
+        }
+
         secao("Exibição");
         expressaoComAssistente("Imprimir quando", imprimirQuando(el), v -> rel.definirImprimirQuando(el, v), "Imprimir quando (condição)",
-            "Condição para o elemento aparecer. Vazio = sempre. Ex.: $F{DESCONTO} != null");
+            "Condição para o elemento aparecer. Vazio = sempre. Ex.: $F{DESCONTO} != null", "java.lang.Boolean");
 
         secao("Ações");
         JPanel acoes = new JPanel(new GridLayout(1, 2, 6, 0));
@@ -350,6 +425,10 @@ public class PainelPropriedades extends JPanel {
 
     /** Campo de expressão com o botão fx, que abre o assistente. Aplica ao sair do campo. */
     private void expressaoComAssistente(String rotulo, String atual, java.util.function.Consumer<String> aplicarValor, String tituloAssistente, String ajuda) {
+        expressaoComAssistente(rotulo, atual, aplicarValor, tituloAssistente, ajuda, null);
+    }
+
+    private void expressaoComAssistente(String rotulo, String atual, java.util.function.Consumer<String> aplicarValor, String tituloAssistente, String ajuda, String tipo) {
         JTextArea ta = new JTextArea(atual, 2, 20);
         ta.setLineWrap(true);
         ta.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
@@ -362,7 +441,7 @@ public class PainelPropriedades extends JPanel {
         JButton fx = new JButton(Icones.de("expressao", 16));
         fx.setToolTipText("Abrir o assistente de expressões");
         fx.addActionListener(e -> {
-            String novo = DialogoExpressao.editar(this, d.relatorio(), tituloAssistente, ta.getText());
+            String novo = DialogoExpressao.editar(this, d.relatorio(), tituloAssistente, ta.getText(), tipo);
             if (novo != null && !novo.equals(atual)) aplicar(() -> aplicarValor.accept(novo));
             atualizar();
         });
@@ -494,11 +573,53 @@ public class PainelPropriedades extends JPanel {
         t.addFocusListener(new FocusAdapter() { @Override public void focusLost(FocusEvent e) { r.run(); } });
     }
 
-    private JToggleButton alternar(String rotulo, String dica, Element fonte, String attr, Relatorio rel, Element el) {
-        JToggleButton b = new JToggleButton(rotulo, fonte != null && "true".equals(fonte.getAttribute(attr)));
+    /** Momento em que o campo é calculado (evaluationTime): necessário para totais no topo e "Página X de Y". */
+    private void avaliar(Relatorio rel, Element el) {
+        String atual = el.getAttribute("evaluationTime").isEmpty() ? "Now" : el.getAttribute("evaluationTime");
+        JComboBox<String> c = combo(AVALIAR, atual, v -> {
+            rel.antesDeAlterar(null);
+            if (v.equals("Now")) el.removeAttribute("evaluationTime"); else el.setAttribute("evaluationTime", v);
+            if (!v.equals("Group")) el.removeAttribute("evaluationGroup");
+            else if (el.getAttribute("evaluationGroup").isEmpty() && !rel.grupos().isEmpty()) el.setAttribute("evaluationGroup", rel.grupos().get(0).getAttribute("name"));
+            rel.alterado();
+        });
+        campo("Avaliar", c, "Totais no título ou no cabeçalho e o \"de Y\" de \"Página X de Y\" precisam ser avaliados no fim do relatório (ou do grupo).");
+        if (atual.equals("Group")) {
+            java.util.List<Element> gs = rel.grupos();
+            String[][] ops = new String[gs.size()][2];
+            for (int i = 0; i < gs.size(); i++) ops[i] = new String[]{gs.get(i).getAttribute("name"), "Grupo " + gs.get(i).getAttribute("name")};
+            if (ops.length == 0) texto("<font color='#D64541'>O relatório não tem grupos.</font>");
+            else campo("Grupo", combo(ops, el.getAttribute("evaluationGroup"), v -> rel.definirAtributo(el, "evaluationGroup", v, null)), null);
+        }
+    }
+
+    /** Escolha do estilo: (nenhum) ou um dos estilos do relatório, para um ou vários elementos. */
+    private JComponent comboEstilo(Relatorio rel, java.util.List<Element> els) {
+        java.util.List<Element> estilos = rel.estilos();
+        String[][] ops = new String[estilos.size() + 1][2];
+        Element padrao = rel.estiloPadrao();
+        ops[0] = new String[]{"", padrao != null ? "(padrão: " + padrao.getAttribute("name") + ")" : "(nenhum)"};
+        for (int i = 0; i < estilos.size(); i++) ops[i + 1] = new String[]{estilos.get(i).getAttribute("name"), estilos.get(i).getAttribute("name")};
+        String atual = reportElement(els.get(els.size() - 1)).getAttribute("style");
+        JComboBox<String> c = combo(ops, atual, v -> rel.aplicarEstilo(els, v));
+        c.setToolTipText("Estilos são criados no painel Dados (Novo → Estilo). A fonte, as cores e o alinhamento do próprio elemento têm prioridade sobre o estilo.");
+        JButton limpar = new JButton("Usar só o estilo");
+        limpar.setToolTipText("Tira a fonte, as cores e o alinhamento próprios do elemento, para valer o que está no estilo");
+        limpar.setEnabled(!atual.isEmpty() || padrao != null);
+        limpar.addActionListener(e -> aplicar(() -> rel.limparFormatacaoPropria(els)));
+        JPanel p = new JPanel(new BorderLayout(4, 0));
+        p.add(c); p.add(limpar, BorderLayout.EAST);
+        return p;
+    }
+
+    private JToggleButton alternar(String rotulo, String dica, String attr, Relatorio rel, Element el) {
+        JToggleButton b = new JToggleButton(rotulo, "true".equals(efetivo(el, attr)));
         b.setToolTipText(dica);
         b.setMargin(new Insets(2, 10, 2, 10));
-        b.addActionListener(e -> aplicar(() -> rel.definirFonte(el, attr, b.isSelected() ? "true" : null)));
+        b.addActionListener(e -> aplicar(() -> {
+            rel.definirFonte(el, attr, b.isSelected() ? "true" : null);
+            if (!b.isSelected() && "true".equals(efetivo(el, attr))) rel.definirFonte(el, attr, "false");   // o estilo liga; o elemento desliga
+        }));
         return b;
     }
 

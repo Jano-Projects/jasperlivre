@@ -57,6 +57,12 @@ public final class Tema {
                     if (i.getName().equals("Nimbus")) UIManager.setLookAndFeel(i.getClassName());
             }
         } catch (Exception ignorado) { }
+        // botões das caixas de diálogo em português, qualquer que seja o idioma do sistema
+        for (String[] t : new String[][]{{"OptionPane.okButtonText", "OK"}, {"OptionPane.cancelButtonText", "Cancelar"},
+                {"OptionPane.yesButtonText", "Sim"}, {"OptionPane.noButtonText", "Não"},
+                {"ColorChooser.okText", "OK"}, {"ColorChooser.cancelText", "Cancelar"}, {"ColorChooser.resetText", "Desfazer"},
+                {"FileChooser.openButtonText", "Abrir"}, {"FileChooser.saveButtonText", "Salvar"}, {"FileChooser.cancelButtonText", "Cancelar"}})
+            UIManager.put(t[0], t[1]);
         ToolTipManager.sharedInstance().setInitialDelay(400);
         ToolTipManager.sharedInstance().setDismissDelay(12000);
         if (atualizarJanelas) for (Window w : Window.getWindows()) { SwingUtilities.updateComponentTreeUI(w); w.repaint(); }

@@ -192,6 +192,92 @@ public class TestesModelo {
         List<String> avisos = alvo.validarExpressao("IF($F{INEXISTENTE} == null, \"a\"");
         conferir("avisa campo inexistente e parêntese aberto", avisos.size() == 2);
 
+        // ---------------------------------------------------------------- 0.5: variáveis, grupos, estilos, opções e comportamento
+        Relatorio rc = new Relatorio(Files.readString(Path.of("testes/relatorios/pedidos.jrxml")));
+        Element g2 = rc.novoGrupo("Data", "$F{DATA}", 22, 22);
+        conferir("novo grupo vira o mais interno", rc.grupos().size() == 2 && rc.grupos().get(1) == g2
+            && rc.faixas().stream().filter(f -> f.secao.equals("groupHeader")).count() == 2);
+        rc.moverGrupo(g2, -1);
+        conferir("mover grupo para fora", rc.grupos().get(0).getAttribute("name").equals("Data"));
+        rc.moverGrupo(rc.grupo("Data"), 1);
+        Element subV = rc.salvarVariavel(null, "SUB_DATA", "java.math.BigDecimal", "Sum", "Group", "Data", "$F{VALOR}", "");
+        conferir("variável de soma por grupo", "Sum".equals(subV.getAttribute("calculation")) && "Data".equals(subV.getAttribute("resetGroup"))
+            && Relatorio.expressao(subV, "variableExpression").equals("$F{VALOR}"));
+        Element rodData = Relatorio.filho(Relatorio.filho(rc.grupo("Data"), "groupFooter"), "band");
+        Element tfSub = rc.novoElemento(rodData, "textField", 400, 2, 155, 20, "$V{SUB_DATA}");
+        rc.renomear(rc.grupo("Data"), "Dia");
+        conferir("renomear grupo atualiza a variável", "Dia".equals(rc.variaveis().stream()
+            .filter(v -> v.getAttribute("name").equals("SUB_DATA")).findFirst().get().getAttribute("resetGroup")));
+        rc.renomear(rc.variaveis().stream().filter(v -> v.getAttribute("name").equals("SUB_DATA")).findFirst().get(), "SUBTOTAL_DIA");
+        conferir("renomear variável atualiza as expressões", Relatorio.conteudo(Relatorio.elementos(
+            Relatorio.filho(Relatorio.filho(rc.grupo("Dia"), "groupFooter"), "band")).get(0)).equals("$V{SUBTOTAL_DIA}"));
+        Element campoValor = rc.campos().stream().filter(c -> c.getAttribute("name").equals("VALOR")).findFirst().get();
+        conferir("conta os usos de um campo", rc.usos(campoValor) >= 2);
+        Element par = rc.parametros().get(0);
+        rc.editarParametro(par, "java.lang.Integer", "Empresa do relatório", "1", false);
+        conferir("parâmetro com valor padrão e sem pedir", Relatorio.expressao(par, "defaultValueExpression").equals("1")
+            && "false".equals(par.getAttribute("isForPrompting")));
+        Element est = rc.novoEstilo("Destaque");
+        rc.definirEstilo(est, "isBold", "true");
+        rc.definirEstilo(est, "fontSize", "12");
+        rc.definirEstilo(est, "forecolor", "#2F6FB2");
+        Element tituloEl = Relatorio.elementos(rc.bandaDaSecao("title")).get(0);
+        Element campoCli = Relatorio.elementos(rc.bandaDaSecao("detail")).get(0);
+        rc.aplicarEstilo(List.of(campoCli), "Destaque");
+        conferir("estilo aplicado vale como aparência efetiva", "true".equals(Relatorio.efetivo(campoCli, "isBold"))
+            && "12".equals(Relatorio.efetivo(campoCli, "size")) && "#2F6FB2".equals(Relatorio.efetivo(campoCli, "forecolor")));
+        rc.renomearEstilo(est, "Realce");
+        conferir("renomear estilo atualiza os elementos", "Realce".equals(Relatorio.reportElement(campoCli).getAttribute("style")));
+        Element padraoEst = rc.novoEstilo("Base");
+        rc.definirEstilo(padraoEst, "isDefault", "true");
+        rc.definirEstilo(padraoEst, "fontName", "DejaVu Sans");
+        conferir("estilo padrão vale para quem não tem estilo", "DejaVu Sans".equals(Relatorio.efetivo(tituloEl, "fontName"))
+            && rc.estiloPadrao() == padraoEst);
+        rc.definirAtributo(tfSub, "evaluationTime", "Report", null);
+        rc.definirAtributo(Relatorio.reportElement(tfSub), "positionType", "Float", null);
+        rc.definirAtributo(Relatorio.reportElement(tfSub), "stretchType", "RelativeToTallestObject", null);
+        rc.definirAtributo(Relatorio.reportElement(tfSub), "isRemoveLineWhenBlank", "true", null);
+        rc.definirAtributo(campoCli, "textAdjust", "StretchHeight", null);
+        rc.definirAtributo(rc.raiz(), "whenNoDataType", "AllSectionsNoDetail", null);
+        rc.definirAtributo(rc.raiz(), "isSummaryNewPage", "true", null);
+        rc.definirImportacoes(List.of("java.text.NumberFormat"));
+        conferir("imports do relatório", rc.importacoes().equals(List.of("java.text.NumberFormat")));
+        rc.ordem(List.of(campoCli), true);
+        List<Element> detC = Relatorio.elementos(rc.bandaDaSecao("detail"));
+        conferir("trazer para a frente", detC.get(detC.size() - 1) == campoCli);
+        rc.ordem(List.of(campoCli), false);
+        conferir("mandar para o fundo", Relatorio.elementos(rc.bandaDaSecao("detail")).get(0) == campoCli);
+        Element g3 = rc.novoGrupo("Sobra", "$F{NUMERO}", 20, 20);
+        rc.excluirGrupo(g3);
+        conferir("excluir grupo", rc.grupo("Sobra") == null);
+        conferir("relatório com os recursos novos relê igual", rc.xml().equals(new Relatorio(rc.xml()).xml()));
+        Files.writeString(Path.of("build/testes/recursos.jrxml"), rc.xml());
+
+        // ---------------------------------------------------------------- conferência das fórmulas (tipos)
+        jano.jasperlivre.Conferencia.Resultado cOk = jano.jasperlivre.Conferencia.conferir(rc, List.of());
+        conferir("relatório correto: nenhuma fórmula com erro", cOk.erros() == 0);
+        if (cOk.erros() > 0) cOk.problemas.forEach(p -> System.out.println("      " + p));
+        java.util.function.BiFunction<String, String, jano.jasperlivre.Conferencia.Resultado> uma =
+            (e, t) -> jano.jasperlivre.Conferencia.conferirExpressao(rc, e, t, List.of());
+        conferir("BigDecimal com * é erro, com dica de multiply", uma.apply("$F{VALOR} * 2", null).problemas.stream()
+            .anyMatch(p -> p.nivel == jano.jasperlivre.Conferencia.Nivel.ERRO && p.mensagem.contains("multiply")));
+        conferir("imprimir quando precisa ser verdadeiro/falso", uma.apply("$F{NUMERO}", "java.lang.Boolean").erros() == 1);
+        conferir("texto comparado com == é aviso", uma.apply("$F{CLIENTE} == \"ACME\"", "java.lang.Boolean").avisos() == 1);
+        conferir("método em campo que pode ser nulo é aviso", uma.apply("$F{CLIENTE}.trim()", null).avisos() == 1);
+        conferir("com verificação de nulo, sem aviso", uma.apply("$F{CLIENTE} == null ? \"\" : $F{CLIENTE}.trim()", null).problemas.isEmpty());
+        conferir("tipo do resultado", uma.apply("$F{VALOR}.add(java.math.BigDecimal.ONE)", null).tipos.get(0).equals("java.math.BigDecimal"));
+        conferir("código de barras precisa de texto", uma.apply("$F{NUMERO}", "java.lang.String").erros() == 1);
+        conferir("campo inexistente é erro", uma.apply("$F{NAO_EXISTE} + \"x\"", null).problemas.get(0).mensagem.contains("não existe"));
+        conferir("sintaxe: parêntese aberto", uma.apply("($F{NUMERO} + 1", null).problemas.stream().anyMatch(p -> p.mensagem.contains("parêntese")));
+        Element pagErr = rc.novoElemento(rc.bandaDaSecao("pageFooter"), "textField", 0, 2, 200, 18, "\"Página \" + $V{PAGE_NUMBER} + \" de \" + $V{PAGE_NUMBER}");
+        Element totTopo = rc.novoElemento(rc.bandaDaSecao("title"), "textField", 0, 2, 100, 18, "$V{TOTAL}");
+        Element textoCli = rc.novoElemento(rc.bandaDaSecao("detail"), "textField", 0, 0, 80, 18, "$F{CLIENTE}");
+        rc.definirAtributo(textoCli, "pattern", "#,##0.00", null);
+        jano.jasperlivre.Conferencia.Resultado cArm = jano.jasperlivre.Conferencia.conferir(rc, List.of());
+        conferir("avisa \"Página X de Y\" num campo só", cArm.problemas.stream().anyMatch(p -> p.alvo == pagErr));
+        conferir("avisa total no título sem avaliar no fim", cArm.problemas.stream().anyMatch(p -> p.alvo == totTopo));
+        conferir("avisa formato numérico em texto", cArm.problemas.stream().anyMatch(p -> p.mensagem.contains("ignorado")));
+
         // ---------------------------------------------------------------- XML inválido
         boolean recusou;
         try { new Relatorio("<relatorio/>"); recusou = false; } catch (Exception e) { recusou = true; }

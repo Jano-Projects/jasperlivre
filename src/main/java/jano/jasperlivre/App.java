@@ -13,6 +13,7 @@ import javax.swing.*;
  * Versão instalada: --versao
  * Compilar como o botão Compilar faz: --compilar-arquivo entrada.jrxml saida.jasper [versão do JasperReports]
  * Recuperar o .jrxml de um .jasper: --recuperar-arquivo entrada.jasper saida.jrxml [versão preferida]
+ * Conferir as fórmulas sem abrir a janela: --conferir relatorio.jrxml [versão] (código de saída 1 se houver erro)
  */
 public final class App {
 
@@ -35,6 +36,7 @@ public final class App {
         if (args.length == 3 && args[0].equals("--recuperar")) { Compilador.recuperarAqui(args[1], args[2]); return; }
         if ((args.length == 3 || args.length == 4) && args[0].equals("--recuperar-arquivo")) { recuperarArquivo(args); return; }
         if ((args.length == 3 || args.length == 4) && args[0].equals("--compilar-arquivo")) { compilarArquivo(args); return; }
+        if ((args.length == 2 || args.length == 3) && args[0].equals("--conferir")) { conferirArquivo(args); return; }
         System.setProperty("awt.useSystemAAFontSettings", "lcd");
         System.setProperty("swing.aatext", "true");
         SwingUtilities.invokeLater(() -> {
@@ -56,6 +58,23 @@ public final class App {
         try {
             int rc = Compilador.compilar(v, Paths.get(args[1]).toAbsolutePath(), Paths.get(args[2]).toAbsolutePath(), System.out::println);
             System.exit(rc);
+        } catch (Exception e) {
+            System.out.println("ERRO: " + e);
+            System.exit(3);
+        }
+    }
+
+    /** Confere as fórmulas de um .jrxml e lista os problemas; com uma versão, confere também as funções (TRIM, IF…). */
+    private static void conferirArquivo(String[] args) {
+        try {
+            Relatorio r = new Relatorio(Files.readString(Paths.get(args[1])));
+            Compilador.Versao v = args.length < 3 ? null : Compilador.versoes().stream().filter(x -> x.nome.equals(args[2])).findFirst().orElse(null);
+            if (args.length == 3 && v == null) { System.out.println("ERRO: versão do JasperReports não encontrada: " + args[2]); System.exit(2); }
+            Conferencia.Resultado res = Conferencia.conferir(r, Conferencia.classpath(v));
+            for (Conferencia.Problema p : res.problemas) System.out.println(p);
+            System.out.println(res.tipos.size() + " expressões · " + res.erros() + " erro(s) · " + res.avisos() + " aviso(s)"
+                + (res.tiposConferidos ? "" : " · conferência simples (sem o compilador Java)"));
+            System.exit(res.erros() > 0 ? 1 : 0);
         } catch (Exception e) {
             System.out.println("ERRO: " + e);
             System.exit(3);
