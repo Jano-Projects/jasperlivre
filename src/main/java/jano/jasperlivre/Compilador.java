@@ -142,6 +142,57 @@ public final class Compilador {
         return p.waitFor();
     }
 
+    /**
+     * Recupera o .jrxml de um .jasper compilado. Tenta a versão informada e, se ela não conseguir ler
+     * o arquivo, as demais (mais novas primeiro). Devolve a versão que conseguiu, ou null.
+     */
+    public static Versao recuperar(Versao preferida, Path jasper, Path jrxml, Consumer<String> saida) throws IOException, InterruptedException {
+        List<Versao> ordem = new ArrayList<>();
+        if (preferida != null) ordem.add(preferida);
+        for (Versao v : versoes()) if (ordem.stream().noneMatch(o -> o.pasta.equals(v.pasta))) ordem.add(v);
+        for (Versao v : ordem) {
+            List<String> linhas = new ArrayList<>();
+            int rc = executar(v, "--recuperar", jasper, jrxml, linhas::add);
+            if (rc == 0 && Files.exists(jrxml)) { linhas.forEach(saida); return v; }
+            saida.accept("JasperReports " + v.nome + " não leu o arquivo" + (linhas.isEmpty() ? "." : ": " + linhas.get(linhas.size() - 1)));
+        }
+        return null;
+    }
+
+    private static int executar(Versao v, String modo, Path entrada, Path saidaArquivo, Consumer<String> saida) throws IOException, InterruptedException {
+        String app = Paths.get(System.getProperty("jasperlivre.jar", pastaDoApp().resolve("jasperlivre.jar").toString())).toString();
+        String cp = v.pasta.toString() + File.separator + "*" + File.pathSeparator + (Files.exists(Paths.get(app)) ? app : pastaDoApp().toString());
+        Process p = new ProcessBuilder(java(), "-Djava.awt.headless=true", "-Dstdout.encoding=UTF-8", "-Dfile.encoding=UTF-8", "-cp", cp,
+            App.class.getName(), modo, entrada.toString(), saidaArquivo.toString()).redirectErrorStream(true).start();
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), java.nio.charset.StandardCharsets.UTF_8))) {
+            String linha;
+            while ((linha = r.readLine()) != null) saida.accept(linha);
+        }
+        return p.waitFor();
+    }
+
+    /** Executado na JVM separada: lê o .jasper e grava o .jrxml (reflexão: 6.x e 7.x). */
+    static void recuperarAqui(String in, String out) {
+        try {
+            Class<?> cm = Class.forName("net.sf.jasperreports.engine.JasperCompileManager");
+            try {
+                cm.getMethod("writeReportToXmlFile", String.class, String.class).invoke(null, in, out);
+            } catch (NoSuchMethodException e) {
+                Object rel = Class.forName("net.sf.jasperreports.engine.util.JRLoader").getMethod("loadObjectFromFile", String.class).invoke(null, in);
+                Class<?> jr = Class.forName("net.sf.jasperreports.engine.JRReport");
+                String xml = (String) cm.getMethod("writeReportToXml", jr).invoke(null, rel);
+                Files.writeString(Paths.get(out), xml);
+            }
+            System.out.println("Relatório recuperado: " + out);
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            System.out.println("ERRO: " + e.getCause());
+            System.exit(1);
+        } catch (Exception e) {
+            System.out.println("ERRO: " + e);
+            System.exit(3);
+        }
+    }
+
     /** Executado dentro da JVM de compilação (classpath = versão escolhida). Usa reflexão: serve para 6.x e 7.x. */
     static void compilarAqui(String in, String out) {
         try {

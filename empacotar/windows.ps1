@@ -23,7 +23,22 @@ $fontes = Get-ChildItem -Recurse src\main\java -Filter *.java | ForEach-Object F
 & javac -encoding UTF-8 --release 17 -d build\classes $fontes; Rodar "javac"
 Copy-Item -Recurse src\main\resources\* build\classes\ -Force
 Set-Content build\classes\jano\jasperlivre\versao.txt $Versao -NoNewline
-& jar --create --file build\entrada\jasperlivre.jar --main-class jano.jasperlivre.App -C build\classes .; Rodar "jar"
+
+Write-Host "==> Bibliotecas do editor"
+New-Item -ItemType Directory -Force build\dependencias | Out-Null
+foreach ($art in (Get-Content empacotar\dependencias-do-editor.txt | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith("#") })) {
+  $p = $art.Split(":")
+  if (-not (Test-Path "build\dependencias\$($p[1])-$($p[2]).jar")) {
+    & mvn -q -B org.apache.maven.plugins:maven-dependency-plugin:3.8.1:copy "-Dartifact=$art" "-DoutputDirectory=build\dependencias"
+    Rodar "download de $art"
+  }
+}
+$jars = Get-ChildItem build\dependencias\*.jar
+$jars | ForEach-Object { Copy-Item $_.FullName build\entrada\ }
+$manifesto = "Main-Class: jano.jasperlivre.App`n"
+if ($jars) { $manifesto += "Class-Path: " + (($jars | ForEach-Object { $_.Name }) -join " ") + "`n" }
+[IO.File]::WriteAllText("$Raiz\build\manifesto.txt", $manifesto)
+& jar --create --file build\entrada\jasperlivre.jar --manifest build\manifesto.txt -C build\classes .; Rodar "jar"
 
 Write-Host "==> Versões do JasperReports"
 foreach ($v in (Get-Content empacotar\versoes-jasperreports.txt | ForEach-Object { $_.Trim() } | Where-Object { $_ -and -not $_.StartsWith("#") })) {

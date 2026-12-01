@@ -27,7 +27,9 @@ jobs:
           cache: maven
       - name: Tela virtual (para o teste da interface)
         run: sudo apt-get update -q && sudo apt-get install -y -q xvfb
-      - name: Baixar as versões do JasperReports
-        run: bash ferramentas/baixar-jasperreports.sh
+      - name: Baixar as bibliotecas do editor e as versões do JasperReports
+        run: |
+          bash ferramentas/baixar-dependencias.sh
+          bash ferramentas/baixar-jasperreports.sh
       - name: Testes (modelo, interface e compilação real)
         run: bash ferramentas/testar.sh

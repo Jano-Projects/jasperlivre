@@ -18,6 +18,17 @@
             <artifactId>jasperreports</artifactId>
             <version>@VERSAO@</version>
         </dependency>
+        <!-- código de barras (componente barbecue) e QR Code: opcionais no JasperReports, incluídos aqui -->
+        <dependency>
+            <groupId>net.sourceforge.barbecue</groupId>
+            <artifactId>barbecue</artifactId>
+            <version>1.5-beta1</version>
+        </dependency>
+        <dependency>
+            <groupId>com.google.zxing</groupId>
+            <artifactId>core</artifactId>
+            <version>3.5.3</version>
+        </dependency>
         <!-- funções prontas das expressões (TRIM, IF, LEN, DATE...), usadas por relatórios feitos no Jaspersoft Studio -->
         <dependency>
             <groupId>net.sf.jasperreports</groupId>

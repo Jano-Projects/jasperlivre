@@ -12,7 +12,7 @@ publicar**, confere cada um. Se alguma plataforma falhar, a versão não é publ
 | Plataforma | Máquina | O que é conferido |
 |---|---|---|
 | Testes | `ubuntu-22.04` | modelo do relatório, interface numa tela virtual e compilação real dos relatórios de teste com cada versão do JasperReports |
-| Programa instalado | `ubuntu-22.04` | o `.deb` instala; `--versao` bate com o arquivo `VERSAO`; a interface abre com o **Java instalado** numa tela virtual, sem exceções |
+| Programa instalado | `ubuntu-22.04` | o `.deb` instala; `--versao` bate com o arquivo `VERSAO`; o FlatLaf está instalado; a interface abre com o **Java instalado** numa tela virtual, sem exceções |
 | Debian (estável) | `debian:stable` | o `.deb` instala num sistema **sem as pastas de menu de um desktop**; programa, Java embutido, ícone e versões do JasperReports em `/opt/jasperlivre`; atalho do menu sem terminal e com o `.jrxml` associado; versão certa; **compila um relatório** com o Java e as bibliotecas instaladas, em cada versão; a remoção apaga o programa |
 | Ubuntu (LTS) | `ubuntu:latest` | o mesmo, com o `.deb` |
 | Ubuntu (mais recente) | `ubuntu:rolling` | o mesmo, com o `.deb` |
@@ -22,7 +22,7 @@ publicar**, confere cada um. Se alguma plataforma falhar, a versão não é publ
 No Windows, a instalação do `.exe` em si (assistente, atalhos e desinstalação) fica no roteiro manual abaixo.
 
 A cada envio para a `main` e em cada pull request, o workflow [Testes](../.github/workflows/testes.yml)
-roda as três etapas de `ferramentas/testar.sh`.
+roda as etapas de `ferramentas/testar.sh`.
 
 Para homologar sem publicar: aba **Actions › Lançamento › Run workflow**. O resumo da execução
 traz uma linha por plataforma, e os instaladores ficam em *Artifacts*.
@@ -44,6 +44,9 @@ funcionou e anote o que não funcionou.
 - [ ] Abrir um relatório real, de preferência um que já está em produção.
 - [ ] A versão do JasperReports certa aparece selecionada (mensagem na área *Mensagens*).
 - [ ] Mover um elemento, mudar uma fonte, criar um campo, desfazer e refazer.
+- [ ] Criar uma imagem, um código de barras e um QR Code; selecionar vários e alinhar; copiar um elemento para outro relatório.
+- [ ] Trocar para o tema escuro e voltar (*Exibir › Tema*).
+- [ ] Abrir um `.jasper` e conferir o `.jrxml` recuperado.
 - [ ] Trocar para paisagem em *Relatório › Configurar página* e conferir a prévia (F5).
 - [ ] Salvar (Ctrl+S): o `.jasper` é gerado ao lado do `.jrxml`.
 - [ ] **O sistema que imprime** (ERP ou visualizador) abre o `.jasper` novo e imprime certo.

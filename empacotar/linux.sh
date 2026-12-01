@@ -25,6 +25,7 @@ fi
 [ -n "$TIPOS" ] || { echo "Instale fakeroot/dpkg-deb (para .deb) ou rpm (para .rpm)." >&2; exit 1; }
 
 echo "==> JasperLivre $VERSAO — pacotes: $TIPOS"
+bash ferramentas/baixar-dependencias.sh
 bash ferramentas/compilar.sh
 bash ferramentas/baixar-jasperreports.sh
 

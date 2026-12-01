@@ -284,7 +284,7 @@ public class Relatorio {
     }
 
     public static String tipoAmigavel(Element el) {
-        switch (el.getTagName()) {
+        switch (tipo(el)) {
             case "staticText": return "Texto fixo";
             case "textField": return "Campo (expressão)";
             case "line": return "Linha";
@@ -293,7 +293,12 @@ public class Relatorio {
             case "image": return "Imagem";
             case "frame": return "Moldura";
             case "subreport": return "Sub-relatório";
-            case "break": return "Quebra";
+            case "break": return "Column".equals(el.getAttribute("type")) ? "Quebra de coluna" : "Quebra de página";
+            case "barcode": return "Código de barras";
+            case "qrcode": return "QR Code";
+            case "table": return "Tabela";
+            case "list": return "Lista";
+            case "component": return "Componente";
             default: return el.getTagName();
         }
     }
@@ -355,28 +360,190 @@ public class Relatorio {
     public static boolean ehTexto(Element el) { return el.getTagName().equals("staticText") || el.getTagName().equals("textField"); }
 
     /** Cria um novo elemento de um dos tipos básicos dentro da banda. */
-    public Element novoElemento(Element banda, String tipo, int x, int y, int w, int h, String conteudo) {
+    /** Namespace dos componentes do JasperReports (código de barras, QR Code, tabela...). */
+    public static final String NS_COMPONENTES = "http://jasperreports.sourceforge.net/jasperreports/components";
+
+    /**
+     * Cria um elemento dentro de uma banda ou moldura. Tipos: staticText, textField, line, rectangle,
+     * ellipse, image, frame, subreport, break, barcode (Code128) e qrcode. O conteúdo é o texto
+     * ou a expressão principal do elemento (quando ele tem uma).
+     */
+    public Element novoElemento(Element container, String tipo, int x, int y, int w, int h, String conteudo) {
         antesDeAlterar(null);
-        Element el = criar(tipo), re = criar("reportElement");
+        boolean componente = tipo.equals("barcode") || tipo.equals("qrcode");
+        Element el = criar(componente ? "componentElement" : tipo), re = criar("reportElement");
         re.setAttribute("x", "" + x); re.setAttribute("y", "" + y);
         re.setAttribute("width", "" + w); re.setAttribute("height", "" + h);
         el.appendChild(re);
-        if (tipo.equals("staticText") || tipo.equals("textField")) {
-            Element te = criar("textElement");
-            te.setAttribute("verticalAlignment", "Middle");
-            el.appendChild(te);
-            Element c = criar(tipo.equals("staticText") ? "text" : "textFieldExpression");
-            c.appendChild(doc.createCDATASection(conteudo));
-            el.appendChild(c);
-        } else if (tipo.equals("rectangle")) {
-            Element gr = criar("graphicElement"), pen = criar("pen");
-            pen.setAttribute("lineWidth", "1.0");
-            gr.appendChild(pen); el.appendChild(gr);
+        switch (tipo) {
+            case "staticText": case "textField": {
+                Element te = criar("textElement");
+                te.setAttribute("verticalAlignment", "Middle");
+                el.appendChild(te);
+                Element c = criar(tipo.equals("staticText") ? "text" : "textFieldExpression");
+                c.appendChild(doc.createCDATASection(conteudo));
+                el.appendChild(c);
+                break;
+            }
+            case "rectangle": case "ellipse": {
+                Element gr = criar("graphicElement"), pen = criar("pen");
+                pen.setAttribute("lineWidth", "1.0");
+                gr.appendChild(pen); el.appendChild(gr);
+                break;
+            }
+            case "image":
+                el.setAttribute("scaleImage", "RetainShape");
+                el.setAttribute("hAlign", "Center");
+                el.setAttribute("vAlign", "Middle");
+                el.appendChild(expressaoNova("imageExpression", conteudo));
+                break;
+            case "subreport":
+                el.appendChild(expressaoNova("connectionExpression", "$P{REPORT_CONNECTION}"));
+                el.appendChild(expressaoNova("subreportExpression", conteudo));
+                break;
+            case "break":
+                el.setAttribute("type", "Page");
+                break;
+            case "barcode": {
+                Element bc = criar("jr:barbecue");
+                bc.setAttribute("xmlns:jr", NS_COMPONENTES);
+                bc.setAttribute("xsi:schemaLocation", NS_COMPONENTES + " http://jasperreports.sourceforge.net/xsd/components.xsd");
+                bc.setAttribute("type", "Code128");
+                bc.setAttribute("drawText", "false");
+                bc.setAttribute("checksumRequired", "false");
+                bc.appendChild(expressaoNova("jr:codeExpression", conteudo));
+                el.appendChild(bc);
+                break;
+            }
+            case "qrcode": {
+                Element qr = criar("jr:QRCode");
+                qr.setAttribute("xmlns:jr", NS_COMPONENTES);
+                qr.setAttribute("xsi:schemaLocation", NS_COMPONENTES + " http://jasperreports.sourceforge.net/xsd/components.xsd");
+                qr.setAttribute("errorCorrectionLevel", "M");
+                qr.appendChild(expressaoNova("jr:codeExpression", conteudo));
+                el.appendChild(qr);
+                break;
+            }
+            default: break;
         }
-        banda.appendChild(el);
-        garantirAltura(banda);
+        container.appendChild(el);
+        ajustarContainers(container);
         alterado();
         return el;
+    }
+
+    private Element expressaoNova(String tag, String valor) {
+        Element e = criar(tag);
+        e.appendChild(doc.createCDATASection(valor == null ? "" : valor));
+        return e;
+    }
+
+    /** Tipo lógico do elemento (o componente de código de barras e o QR Code são componentElement no XML). */
+    public static String tipo(Element el) {
+        if (!el.getTagName().equals("componentElement")) return el.getTagName();
+        Element c = componente(el);
+        if (c == null) return "component";
+        String nome = c.getTagName().substring(c.getTagName().indexOf(':') + 1);
+        if (nome.equals("QRCode")) return "qrcode";
+        if (nome.equals("table")) return "table";
+        if (nome.equals("list")) return "list";
+        if (nome.equals("barbecue") || nome.matches("Codabar|Code128|Code39|EAN128|EAN13|EAN8|UPCA|UPCE|Interleaved2Of5|Royal\\w*|USPS\\w*|POSTNET|PDF417|DataMatrix|Code\\w*"))
+            return "barcode";
+        return "component";
+    }
+
+    /** O componente dentro de um componentElement (o primeiro filho depois do reportElement). */
+    public static Element componente(Element el) {
+        for (Element f : filhos(el, null)) if (!f.getTagName().equals("reportElement")) return f;
+        return null;
+    }
+
+    /** Primeiro filho com este nome, com ou sem prefixo de namespace (ex.: "codeExpression" acha "jr:codeExpression"). */
+    public static Element filhoLocal(Element p, String local) {
+        for (Element f : filhos(p, null)) if (f.getTagName().equals(local) || f.getTagName().endsWith(":" + local)) return f;
+        return null;
+    }
+
+    /** Expressão do código (barras ou QR). */
+    public static String codigo(Element el) {
+        Element c = filhoLocal(componente(el), "codeExpression");
+        return c == null ? "" : c.getTextContent().trim();
+    }
+
+    public void definirCodigo(Element el, String valor) {
+        Element comp = componente(el);
+        if (comp == null) return;
+        antesDeAlterar("codigo" + System.identityHashCode(el));
+        Element c = filhoLocal(comp, "codeExpression");
+        if (c == null) {
+            String prefixo = comp.getTagName().contains(":") ? comp.getTagName().substring(0, comp.getTagName().indexOf(':') + 1) : "";
+            c = criar(prefixo + "codeExpression");
+            comp.appendChild(c);
+        }
+        while (c.getFirstChild() != null) c.removeChild(c.getFirstChild());
+        c.appendChild(doc.createCDATASection(valor));
+        alterado();
+    }
+
+    /** Expressão "Imprimir quando" (printWhenExpression do reportElement), ou "". */
+    public static String imprimirQuando(Element el) {
+        Element p = filho(reportElement(el), "printWhenExpression");
+        return p == null ? "" : p.getTextContent().trim();
+    }
+
+    public void definirImprimirQuando(Element el, String expr) {
+        antesDeAlterar("quando" + System.identityHashCode(el));
+        Element re = reportElement(el), p = filho(re, "printWhenExpression");
+        if (expr == null || expr.isBlank()) { if (p != null) re.removeChild(p); alterado(); return; }
+        if (p == null) { p = criar("printWhenExpression"); re.appendChild(p); }
+        while (p.getFirstChild() != null) p.removeChild(p.getFirstChild());
+        p.appendChild(doc.createCDATASection(expr));
+        alterado();
+    }
+
+    /** Formatação do texto (markup): none, html, styled ou rtf. Relatórios antigos usam isStyledText. */
+    public static String markup(Element el) {
+        Element te = filho(el, "textElement");
+        if (te == null) return "none";
+        if (!te.getAttribute("markup").isEmpty()) return te.getAttribute("markup");
+        return "true".equals(te.getAttribute("isStyledText")) ? "styled" : "none";
+    }
+
+    public void definirMarkup(Element el, String markup) {
+        antesDeAlterar(null);
+        Element te = textElement(el, true);
+        te.removeAttribute("isStyledText");
+        if (markup == null || markup.equals("none")) te.removeAttribute("markup"); else te.setAttribute("markup", markup);
+        alterado();
+    }
+
+    /** Espessura da linha (graphicElement/pen) de linhas, retângulos e elipses. */
+    public void definirEspessura(Element el, double espessura) {
+        antesDeAlterar("espessura" + System.identityHashCode(el));
+        Element ge = filho(el, "graphicElement");
+        if (ge == null) { ge = criar("graphicElement"); el.insertBefore(ge, reportElement(el).getNextSibling()); }
+        Element pen = filho(ge, "pen");
+        if (pen == null) { pen = criar("pen"); ge.appendChild(pen); }
+        pen.setAttribute("lineWidth", String.valueOf(espessura));
+        alterado();
+    }
+
+    /** Parâmetros do sub-relatório: acrescenta um (na posição exigida pelo schema). */
+    public void novoParametroSubrelatorio(Element sub, String nome, String expressao) {
+        antesDeAlterar(null);
+        Element p = criar("subreportParameter");
+        p.setAttribute("name", nome);
+        p.appendChild(expressaoNova("subreportParameterExpression", expressao));
+        Node ref = null;
+        for (Element f : filhos(sub, null))
+            if (f.getTagName().matches("connectionExpression|dataSourceExpression|returnValue|subreportExpression")) { ref = f; break; }
+        sub.insertBefore(p, ref);
+        alterado();
+    }
+
+    public void removerParametroSubrelatorio(Element sub, String nome) {
+        for (Element p : filhos(sub, "subreportParameter"))
+            if (p.getAttribute("name").equals(nome)) { antesDeAlterar(null); sub.removeChild(p); alterado(); return; }
     }
 
     public void excluir(Element el) {
@@ -480,10 +647,206 @@ public class Relatorio {
 
     /** Move um elemento para outra banda, mantendo a posição visual. */
     public void moverParaBanda(Element el, Element novaBanda, int novoY) {
+        moverPara(el, novaBanda, Relatorio.num(reportElement(el), "x", 0), novoY);
+    }
+
+    /** Move um elemento para uma banda ou moldura (sem registrar desfazer: quem chama registra). */
+    public void moverPara(Element el, Element container, int x, int y) {
+        if (container == el || contem(el, container)) return;
+        Element antigo = (Element) el.getParentNode();
         Element re = reportElement(el);
-        re.setAttribute("y", "" + Math.max(0, novoY));
-        novaBanda.appendChild(el);
-        garantirAltura(novaBanda);
+        re.setAttribute("x", "" + Math.max(0, x));
+        re.setAttribute("y", "" + Math.max(0, y));
+        container.appendChild(el);
+        ajustarContainers(container);
+        if (antigo != null) ajustarContainers(antigo);
+    }
+
+    /** Um elemento (moldura) contém outro, em qualquer nível? */
+    public static boolean contem(Element pai, Element outro) {
+        for (Node n = outro; n != null; n = n.getParentNode()) if (n == pai) return true;
+        return false;
+    }
+
+    /** Depois de mudar elementos: molduras crescem para caber o conteúdo, e a banda também. */
+    public static void ajustarContainers(Element container) {
+        for (Node n = container; n instanceof Element; n = n.getParentNode()) {
+            Element c = (Element) n;
+            if (c.getTagName().equals("band")) { garantirAltura(c); return; }
+            if (c.getTagName().equals("frame")) {
+                Element re = reportElement(c);
+                int w = num(re, "width", 0), h = num(re, "height", 0);
+                for (Element f : elementos(c)) {
+                    Element r = reportElement(f);
+                    w = Math.max(w, num(r, "x", 0) + num(r, "width", 0));
+                    h = Math.max(h, num(r, "y", 0) + num(r, "height", 0));
+                }
+                re.setAttribute("width", "" + w);
+                re.setAttribute("height", "" + h);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ alinhar
+
+    /**
+     * Alinha ou iguala vários elementos em relação ao último (o de referência).
+     * origem: posição absoluta (em pontos) da banda ou moldura de cada elemento, para alinhar
+     * elementos que estão em containers diferentes.
+     * Modos: esquerda, centro, direita, topo, meio, base, largura, altura, tamanho, distribuirH, distribuirV.
+     */
+    public void alinhar(List<Element> els, String modo, java.util.function.Function<Element, int[]> origem) {
+        if (els.size() < 2 && !modo.startsWith("distribuir")) return;
+        if (modo.startsWith("distribuir") && els.size() < 3) return;
+        antesDeAlterar(null);
+        Element ref = els.get(els.size() - 1);
+        int[] o = origem.apply(ref);
+        Element rr = reportElement(ref);
+        int rx = o[0] + num(rr, "x", 0), ry = o[1] + num(rr, "y", 0), rw = num(rr, "width", 0), rh = num(rr, "height", 0);
+        if (modo.startsWith("distribuir")) {
+            boolean h = modo.equals("distribuirH");
+            List<Element> ord = new ArrayList<>(els);
+            ord.sort(Comparator.comparingInt(e -> origem.apply(e)[h ? 0 : 1] + num(reportElement(e), h ? "x" : "y", 0)));
+            int ini = pos(ord.get(0), h, origem), fim = pos(ord.get(ord.size() - 1), h, origem) + num(reportElement(ord.get(ord.size() - 1)), h ? "width" : "height", 0);
+            int total = 0;
+            for (Element e : ord) total += num(reportElement(e), h ? "width" : "height", 0);
+            double espaco = (fim - ini - total) / (double) (ord.size() - 1), atual = ini;
+            for (Element e : ord) {
+                int[] oe = origem.apply(e);
+                reportElement(e).setAttribute(h ? "x" : "y", "" + Math.max(0, (int) Math.round(atual) - (h ? oe[0] : oe[1])));
+                atual += num(reportElement(e), h ? "width" : "height", 0) + espaco;
+            }
+        } else {
+            for (Element e : els) {
+                if (e == ref) continue;
+                Element re = reportElement(e);
+                int[] oe = origem.apply(e);
+                int w = num(re, "width", 0), hh = num(re, "height", 0);
+                switch (modo) {
+                    case "esquerda": re.setAttribute("x", "" + Math.max(0, rx - oe[0])); break;
+                    case "direita": re.setAttribute("x", "" + Math.max(0, rx + rw - w - oe[0])); break;
+                    case "centro": re.setAttribute("x", "" + Math.max(0, rx + rw / 2 - w / 2 - oe[0])); break;
+                    case "topo": re.setAttribute("y", "" + Math.max(0, ry - oe[1])); break;
+                    case "base": re.setAttribute("y", "" + Math.max(0, ry + rh - hh - oe[1])); break;
+                    case "meio": re.setAttribute("y", "" + Math.max(0, ry + rh / 2 - hh / 2 - oe[1])); break;
+                    case "largura": re.setAttribute("width", "" + rw); break;
+                    case "altura": re.setAttribute("height", "" + rh); break;
+                    case "tamanho": re.setAttribute("width", "" + rw); re.setAttribute("height", "" + rh); break;
+                    default: break;
+                }
+            }
+        }
+        for (Element e : els) ajustarContainers((Element) e.getParentNode());
+        alterado();
+    }
+
+    private static int pos(Element e, boolean h, java.util.function.Function<Element, int[]> origem) {
+        return origem.apply(e)[h ? 0 : 1] + num(reportElement(e), h ? "x" : "y", 0);
+    }
+
+    // ------------------------------------------------------------------ copiar e colar
+
+    static final String MARCA_TRANSFERENCIA = "<!-- JasperLivre: elementos -->";
+
+    /**
+     * Texto para a área de transferência: os elementos e as declarações dos campos e parâmetros
+     * que as expressões deles usam, para que colar em outro relatório já crie o que falta.
+     */
+    public String paraTransferencia(List<Element> els) {
+        StringBuilder sb = new StringBuilder(MARCA_TRANSFERENCIA + "\n<transferencia xmlns:jr=\"" + NS_COMPONENTES
+            + "\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">\n");
+        StringBuilder texto = new StringBuilder();
+        for (Element e : els) { String x = serializar(e); texto.append(x); }
+        Set<String> usados = new LinkedHashSet<>();
+        Matcher m = Pattern.compile("\\$([FP])\\{([^}]+)\\}").matcher(texto);
+        while (m.find()) usados.add(m.group(1) + m.group(2));
+        for (Element f : campos()) if (usados.contains("F" + f.getAttribute("name"))) sb.append(serializar(f));
+        for (Element p : parametros()) if (usados.contains("P" + p.getAttribute("name"))) sb.append(serializar(p));
+        sb.append("<elementos>").append(texto).append("</elementos>\n</transferencia>\n");
+        return sb.toString();
+    }
+
+    private static String serializar(Element e) {
+        try {
+            Transformer t = TransformerFactory.newInstance().newTransformer();
+            t.setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "yes");
+            StringWriter w = new StringWriter();
+            t.transform(new DOMSource(e), new StreamResult(w));
+            return w.toString();
+        } catch (Exception ex) {
+            throw new IllegalStateException(ex);
+        }
+    }
+
+    public static boolean ehTransferencia(String texto) { return texto != null && texto.startsWith(MARCA_TRANSFERENCIA); }
+
+    /**
+     * Cola os elementos da área de transferência no container, deslocados (dx, dy).
+     * Cria os campos e parâmetros que faltarem. Devolve os elementos colados.
+     */
+    public List<Element> colar(String texto, Element container, int dx, int dy) throws Exception {
+        List<Element> novos = new ArrayList<>();
+        if (!ehTransferencia(texto)) return novos;
+        DocumentBuilderFactory f = DocumentBuilderFactory.newInstance();
+        Document t = f.newDocumentBuilder().parse(new ByteArrayInputStream(
+            texto.substring(MARCA_TRANSFERENCIA.length()).trim().getBytes(StandardCharsets.UTF_8)));
+        antesDeAlterar(null);
+        for (Element d : filhos(t.getDocumentElement(), null)) {
+            if (d.getTagName().equals("field") || d.getTagName().equals("parameter")) {
+                if (!existe(d.getTagName(), d.getAttribute("name"))) inserirOrdenado(raiz(), (Element) doc.importNode(d, true), ORDEM_RAIZ);
+            }
+        }
+        Element lista = filho(t.getDocumentElement(), "elementos");
+        for (Element e : filhos(lista, null)) {
+            Element novo = (Element) doc.importNode(e, true);
+            NodeList res = novo.getElementsByTagName("reportElement");
+            for (int i = 0; i < res.getLength(); i++) ((Element) res.item(i)).removeAttribute("uuid");
+            Element re = reportElement(novo);
+            re.setAttribute("x", "" + Math.max(0, num(re, "x", 0) + dx));
+            re.setAttribute("y", "" + Math.max(0, num(re, "y", 0) + dy));
+            container.appendChild(novo);
+            novos.add(novo);
+        }
+        ajustarContainers(container);
+        alterado();
+        return novos;
+    }
+
+    // ------------------------------------------------------------------ validar expressões
+
+    static final Set<String> PARAMETROS_PADRAO = Set.of("REPORT_PARAMETERS_MAP", "REPORT_CONNECTION", "REPORT_MAX_COUNT",
+        "REPORT_DATA_SOURCE", "REPORT_SCRIPTLET", "REPORT_LOCALE", "REPORT_RESOURCE_BUNDLE", "REPORT_TIME_ZONE",
+        "REPORT_FORMAT_FACTORY", "REPORT_CLASS_LOADER", "REPORT_URL_HANDLER_FACTORY", "REPORT_FILE_RESOLVER",
+        "REPORT_TEMPLATES", "REPORT_VIRTUALIZER", "IS_IGNORE_PAGINATION", "REPORT_CONTEXT", "JASPER_REPORT",
+        "JASPER_REPORTS_CONTEXT", "SORT_FIELDS", "FILTER");
+    static final Set<String> VARIAVEIS_PADRAO = Set.of("PAGE_NUMBER", "COLUMN_NUMBER", "REPORT_COUNT", "PAGE_COUNT", "COLUMN_COUNT", "MASTER_CURRENT_PAGE", "MASTER_TOTAL_PAGES");
+
+    /** Avisos sobre uma expressão: parênteses e aspas, e campos/parâmetros/variáveis que não existem. */
+    public List<String> validarExpressao(String expr) {
+        List<String> avisos = new ArrayList<>();
+        if (expr == null || expr.isBlank()) { avisos.add("A expressão está vazia."); return avisos; }
+        int par = 0; boolean aspas = false;
+        for (int i = 0; i < expr.length(); i++) {
+            char c = expr.charAt(i);
+            if (c == '"' && (i == 0 || expr.charAt(i - 1) != '\\')) aspas = !aspas;
+            if (aspas) continue;
+            if (c == '(') par++;
+            if (c == ')') par--;
+            if (par < 0) { avisos.add("Há um ')' sem o '(' correspondente."); par = 0; }
+        }
+        if (aspas) avisos.add("Há aspas (\") abertas que não foram fechadas.");
+        if (par > 0) avisos.add("Falta fechar " + par + " parêntese(s).");
+        Set<String> grupos = new HashSet<>();
+        for (Element g : filhos(raiz(), "group")) grupos.add(g.getAttribute("name") + "_COUNT");
+        Matcher m = Pattern.compile("\\$([FPV])!?\\{([^}]*)\\}").matcher(expr);
+        while (m.find()) {
+            String tipo = m.group(1), nome = m.group(2);
+            boolean ok = tipo.equals("F") ? existe("field", nome)
+                : tipo.equals("P") ? existe("parameter", nome) || PARAMETROS_PADRAO.contains(nome)
+                : existe("variable", nome) || VARIAVEIS_PADRAO.contains(nome) || grupos.contains(nome);
+            if (!ok) avisos.add((tipo.equals("F") ? "Campo" : tipo.equals("P") ? "Parâmetro" : "Variável") + " não encontrado: " + m.group());
+        }
+        return avisos;
     }
 
     // ------------------------------------------------------------------ dados: campos, parâmetros, variáveis, consulta

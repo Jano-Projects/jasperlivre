@@ -18,7 +18,7 @@ etapa "Compilar"
 bash ferramentas/compilar.sh
 rm -rf build/testes && mkdir -p build/testes/classes
 javac -encoding UTF-8 --release 17 -cp build/entrada/jasperlivre.jar -d build/testes/classes testes/*.java
-CP="build/entrada/jasperlivre.jar:build/testes/classes"
+CP="build/entrada/*:build/testes/classes"
 
 etapa "1. Modelo do relatório"
 java -Dstdout.encoding=UTF-8 -Djava.awt.headless=true -cp "$CP" TestesModelo
@@ -56,4 +56,17 @@ for dir in "$VERSOES_DIR"/*/; do
     [ -s "$saida" ] || { echo "  ✘ $saida não foi gerado"; exit 1; }
     ok "$(basename "$jrxml") → .jasper com JasperReports $v"
   done
+done
+
+etapa "4. Recuperar o .jrxml de um .jasper"
+for dir in "$VERSOES_DIR"/*/; do
+  v="$(basename "$dir")"
+  rm -f build/testes/recuperado.jrxml
+  java -Djava.awt.headless=true -cp build/entrada/jasperlivre.jar jano.jasperlivre.App --recuperar-arquivo \
+    "build/testes/pedidos-$v.jasper" build/testes/recuperado.jrxml "$v" >/dev/null \
+    || { echo "  ✘ não recuperou o .jrxml com JasperReports $v"; exit 1; }
+  java -Djava.awt.headless=true -cp build/entrada/jasperlivre.jar jano.jasperlivre.App --compilar-arquivo \
+    build/testes/recuperado.jrxml "build/testes/recuperado-$v.jasper" "$v" >/dev/null \
+    || { echo "  ✘ o .jrxml recuperado não compilou com JasperReports $v"; exit 1; }
+  ok "pedidos.jasper → .jrxml → .jasper com JasperReports $v"
 done

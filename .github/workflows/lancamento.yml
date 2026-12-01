@@ -55,6 +55,7 @@ jobs:
 
       - name: Testes (modelo, interface e compilação real)
         run: |
+          bash ferramentas/baixar-dependencias.sh
           bash ferramentas/baixar-jasperreports.sh
           bash ferramentas/testar.sh
 
@@ -102,6 +103,7 @@ jobs:
           $app = "build\imagem\JasperLivre"
           $java = Join-Path $app "runtime\bin\java.exe"
           $jar = Join-Path $app "app\jasperlivre.jar"
+          if (-not (Get-ChildItem (Join-Path $app "app") -Filter "flatlaf-*.jar")) { throw "faltou o FlatLaf (visual moderno) em app\" }
           foreach ($f in "JasperLivre.exe", "runtime\bin\java.exe", "app\jasperlivre.jar") {
             if (-not (Test-Path (Join-Path $app $f))) { throw "faltou $f" }
           }
@@ -157,6 +159,7 @@ jobs:
             [ -s "$f" ] || { echo "::error::faltou $f"; exit 1; }
           done
           ls /opt/jasperlivre/lib/jasperreports/*/jasperreports-*.jar
+          ls /opt/jasperlivre/lib/app/flatlaf-*.jar
           atalho="$(ls /usr/share/applications/*JasperLivre*.desktop)"
           grep -q '^Exec=/opt/jasperlivre/bin/JasperLivre' "$atalho"
           grep -q '^Terminal=false' "$atalho"

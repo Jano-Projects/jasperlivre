@@ -15,13 +15,14 @@ No Debian/Ubuntu: `sudo apt install openjdk-21-jdk maven xvfb fakeroot rpm`.
 ## Compilar e abrir
 
 ```bash
-bash ferramentas/compilar.sh                 # gera build/entrada/jasperlivre.jar
+bash ferramentas/baixar-dependencias.sh      # uma vez: FlatLaf em build/dependencias/
+bash ferramentas/compilar.sh                 # gera build/entrada/jasperlivre.jar (+ FlatLaf ao lado)
 bash ferramentas/baixar-jasperreports.sh     # uma vez: versões em build/conteudo/jasperreports/
 java -jar build/entrada/jasperlivre.jar testes/relatorios/pedidos.jrxml
 ```
 
 Também dá para abrir o `pom.xml` numa IDE (IntelliJ, Eclipse, VS Code) e rodar `jano.jasperlivre.App`.
-Nesse caso a versão aparece como `dev`, porque o `versao.txt` é gerado pelo `compilar.sh` a partir do arquivo `VERSAO`.
+Sem o FlatLaf no classpath, o programa abre com o visual padrão do Swing. Nesse caso a versão aparece como `dev`, porque o `versao.txt` é gerado pelo `compilar.sh` a partir do arquivo `VERSAO`.
 
 ## Testar
 
@@ -31,9 +32,10 @@ bash ferramentas/testar.sh
 
 | Etapa | O que confere |
 |---|---|
-| 1. Modelo | `testes/TestesModelo.java`: ler, editar, desfazer e gravar `.jrxml`; ordem do schema; seções, grupos, campos e consulta. Grava `build/testes/*.jrxml` |
-| 2. Interface | `testes/FumacaInterface.java`: abre a janela com um relatório, desenha o designer, seleciona um elemento, liga a prévia, abre a aba XML e a ajuda. Qualquer exceção reprova |
-| 3. Compilação real | Compila `testes/relatorios/*.jrxml` e os gerados na etapa 1 com **cada versão** do JasperReports baixada |
+| 1. Modelo | `testes/TestesModelo.java`: ler, editar, desfazer e gravar `.jrxml`; ordem do schema; seções, grupos, campos e consulta; elementos novos, molduras, alinhar, copiar e colar, conferência de expressões. Grava `build/testes/*.jrxml` |
+| 2. Interface | `testes/FumacaInterface.java`: abre a janela com um relatório, desenha o designer, cria os elementos novos, seleciona vários, alinha, copia e cola, troca o tema, liga a prévia, abre a aba XML e a ajuda. Qualquer exceção reprova |
+| 3. Compilação real | Compila `testes/relatorios/*.jrxml` e os gerados na etapa 1 (inclusive código de barras e QR Code) com **cada versão** do JasperReports baixada |
+| 4. Recuperação | Recupera o `.jrxml` de um `.jasper` compilado na etapa 3 e o compila de novo |
 
 Ao achar um relatório que o editor não trata bem, coloque uma cópia **sem dados sensíveis** em `testes/relatorios/`. Ele passa a ser compilado em todos os testes.
 

@@ -48,18 +48,23 @@ ele abra sem surpresas. Tudo com software livre, rodando no seu computador.
 
 - **Página no formato de impressão**: a folha em tamanho real (A4, A3, A5, Carta, Ofício ou personalizado), **retrato ou paisagem**, com margens, réguas em centímetros e as seções empilhadas: título, cabeçalhos, grupos, detalhe, rodapés e resumo.
 - **Prévia da página** (F5): o detalhe repetido até encher a folha e o rodapé no fim, para ver o resultado antes de imprimir.
-- **Editar arrastando**: textos, campos, linhas e retângulos. Dá para mover entre seções e redimensionar pelas alças, e a seção cresce sozinha quando o elemento não cabe.
-- **Propriedades**: fonte, estilo, alinhamento, cores, borda e formato de números e datas (`#,##0.00`, `dd/MM/yyyy`), em milímetros.
+- **Elementos**: textos, campos, linhas, retângulos, elipses, **imagens** (mostradas de verdade), **molduras**, **código de barras**, **QR Code**, **sub-relatórios** e **quebras de página**, numa paleta ao lado da folha. Dá para mover entre seções e para dentro de molduras, redimensionar pelas alças, e a seção cresce sozinha quando o elemento não cabe.
+- **Seleção múltipla**: alinhar, igualar tamanhos e distribuir (menu *Formatar*, Ctrl+Shift+setas), e **copiar e colar entre relatórios**, levando junto os campos e parâmetros usados.
+- **Assistente de expressões** (*fx*): campos, parâmetros, variáveis e funções prontas (texto, datas, números, máscaras de CNPJ, CPF, CEP e chave da NF-e), com conferência de parênteses, aspas e nomes.
+- **Texto com HTML** (e *styled* e RTF), desenhado no designer como sai na impressão, e **"imprimir quando"** em qualquer elemento.
+- **Propriedades**: fonte, estilo, alinhamento, cores, borda e formatos prontos de moeda, porcentagem, números e datas, em milímetros.
 - **Dados**: consulta SQL, campos, parâmetros e variáveis. Dois cliques num campo criam a coluna, e os campos podem ser gerados a partir do `SELECT`.
 - **Sub-relatórios**: a caixa mostra o arquivo usado, as propriedades mostram os parâmetros e a origem dos dados, e dois cliques abrem o `.jrxml` dele numa janela nova.
-- **Aba XML** sempre sincronizada com o designer, para quem prefere editar o texto.
-- **Compilar** (F9, ou ao salvar) com a versão escolhida. Ao abrir, a versão com que o relatório foi feito é **selecionada sozinha**.
+- **Aba XML** sempre sincronizada com o designer, com busca e substituição (Ctrl+F).
+- **Recuperar o `.jrxml` de um `.jasper`**: abra o `.jasper` e o programa tenta cada versão instalada até conseguir ler.
+- **Compilar** (F9, ou ao salvar) com a versão escolhida, ou **compilar tudo** com os sub-relatórios (Ctrl+F9). Ao abrir, a versão com que o relatório foi feito é **selecionada sozinha**.
+- **Visual moderno** (FlatLaf) com **tema claro e escuro**.
 - **Ajuda completa** (F1), dicas em todos os botões, desfazer e refazer.
 
 <table>
 <tr>
 <td><img src="docs/capturas/previa-paisagem.png" alt="Prévia de uma página em paisagem, com o detalhe repetido e o rodapé no fim da folha"></td>
-<td><img src="docs/capturas/xml.png" alt="Aba XML com o mesmo relatório, com números de linha"></td>
+<td><img src="docs/capturas/designer-escuro.png" alt="O designer no tema escuro, com logotipo, QR Code, código de barras e texto em HTML"></td>
 </tr>
 </table>
 
@@ -79,7 +84,7 @@ e o programa funciona **sem internet**. Os arquivos `.jrxml` passam a abrir com 
 ## Como usar
 
 1. **Abra** o `.jrxml` (Ctrl+O, dois cliques no arquivo ou arrastando para a janela). Antes de mexer num relatório em produção, guarde uma cópia do `.jrxml` e do `.jasper`.
-2. **Edite** no designer: clique num elemento para ver as propriedades à direita, arraste para mover e use as alças para redimensionar. Para criar, escolha *Texto*, *Campo*, *Linha* ou *Retângulo* na barra e clique na folha.
+2. **Edite** no designer: clique num elemento para ver as propriedades à direita, arraste para mover e use as alças para redimensionar. Para criar, escolha o elemento na paleta na barra e clique na folha.
 3. **Confira** na prévia (F5). Para mudar para paisagem: *Relatório › Configurar página*.
 4. **Salve** (Ctrl+S). Com *Compilar ao salvar* ligado, o `.jasper` é gerado ao lado do `.jrxml`.
 5. **Copie o `.jasper`** para o sistema que imprime o relatório.
@@ -90,7 +95,10 @@ e o programa funciona **sem internet**. Os arquivos `.jrxml` passam a abrir com 
 | `F5` | Designer ↔ Prévia da página |
 | `Ctrl+Z` / `Ctrl+Y` | Desfazer / Refazer |
 | `Setas` / `Shift+Setas` | Mover 1 / 10 pontos |
+| `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copiar / Recortar / Colar (também entre relatórios) |
 | `Ctrl+D` / `Delete` | Duplicar / Excluir |
+| `Ctrl+Shift+Setas` | Alinhar os selecionados |
+| `Ctrl+F9` | Compilar com os sub-relatórios |
 | `Ctrl+9` / `Ctrl+0` | Página inteira na janela / Tamanho real |
 | `F1` | Guia completo |
 
@@ -126,19 +134,22 @@ Detalhes e decisões em [docs/arquitetura.md](docs/arquitetura.md).
 
 ```
 src/main/java/jano/jasperlivre/
-├── App.java                  ponto de entrada (--compilar, --versao)
+├── App.java                  ponto de entrada (--compilar, --recuperar, --versao)
 ├── Janela.java               janela principal: menus, barra, abas, arquivos
 ├── Designer.java             a folha: seções, elementos, réguas, prévia
 ├── Relatorio.java            modelo do .jrxml (XML em árvore) + desfazer/refazer
-├── PainelPropriedades.java   painel da direita
+├── PainelPropriedades.java   painel da direita (um ou vários elementos)
+├── DialogoExpressao.java     assistente de expressões
 ├── PainelDados.java          painel da esquerda: SQL, campos, parâmetros
 ├── Compilador.java           versões do JasperReports e compilação
 ├── DialogoPagina.java        papel, orientação e margens
 ├── DialogoVersoes.java       importar e remover versões
 ├── Ajuda.java                janela de ajuda (ajuda.html, em resources/)
+├── Tema.java                 FlatLaf, tema claro e escuro e cores da folha
 └── Icones.java               ícones desenhados em código
 ferramentas/
 ├── compilar.sh               gera build/entrada/jasperlivre.jar (versão do arquivo VERSAO)
+├── baixar-dependencias.sh    baixa o FlatLaf para build/dependencias/
 ├── baixar-jasperreports.sh   baixa as versões da biblioteca para build/conteudo/
 ├── testar.sh                 modelo, interface e compilação real
 ├── notas-da-versao.py        texto da página de Releases, tirado do CHANGELOG.md
@@ -153,6 +164,7 @@ docs/                         arquitetura, desenvolvimento, homologação e capt
 ## Desenvolver
 
 ```sh
+bash ferramentas/baixar-dependencias.sh          # uma vez: FlatLaf (Maven)
 bash ferramentas/compilar.sh                     # gera build/entrada/jasperlivre.jar (JDK 17+)
 bash ferramentas/baixar-jasperreports.sh         # uma vez: versões do JasperReports (Maven)
 java -jar build/entrada/jasperlivre.jar          # abre o editor
@@ -184,4 +196,6 @@ Copyright © 2026 Victor Hugo dos Santos Correa.
 
 Componentes de terceiros, distribuídos com os instaladores:
 [JasperReports Library](https://github.com/TIBCOSoftware/jasperreports) (LGPL-3.0, © Cloud Software Group; JasperReports® é marca de seus donos, e este projeto não é afiliado a eles) e
-o Java embutido, [Eclipse Temurin / OpenJDK](https://adoptium.net) (GPL-2.0 com Classpath Exception).
+o Java embutido, [Eclipse Temurin / OpenJDK](https://adoptium.net) (GPL-2.0 com Classpath Exception),
+o visual [FlatLaf](https://github.com/JFormDesigner/FlatLaf) (Apache-2.0) e, para códigos de barras e QR Code,
+[Barbecue](https://barbecue.sourceforge.net) (BSD) e [ZXing](https://github.com/zxing/zxing) (Apache-2.0).

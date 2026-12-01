@@ -1,6 +1,6 @@
 # Arquitetura
 
-O JasperLivre é um programa Java 17 com interface **Swing** e **nenhuma dependência** em tempo de compilação.
+O JasperLivre é um programa Java 17 com interface **Swing** e **nenhuma dependência** em tempo de compilação. O visual moderno vem do **FlatLaf**, carregado por reflexão quando o jar está no classpath (nos instaladores, sempre); sem ele, o programa usa o visual padrão do Swing.
 O JasperReports não faz parte do editor: cada versão da biblioteca fica numa pasta própria e só é
 carregada na hora de compilar um relatório, numa JVM separada.
 
@@ -48,6 +48,11 @@ título → cabeçalho da página → cabeçalho da coluna → cabeçalhos dos g
 - **Elementos fora da largura útil** ficam com contorno vermelho, porque o JasperReports recusaria compilar.
 - **Prévia**: monta uma página com título, cabeçalhos, o detalhe repetido até a área disponível e o rodapé da página no fim da folha. As expressões viram valores legíveis (`$F{NOME}` → `‹NOME›`, `$V{PAGE_NUMBER}` → `1`).
 - **Sub-relatórios**: o nome do arquivo sai da `subreportExpression` (o último texto entre aspas, sem a pasta). Dois cliques abrem o `.jrxml` de mesmo nome, da pasta do relatório principal, numa nova `Janela`. O programa conta as janelas abertas e só encerra quando a última fecha.
+- **Seleção múltipla**: a lista de selecionados tem a referência no fim; alinhar e distribuir alteram todos num passo só de desfazer.
+- **Molduras**: ao soltar, o elemento passa para a moldura (ou seção) que está sob o centro dele, e as coordenadas viram relativas a ela.
+- **Copiar e colar**: a área de transferência recebe o XML dos elementos, marcado com um comentário, e as declarações dos campos e parâmetros usados. Ao colar, o que falta é criado no relatório de destino.
+- **Código de barras e QR Code** são `componentElement` (`jr:barbecue` e `jr:QRCode`); o designer desenha uma imagem ilustrativa, e a compilação usa o Barbecue e o ZXing que vão junto com cada versão do JasperReports.
+- **Texto com marcação** (`markup` html, styled ou rtf) é desenhado por um `JLabel` com HTML, que se aproxima do que o JasperReports imprime.
 - Formato 7 do JasperReports (`<element kind="…">`): o designer mostra um aviso, e a edição é feita na aba XML.
 
 ## A compilação: `Compilador`
@@ -55,13 +60,14 @@ título → cabeçalho da página → cabeçalho da coluna → cabeçalhos dos g
 1. **Onde estão as versões.** Pastas `jasperreports/<versão>/` ao lado da pasta do programa (nos instaladores), em `build/conteudo/jasperreports/` (em desenvolvimento) e na pasta do usuário (versões importadas).
 2. **Qual usar.** A que o usuário escolher na barra. Ao abrir um arquivo, o editor lê o comentário `JasperReports Library version X` (escrito pelo Studio e pelo JasperLivre) e seleciona a mesma versão, se estiver instalada.
 3. **Como compilar.** O editor executa o **Java embutido** com `-cp "<pasta da versão>/*:jasperlivre.jar"` e o modo `--compilar`, que chama `JasperCompileManager.compileReportToFile` por **reflexão**. Por isso o mesmo código serve para 6.x e 7.x, e versões diferentes nunca se misturam no mesmo processo.
-4. **Importar uma versão** copia todos os `.jar` da pasta onde estiver o `jasperreports-X.Y.Z.jar`, por exemplo a pasta do visualizador de relatórios do seu ERP.
+4. **Recuperar um `.jrxml`**: o modo `--recuperar` chama `JasperCompileManager.writeReportToXmlFile` (com `JRLoader` como alternativa) na JVM separada. O editor tenta a versão preferida e depois as outras, até uma conseguir ler o `.jasper`.
+5. **Importar uma versão** copia todos os `.jar` da pasta onde estiver o `jasperreports-X.Y.Z.jar`, por exemplo a pasta do visualizador de relatórios do seu ERP.
 
 ## Instaladores
 
 Gerados pelo `jpackage` do JDK:
 
 - `jlink` monta um **Java reduzido** com os módulos de [`empacotar/modulos-java.txt`](../empacotar/modulos-java.txt): o Java SE completo, mais o compilador, o suporte a locais (datas e números em português) e conjuntos de caracteres.
-- O editor (`jasperlivre.jar`) é o único item no *classpath* do programa. As versões do JasperReports entram como **conteúdo extra** (`--app-content`), fora do classpath.
+- O editor (`jasperlivre.jar`) e o FlatLaf são os únicos itens no *classpath* do programa (o manifesto do `jasperlivre.jar` também lista o FlatLaf, para `java -jar`). As versões do JasperReports entram como **conteúdo extra** (`--app-content`), fora do classpath.
 - Windows: o lançador é configurado com `win.norestart=true` (JDK 24+). Sem isso, o lançador do `jpackage` se reinicia e às vezes mostra "GetMessage() failed. System error [1400]" ao abrir.
 - Linux: `/opt/jasperlivre`, atalho no menu e `.jrxml` associado. Os scripts de instalação e remoção são próprios ([`empacotar/linux/`](../empacotar/linux/)): os do `jpackage` usam só o `xdg-desktop-menu`, que falha sem a pasta de menus e derrubava a instalação. Windows: *Arquivos de Programas*, para todos os usuários, com atalhos no Menu Iniciar e na Área de Trabalho.

@@ -1,5 +1,39 @@
 # Histórico de versões
 
+## 0.4.0 — 2026-12-01
+
+### Elementos novos
+- **Imagem, elipse e moldura** (frame). A imagem mostra o arquivo de verdade quando a expressão é um caminho entre aspas (relativo à pasta do relatório), com escala, alinhamento e expressão editáveis. Elementos soltos dentro de uma moldura passam a pertencer a ela.
+- **Código de barras e QR Code** (componentes do JasperReports): Code128, EAN-13, Code39, Interleaved 2 of 5 e outros, com texto opcional; QR Code com nível de correção de erro.
+- **Sub-relatório e quebra de página** criados direto pela paleta, com botões para adicionar e remover parâmetros do sub-relatório.
+- Nova **paleta de ferramentas** vertical, ao lado da folha.
+
+### Expressões
+- **Assistente de expressões** (botão *fx* e dois cliques nos campos): campos, parâmetros e variáveis do relatório, funções prontas agrupadas (texto, lógica, números, datas, máscaras de CNPJ, CPF, CEP, telefone e chave da NF-e) e o botão *Conferir*, que aponta parênteses e aspas sem par e campos, parâmetros ou variáveis que não existem.
+- **"Imprimir quando"** (printWhenExpression) em qualquer elemento.
+
+### Formatação
+- **Texto com marcação**: HTML, styled e RTF (`markup`), desenhados no designer como ficarão na impressão (negrito, itálico, quebra de linha, cores).
+- **Formatos prontos** para campos (moeda, porcentagem, datas, horas, números com casas), com descrição de cada um, além de fonte, tachado e espessura de linha.
+- **Seleção múltipla** (Ctrl/Shift+clique ou arrastando uma área): mover juntos, **alinhar** (esquerda, centro, direita, topo, meio, base), igualar largura/altura/tamanho e distribuir, pelo menu **Formatar**, pela barra de ferramentas ou por Ctrl+Shift+setas. O último elemento selecionado é a referência.
+- **Copiar, recortar e colar** elementos (Ctrl+C/X/V), inclusive entre relatórios: os campos e parâmetros usados vão junto e são criados no destino quando faltam.
+
+### Arquivos
+- **Recuperar o .jrxml de um .jasper** (Arquivo → Recuperar .jrxml de um .jasper, ou abrindo um `.jasper`): tenta cada versão do JasperReports instalada até uma conseguir ler o arquivo. Sub-relatórios que só têm o `.jasper` podem ser recuperados na hora.
+- **Compilar tudo** (Ctrl+F9): compila o relatório e todos os sub-relatórios `.jrxml` encontrados, recursivamente.
+- **Busca no XML** (Ctrl+F, F3 para o próximo) com substituir todos.
+
+### Aparência
+- **Visual moderno com FlatLaf**, com **tema claro e escuro** (Exibir → Tema, ou o botão da lua na barra). Ícones, réguas e folha acompanham o tema. Sem o FlatLaf, o programa volta ao visual anterior.
+- **Zoom com Ctrl+roda do mouse.**
+
+### Instaladores
+- Vão junto o FlatLaf 3.8 (Apache 2.0) e, em cada versão do JasperReports, as bibliotecas de código de barras e QR Code (barbecue 1.5-beta1, BSD; ZXing 3.5.3, Apache 2.0). A homologação confere o FlatLaf instalado.
+
+### Testes
+- Testes dos elementos novos, molduras, alinhamento, marcação, "imprimir quando", copiar e colar entre relatórios e conferência de expressões; um relatório com todos os elementos novos é compilado de verdade com cada versão do JasperReports, e um `.jasper` é recuperado e recompilado.
+- Teste da interface com FlatLaf, elementos novos, seleção múltipla e troca de tema.
+
 ## 0.3.2 — 2026-11-30
 
 ### Correções

@@ -39,6 +39,33 @@ public class FumacaInterface {
         passo("aba XML", () -> { ((JTabbedPane) campo(janela, "abas")).setSelectedIndex(1); return true; });
         passo("voltar para o designer", () -> { ((JTabbedPane) campo(janela, "abas")).setSelectedIndex(0); return true; });
         passo("ajuda", () -> { jano.jasperlivre.Ajuda.mostrar(janela, "atalhos"); return true; });
+        passo("visual moderno (FlatLaf), quando presente", () -> !jano.jasperlivre.Tema.temFlatLaf()
+            || UIManager.getLookAndFeel().getName().contains("FlatLaf"));
+        passo("elementos novos: criar, selecionar e desenhar", () -> {
+            jano.jasperlivre.Designer dz = (jano.jasperlivre.Designer) designer;
+            org.w3c.dom.Element tit = rel.bandaDaSecao("title");
+            for (String t : new String[]{"image", "ellipse", "barcode", "qrcode", "frame", "subreport"}) {
+                org.w3c.dom.Element novo = rel.novoElemento(tit, t, 0, 0, 80, 40, t.equals("image") ? "\"logo.png\"" : "\"123\"");
+                dz.selecionar(novo);
+                if (!desenhar(dz)) return false;
+            }
+            return true;
+        });
+        passo("seleção múltipla, alinhar, copiar e colar", () -> {
+            jano.jasperlivre.Designer dz = (jano.jasperlivre.Designer) designer;
+            java.util.List<org.w3c.dom.Element> det = jano.jasperlivre.Relatorio.elementos(rel.bandaDaSecao("detail"));
+            dz.selecionarVarios(det);
+            dz.alinhar("topo");
+            String t = dz.copiar();
+            return dz.colar(t).size() == det.size() && desenhar(dz);
+        });
+        passo("tema escuro e de volta ao claro", () -> {
+            if (!jano.jasperlivre.Tema.temFlatLaf()) return true;
+            chamar1(janela, "trocarTema", "escuro");
+            boolean escuro = jano.jasperlivre.Tema.escuro() && desenhar((JComponent) designer);
+            chamar1(janela, "trocarTema", "claro");
+            return escuro && !jano.jasperlivre.Tema.escuro();
+        });
         passo("abrir relatório com sub-relatório", () -> {
             Method m = janela.getClass().getMethod("abrir", Path.class);
             m.invoke(janela, Path.of("testes/relatorios/pedido-com-itens.jrxml").toAbsolutePath());
@@ -121,6 +148,12 @@ public class FumacaInterface {
         Field f = o.getClass().getDeclaredField(nome);
         f.setAccessible(true);
         return f.get(o);
+    }
+
+    private static void chamar1(Object o, String nome, String valor) throws Exception {
+        Method m = o.getClass().getDeclaredMethod(nome, String.class);
+        m.setAccessible(true);
+        m.invoke(o, valor);
     }
 
     private static void chamar(Object o, String nome, boolean valor) throws Exception {

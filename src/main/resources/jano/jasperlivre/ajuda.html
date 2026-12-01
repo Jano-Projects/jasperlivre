@@ -21,12 +21,15 @@ th { background-color: #F1F3F5; text-align: left; }
 <li><a href="#inicio">Primeiros passos</a></li>
 <li><a href="#tela">A tela do JasperLivre</a></li>
 <li><a href="#secoes">Seções do relatório</a></li>
-<li><a href="#elementos">Elementos: textos, campos, linhas e retângulos</a></li>
+<li><a href="#elementos">Elementos: textos, campos, imagens, códigos de barras e mais</a></li>
+<li><a href="#selecao">Selecionar, alinhar, copiar e colar</a></li>
 <li><a href="#dados">Campos, parâmetros, variáveis e expressões</a></li>
 <li><a href="#sql">Consulta SQL e banco de dados</a></li>
 <li><a href="#subrelatorios">Sub-relatórios</a></li>
 <li><a href="#pagina">Página, orientação e prévia de impressão</a></li>
 <li><a href="#compilar">Compilar e versões do JasperReports</a></li>
+<li><a href="#recuperar">Recuperar o .jrxml de um .jasper</a></li>
+<li><a href="#aparencia">Tema claro e escuro</a></li>
 <li><a href="#atalhos">Atalhos de teclado</a></li>
 <li><a href="#duvidas">Dúvidas comuns</a></li>
 </ol>
@@ -48,7 +51,8 @@ th { background-color: #F1F3F5; text-align: left; }
 
 <h2><a name="tela"></a>2. A tela do JasperLivre</h2>
 <ul>
-<li><b>Barra de ferramentas</b> (topo): arquivo, desfazer, ferramentas de desenho, zoom, modo de exibição e compilação.</li>
+<li><b>Barra de ferramentas</b> (topo): arquivo, desfazer, copiar e colar, alinhar, zoom, prévia, tema e compilação.</li>
+<li><b>Paleta</b> (coluna estreita ao lado da folha): as ferramentas para criar elementos. Passe o mouse sobre um ícone para ver o nome.</li>
 <li><b>Dados</b> (esquerda): consulta SQL, campos, parâmetros e variáveis.</li>
 <li><b>Designer</b> (centro): a folha no tamanho real, com as seções empilhadas. Os nomes das seções ficam na faixa colorida à esquerda da folha.</li>
 <li><b>Propriedades</b> (direita): o que estiver selecionado — o relatório, uma seção ou um elemento.</li>
@@ -76,17 +80,36 @@ Para <b>mostrar ou esconder seções</b>, use o menu <i>Relatório → Seções<
 <table border="0">
 <tr><th>Texto fixo</th><td>Um texto que não muda (títulos, rótulos).</td></tr>
 <tr><th>Campo</th><td>Uma <b>expressão</b> calculada na hora da impressão: um campo da consulta, um parâmetro, uma conta. Aparece em azul no designer.</td></tr>
-<tr><th>Linha / Retângulo</th><td>Elementos gráficos para separar e destacar áreas.</td></tr>
+<tr><th>Linha / Retângulo / Elipse</th><td>Elementos gráficos para separar e destacar áreas. Em Propriedades: espessura da linha, cantos arredondados e preenchimento.</td></tr>
+<tr><th>Imagem</th><td>Um logotipo ou figura. A expressão é o caminho do arquivo entre aspas, por exemplo <code>"logo.png"</code> (relativo à pasta do relatório), ou um parâmetro. Quando o arquivo existe, o designer mostra a imagem de verdade. Em Propriedades: escala (manter proporção, preencher, cortar) e alinhamento.</td></tr>
+<tr><th>Moldura</th><td>Uma caixa que agrupa elementos. Elementos soltos dentro dela passam a pertencer à moldura e se movem junto com ela.</td></tr>
+<tr><th>Código de barras</th><td>Code128, EAN-13, Code39, Interleaved 2 of 5 e outros. A expressão é o valor codificado, por exemplo <code>$F{CHAVE_NFE}</code>. Opção de mostrar o texto embaixo.</td></tr>
+<tr><th>QR Code</th><td>Um QR Code com o valor da expressão (um link, uma chave). Nível de correção: L, M, Q ou H.</td></tr>
+<tr><th>Sub-relatório</th><td>Um relatório dentro de outro (veja <a href="#subrelatorios">Sub-relatórios</a>).</td></tr>
+<tr><th>Quebra de página</th><td>Força uma página nova naquele ponto. Aparece como uma linha vermelha tracejada.</td></tr>
 </table>
-<p>Para criar, escolha a ferramenta na barra e <b>clique na folha</b>, dentro da seção desejada.</p>
+<p>Para criar, escolha a ferramenta na <b>paleta</b> e <b>clique na folha</b>, dentro da seção desejada (ou arraste para já definir o tamanho).</p>
 <ul>
 <li><b>Mover:</b> arraste. Soltando sobre outra seção, o elemento passa para ela.</li>
 <li><b>Redimensionar:</b> arraste as alças (quadradinhos) do elemento selecionado.</li>
 <li><b>Ajuste fino:</b> setas do teclado (1 ponto) ou Shift+setas (10 pontos).</li>
-<li><b>Editar o texto:</b> dois cliques no elemento, ou pelo painel de Propriedades.</li>
+<li><b>Editar o texto ou a expressão:</b> dois cliques no elemento, F2, ou pelo painel de Propriedades.</li>
+<li><b>Imprimir quando:</b> em Propriedades, uma expressão que decide se o elemento sai na impressão, por exemplo <code>$F{DESCONTO} != null</code>.</li>
 <li>Com <i>Encaixar na grade</i> ligado, as posições andam de 5 em 5 pontos, o que facilita o alinhamento.</li>
 </ul>
 <p class="dica">Elementos com <b>contorno vermelho</b> passam da largura útil da página e farão a compilação falhar ou cortar a impressão.</p>
+
+<h3>Textos com HTML</h3>
+<p>Em <b>Marcação</b> (Propriedades de um texto ou campo) escolha <b>html</b> para que tags como <code>&lt;b&gt;</code>, <code>&lt;i&gt;</code>, <code>&lt;u&gt;</code>, <code>&lt;br&gt;</code> e <code>&lt;font color="red"&gt;</code> sejam interpretadas na impressão, em vez de saírem como texto. Também há <b>styled</b> (o formato próprio do JasperReports) e <b>rtf</b>. O designer já mostra o texto formatado.</p>
+<p class="cuidado">O HTML aceito pelo JasperReports é simples: negrito, itálico, sublinhado, cor, fonte, tamanho e quebras de linha. Tabelas, imagens e CSS não são desenhados.</p>
+
+<h2><a name="selecao"></a>Selecionar, alinhar, copiar e colar</h2>
+<ul>
+<li><b>Vários elementos:</b> Ctrl+clique ou Shift+clique adicionam e tiram da seleção; arrastar sobre uma área vazia seleciona tudo o que estiver dentro. Ctrl+A seleciona todos.</li>
+<li>O <b>último elemento selecionado</b> é a referência: os outros se alinham a ele.</li>
+<li><b>Alinhar:</b> menu <i>Formatar</i>, botão <i>Alinhar</i> da barra, o painel Propriedades ou Ctrl+Shift+setas. Também é possível igualar largura, altura ou tamanho e distribuir os espaços na horizontal e na vertical.</li>
+<li><b>Copiar, recortar e colar</b> (Ctrl+C, Ctrl+X, Ctrl+V) funcionam <b>entre relatórios</b>, mesmo em janelas diferentes: os campos e parâmetros usados pelos elementos vão junto e são criados no relatório de destino quando faltam.</li>
+</ul>
 
 <h2><a name="dados"></a>5. Campos, parâmetros, variáveis e expressões</h2>
 <table border="0">
@@ -101,6 +124,10 @@ Para <b>mostrar ou esconder seções</b>, use o menu <i>Relatório → Seções<
 <li><code>$F{QTD} * $F{PRECO}</code> — conta (com campos numéricos).</li>
 <li><code>$F{OBS} == null ? "-" : $F{OBS}</code> — valor alternativo quando vazio.</li>
 </ul>
+<h3>Assistente de expressões</h3>
+<p>O botão <b>fx</b> ao lado de cada expressão (e os dois cliques num campo) abrem o assistente: à esquerda, os campos, parâmetros e variáveis do relatório;
+no meio, funções prontas (texto, lógica, números, datas e máscaras de CNPJ, CPF, CEP, telefone e chave da NF-e). <b>Dois cliques</b> inserem no ponto do cursor.
+O botão <b>Conferir</b> aponta parênteses e aspas sem par e campos, parâmetros ou variáveis que não existem no relatório.</p>
 <p>Em <b>Formato</b> você define como números e datas aparecem: <code>#,##0.00</code> (1.234,56), <code>dd/MM/yyyy</code> (30/11/2026).</p>
 <p>No painel Dados, <b>dois cliques num campo</b> criam a coluna no Detalhe e o título no Cabeçalho da coluna, ao lado das que já existem.</p>
 
@@ -139,18 +166,35 @@ Escolha a versão na barra de ferramentas. Ao abrir um relatório, o JasperLivre
 e suas dependências (por exemplo, a pasta do visualizador de relatórios do seu sistema).</p>
 <p class="cuidado">Relatórios no formato do JasperReports 7 podem ser editados na aba XML, mas o designer visual ainda trabalha só com o formato 6.x.</p>
 
+<p><b>Compilar tudo</b> (Ctrl+F9) compila o relatório aberto e todos os sub-relatórios <code>.jrxml</code> que ele usa, inclusive os sub-relatórios dos sub-relatórios.</p>
+
+<h2><a name="recuperar"></a>Recuperar o .jrxml de um .jasper</h2>
+<p>Perdeu o .jrxml e só tem o .jasper? Use <i>Arquivo → Recuperar .jrxml de um .jasper</i>, ou simplesmente abra o .jasper.
+O JasperLivre tenta ler o arquivo com cada versão do JasperReports instalada, grava o <code>.jrxml</code> ao lado (ou <code>nome-recuperado.jrxml</code>, se já existir um) e o abre,
+já com a versão que conseguiu ler selecionada. Sub-relatórios que só têm o .jasper também podem ser recuperados ao abri-los.</p>
+<p class="cuidado">O .jrxml recuperado é equivalente ao original, mas sem os comentários e com a formatação do XML refeita pelo JasperReports.</p>
+
+<h2><a name="aparencia"></a>Tema claro e escuro</h2>
+<p>Em <i>Exibir → Tema</i>, ou no botão da lua na barra, escolha o tema <b>claro</b> ou <b>escuro</b>. A escolha fica salva. A folha continua branca nos dois, como no papel.</p>
+
 <h2><a name="atalhos"></a>9. Atalhos de teclado</h2>
 <table border="0">
 <tr><th>Ctrl+N / Ctrl+O / Ctrl+S</th><td>Novo / Abrir / Salvar</td></tr>
 <tr><th>Ctrl+Shift+S</th><td>Salvar como</td></tr>
 <tr><th>Ctrl+Z / Ctrl+Y</th><td>Desfazer / Refazer</td></tr>
-<tr><th>Ctrl+D</th><td>Duplicar o elemento selecionado</td></tr>
-<tr><th>Delete</th><td>Excluir o elemento selecionado</td></tr>
+<tr><th>Ctrl+C / Ctrl+X / Ctrl+V</th><td>Copiar / Recortar / Colar elementos (também entre relatórios)</td></tr>
+<tr><th>Ctrl+A</th><td>Selecionar todos os elementos</td></tr>
+<tr><th>Ctrl+D</th><td>Duplicar os elementos selecionados</td></tr>
+<tr><th>Delete</th><td>Excluir os elementos selecionados</td></tr>
+<tr><th>F2</th><td>Editar o texto ou a expressão do elemento</td></tr>
+<tr><th>Ctrl+Shift+setas</th><td>Alinhar à esquerda, direita, topo ou base</td></tr>
 <tr><th>Setas / Shift+setas</th><td>Mover 1 / 10 pontos</td></tr>
 <tr><th>Esc</th><td>Cancelar a ferramenta ou limpar a seleção</td></tr>
 <tr><th>Ctrl+= / Ctrl+- / Ctrl+0</th><td>Aumentar zoom / Diminuir zoom / Tamanho real</td></tr>
+<tr><th>Ctrl+roda do mouse</th><td>Zoom</td></tr>
+<tr><th>Ctrl+F / F3</th><td>Buscar no XML / Próximo</td></tr>
 <tr><th>F5</th><td>Alternar entre Designer e Prévia</td></tr>
-<tr><th>F9</th><td>Compilar</td></tr>
+<tr><th>F9 / Ctrl+F9</th><td>Compilar / Compilar tudo (com sub-relatórios)</td></tr>
 <tr><th>F1</th><td>Esta ajuda</td></tr>
 </table>
 
@@ -165,6 +209,7 @@ e suas dependências (por exemplo, a pasta do visualizador de relatórios do seu
 <p>Na pasta do usuário: <code>%APPDATA%\JasperLivre</code> no Windows e <code>~/.config/jasperlivre</code> no Linux.</p>
 
 <p style="margin-top:30px;color:#8792A0">JasperLivre é software livre (licença MIT). JasperReports® é marca de seus respectivos donos;
-a biblioteca JasperReports é distribuída sob a licença LGPL.</p>
+a biblioteca JasperReports é distribuída sob a licença LGPL. O visual usa o FlatLaf (Apache 2.0); códigos de barras e QR Code usam
+Barbecue (BSD) e ZXing (Apache 2.0).</p>
 </body>
 </html>

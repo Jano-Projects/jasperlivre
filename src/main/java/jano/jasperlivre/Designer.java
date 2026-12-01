@@ -2,11 +2,15 @@ package jano.jasperlivre;
 
 import java.awt.*;
 import java.awt.event.*;
-import java.awt.geom.*;
-import java.util.ArrayList;
+import java.awt.image.BufferedImage;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.*;
 import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.DoubleConsumer;
 import java.util.function.Supplier;
+import javax.imageio.ImageIO;
 import javax.swing.*;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
@@ -14,38 +18,49 @@ import static jano.jasperlivre.Relatorio.*;
 
 /**
  * Área de desenho: mostra o relatório no tamanho real da folha (retrato ou paisagem),
- * com as seções empilhadas como no Crystal Reports, e permite mover/redimensionar elementos e faixas.
+ * com as seções empilhadas como no Crystal Reports. Seleciona um ou vários elementos
+ * (Ctrl/Shift+clique ou arrastando uma área), move, redimensiona, põe elementos dentro
+ * de molduras e ajusta a altura das seções.
  * Unidades do JRXML: pontos (1/72 pol). Na tela, 100% = tamanho real (96 dpi).
  */
 public class Designer extends JComponent {
 
     static final int CALHA = 170, PAD = 24;
     static final double MM = 72 / 25.4;
-    static final Color FUNDO = new Color(0xE4E7EB), SOMBRA = new Color(0, 0, 0, 40), DESTAQUE = new Color(0x2F6FB2),
+    static final Color SOMBRA = new Color(0, 0, 0, 50), DESTAQUE = new Color(0x2F6FB2),
         GRADE = new Color(0xD5DAE0), MARGEM = new Color(0xF3F5F7), CAMPO_FUNDO = new Color(0xEAF2FC), CAMPO_TEXTO = new Color(0x1F5FA8),
         CONTORNO = new Color(0xB8C2CC), ERRO = new Color(0xD64541);
 
     private Relatorio rel;
+    private Path pastaBase;
     private double zoom = 1.0;
     private boolean previa, grade = true, encaixar = true;
     private String ferramenta = "selecao";
-    private Element selElemento, selBanda;
+    private final List<Element> sel = new ArrayList<>();
+    private Element selBanda;
     private Point mouse;
+    private final Map<String, BufferedImage> imagens = new HashMap<>();
 
     /** Posição de cada faixa, em pontos a partir do topo da folha. */
     private final List<Object[]> posFaixas = new ArrayList<>(); // {Faixa, Integer topo}
 
     // estado do arrasto
-    private int modo; // 0 nada, 1 mover, 2 redimensionar, 3 altura da faixa
-    private int alca, ox, oy, ow, oh;
+    private int modo; // 0 nada, 1 mover, 2 redimensionar, 3 altura da faixa, 4 seleção por área
+    private int alca, oh;
+    private final Map<Element, int[]> originais = new HashMap<>();
     private double inicioX, inicioY;
-    private boolean alterouNoArrasto;
+    private Point inicioTela;
+    private Rectangle area;
+    private boolean alterouNoArrasto, somarSelecao;
 
     public Consumer<Designer> aoMudarSelecao = d -> { };
     public Consumer<String> aoMoverMouse = s -> { };
     public Runnable aoTrocarFerramenta = () -> { };
     public Supplier<String> expressaoPadrao = () -> "\"Expressão\"";
     public Consumer<Element> aoAbrirSubrelatorio = el -> { };
+    /** Editar a expressão principal de um elemento (o assistente de expressões). */
+    public Consumer<Element> aoEditarExpressao = el -> { };
+    public DoubleConsumer aoZoom = z -> { };
 
     public Designer() {
         setFocusable(true);
@@ -54,44 +69,60 @@ public class Designer extends JComponent {
         MouseAdapter m = new MouseAdapter() {
             @Override public void mousePressed(MouseEvent e) { pressionar(e); }
             @Override public void mouseDragged(MouseEvent e) { arrastar(e); }
-            @Override public void mouseReleased(MouseEvent e) { soltar(); }
+            @Override public void mouseReleased(MouseEvent e) { soltar(e); }
             @Override public void mouseMoved(MouseEvent e) { mover(e); }
             @Override public void mouseExited(MouseEvent e) { mouse = null; aoMoverMouse.accept(""); repaintReguas(); }
+            @Override public void mouseWheelMoved(MouseWheelEvent e) { roda(e); }
         };
         addMouseListener(m);
         addMouseMotionListener(m);
+        addMouseWheelListener(m);
         teclas();
     }
 
     // ------------------------------------------------------------------ API
 
-    public void setRelatorio(Relatorio r) { rel = r; selElemento = null; selBanda = null; atualizar(); }
+    public void setRelatorio(Relatorio r) { rel = r; sel.clear(); selBanda = null; imagens.clear(); atualizar(); }
+    /** Pasta do relatório: as imagens com caminho relativo ("logo.png") são procuradas nela. */
+    public void setPastaBase(Path p) { pastaBase = p; imagens.clear(); repaint(); }
     public Relatorio relatorio() { return rel; }
     public double zoom() { return zoom; }
     public void setZoom(double z) { zoom = Math.max(0.25, Math.min(4, z)); atualizar(); }
     public boolean isPrevia() { return previa; }
-    public void setPrevia(boolean p) { previa = p; if (p) { selElemento = null; selBanda = null; aoMudarSelecao.accept(this); } atualizar(); }
+    public void setPrevia(boolean p) { previa = p; if (p) { sel.clear(); selBanda = null; aoMudarSelecao.accept(this); } atualizar(); }
     public boolean isGrade() { return grade; }
     public void setGrade(boolean g) { grade = g; repaint(); }
     public boolean isEncaixar() { return encaixar; }
     public void setEncaixar(boolean e) { encaixar = e; }
     public String ferramenta() { return ferramenta; }
     public void setFerramenta(String f) { ferramenta = f; setCursor(Cursor.getPredefinedCursor(f.equals("selecao") ? Cursor.DEFAULT_CURSOR : Cursor.CROSSHAIR_CURSOR)); aoTrocarFerramenta.run(); }
-    public Element selecionado() { return valido(selElemento) ? selElemento : null; }
+
+    /** O elemento de referência (o último selecionado), ou null. */
+    public Element selecionado() { limparInvalidos(); return sel.isEmpty() ? null : sel.get(sel.size() - 1); }
+    public List<Element> selecionados() { limparInvalidos(); return new ArrayList<>(sel); }
     public Element bandaSelecionada() { return valido(selBanda) ? selBanda : null; }
 
-    public void selecionar(Element el) { selElemento = el; selBanda = null; aoMudarSelecao.accept(this); repaint(); }
-    public void selecionarBanda(Element b) { selBanda = b; selElemento = null; aoMudarSelecao.accept(this); repaint(); }
+    public void selecionar(Element el) { sel.clear(); if (el != null) sel.add(el); selBanda = null; aoMudarSelecao.accept(this); repaint(); }
+    public void selecionarVarios(List<Element> els) { sel.clear(); sel.addAll(els); selBanda = null; aoMudarSelecao.accept(this); repaint(); }
+    public void selecionarBanda(Element b) { selBanda = b; sel.clear(); aoMudarSelecao.accept(this); repaint(); }
+    public void selecionarTudo() {
+        if (previa) return;
+        List<Element> todos = new ArrayList<>();
+        for (Object[] a : alvos()) if (((Element) ((Element) a[0]).getParentNode()).getTagName().equals("band")) todos.add((Element) a[0]);
+        selecionarVarios(todos);
+    }
 
     /** Recalcula posições depois de qualquer alteração no relatório. */
     public void atualizar() {
-        if (!valido(selElemento)) selElemento = null;
+        limparInvalidos();
         if (!valido(selBanda)) selBanda = null;
         calcularFaixas();
         revalidate();
         repaint();
         repaintReguas();
     }
+
+    private void limparInvalidos() { sel.removeIf(e -> !valido(e)); }
 
     private boolean valido(Element e) {
         if (e == null || rel == null) return false;
@@ -110,18 +141,18 @@ public class Designer extends JComponent {
         posFaixas.clear();
         if (rel == null || rel.formato7()) return;
         int y = rel.margem("top");
+        Object[] fundo = null;
         for (Faixa f : rel.faixas()) {
-            if (f.secao.equals("background")) { posFaixas.add(new Object[]{f, y}); continue; }
+            if (f.secao.equals("background")) { fundo = new Object[]{f, y}; continue; }
             posFaixas.add(new Object[]{f, y});
             y += altura(f.banda);
         }
         // a faixa de fundo ocupa a área de impressão: mostrada no topo para poder ser editada
-        if (!posFaixas.isEmpty() && ((Faixa) posFaixas.get(0)[0]).secao.equals("background")) {
-            Object[] bg = posFaixas.remove(0);
-            int topo = rel.margem("top");
-            for (Object[] p : posFaixas) p[1] = (Integer) p[1] + altura(((Faixa) bg[0]).banda);
-            bg[1] = topo;
-            posFaixas.add(0, bg);
+        if (fundo != null) {
+            int hFundo = altura(((Faixa) fundo[0]).banda);
+            for (Object[] p : posFaixas) p[1] = (Integer) p[1] + hFundo;
+            fundo[1] = rel.margem("top");
+            posFaixas.add(0, fundo);
         }
     }
 
@@ -154,7 +185,7 @@ public class Designer extends JComponent {
         return 0;
     }
 
-    /** Alvos clicáveis: {elemento, origemX, origemY} em pontos absolutos da folha. Frames são percorridos. */
+    /** Alvos clicáveis: {elemento, origemX, origemY} em pontos absolutos da folha. Molduras são percorridas. */
     private List<Object[]> alvos() {
         List<Object[]> l = new ArrayList<>();
         if (rel == null) return l;
@@ -177,6 +208,47 @@ public class Designer extends JComponent {
         return null;
     }
 
+    /** Posição absoluta (pontos) da banda ou moldura que contém o elemento. */
+    int[] origem(Element el) {
+        Object[] a = alvoDe(el);
+        return a == null ? new int[]{0, 0} : new int[]{(Integer) a[1], (Integer) a[2]};
+    }
+
+    /** Origem absoluta do interior de um container (banda ou moldura). */
+    private int[] origemDoContainer(Element c) {
+        if (c.getTagName().equals("band")) return new int[]{rel.margem("left"), topoDaBanda(c)};
+        int[] o = origem(c);
+        Element re = reportElement(c);
+        return new int[]{o[0] + num(re, "x", 0), o[1] + num(re, "y", 0)};
+    }
+
+    /**
+     * Container (moldura mais interna ou banda) num ponto da folha, ignorando um elemento
+     * (e o que está dentro dele). Devolve null fora das seções.
+     */
+    private Element containerEm(double px, double py, Element ignorar) {
+        List<Object[]> al = alvos();
+        for (int i = al.size() - 1; i >= 0; i--) {
+            Element el = (Element) al.get(i)[0];
+            if (!el.getTagName().equals("frame") || el == ignorar || (ignorar != null && contem(ignorar, el))) continue;
+            Element re = reportElement(el);
+            double x = (Integer) al.get(i)[1] + num(re, "x", 0), y = (Integer) al.get(i)[2] + num(re, "y", 0);
+            if (px >= x && px < x + num(re, "width", 0) && py >= y && py < y + num(re, "height", 0)) return el;
+        }
+        Object[] f = faixaEm(py);
+        return f == null || ((Faixa) f[0]).secao.equals("background") && faixaEmSemFundo(py) != null ? (f == null ? null : ((Faixa) f[0]).banda) : ((Faixa) f[0]).banda;
+    }
+
+    private Object[] faixaEmSemFundo(double y) {
+        for (int i = posFaixas.size() - 1; i >= 0; i--) {
+            Object[] p = posFaixas.get(i);
+            if (((Faixa) p[0]).secao.equals("background")) continue;
+            int topo = (Integer) p[1], h = altura(((Faixa) p[0]).banda);
+            if (y >= topo && y < topo + Math.max(h, 4)) return p;
+        }
+        return null;
+    }
+
     private Rectangle retanguloTela(Object[] alvo) {
         Element re = reportElement((Element) alvo[0]);
         double x = (Integer) alvo[1] + num(re, "x", 0), y = (Integer) alvo[2] + num(re, "y", 0);
@@ -185,7 +257,8 @@ public class Designer extends JComponent {
     }
 
     private int alcaEm(Point p) {
-        Object[] a = selecionado() == null ? null : alvoDe(selElemento);
+        if (sel.size() != 1) return -1;
+        Object[] a = alvoDe(sel.get(0));
         if (a == null) return -1;
         Point[] al = alcas(retanguloTela(a));
         for (int i = 0; i < al.length; i++) if (Math.abs(p.x - al[i].x) <= 5 && Math.abs(p.y - al[i].y) <= 5) return i;
@@ -213,41 +286,75 @@ public class Designer extends JComponent {
 
     private void pressionar(MouseEvent e) {
         requestFocusInWindow();
-        if (rel == null || previa || rel.formato7()) return;
+        if (rel == null || previa || rel.formato7() || !SwingUtilities.isLeftMouseButton(e)) return;
         Point p = e.getPoint();
         double px = ptX(p.x), py = ptY(p.y);
-        inicioX = px; inicioY = py; alterouNoArrasto = false; modo = 0;
+        inicioX = px; inicioY = py; inicioTela = p; alterouNoArrasto = false; modo = 0;
+        boolean somar = e.isShiftDown() || e.isControlDown() || e.isMetaDown();
 
         if (!ferramenta.equals("selecao")) { criarElemento(px, py); return; }
 
         int a = alcaEm(p);
-        if (a >= 0) { modo = 2; alca = a; guardarOriginal(); return; }
+        if (a >= 0) { modo = 2; alca = a; guardarOriginais(); return; }
 
         Object[] borda = bordaDeFaixaEm(p);
-        if (borda != null) { modo = 3; selecionarBanda(((Faixa) borda[0]).banda); oh = altura(selBanda); return; }
+        if (borda != null && !somar) { modo = 3; selecionarBanda(((Faixa) borda[0]).banda); oh = altura(selBanda); return; }
 
         List<Object[]> al = alvos();
         for (int i = al.size() - 1; i >= 0; i--) {
-            if (retanguloTela(al.get(i)).contains(p)) {
-                selecionar((Element) al.get(i)[0]);
-                if (e.getClickCount() == 2 && ehTexto(selElemento)) { editarConteudo(selElemento); return; }
-                if (e.getClickCount() == 2 && selElemento.getTagName().equals("subreport")) { aoAbrirSubrelatorio.accept(selElemento); return; }
-                modo = 1; guardarOriginal(); return;
+            if (!retanguloTela(al.get(i)).contains(p)) continue;
+            Element el = (Element) al.get(i)[0];
+            if (somar) {
+                if (sel.contains(el)) sel.remove(el); else sel.add(el);
+                selBanda = null;
+                aoMudarSelecao.accept(this);
+                repaint();
+                if (!sel.contains(el)) return;
+            } else if (!sel.contains(el)) {
+                selecionar(el);
+            } else {
+                sel.remove(el); sel.add(el);   // vira a referência
+                aoMudarSelecao.accept(this);
             }
+            if (e.getClickCount() == 2 && sel.size() == 1) { abrirEdicao(el); return; }
+            modo = 1; guardarOriginais(); return;
         }
-        Object[] f = faixaEm(py);
-        if (f != null) selecionarBanda(((Faixa) f[0]).banda);
-        else { selElemento = null; selBanda = null; aoMudarSelecao.accept(this); repaint(); }
+        if (p.x < CALHA) {
+            Object[] f = faixaEm(py);
+            if (f != null) selecionarBanda(((Faixa) f[0]).banda);
+            return;
+        }
+        // espaço vazio: seleção por área (ou seleção da seção, se for só um clique)
+        modo = 4; somarSelecao = somar; area = new Rectangle(p);
     }
 
-    private void guardarOriginal() {
-        Element re = reportElement(selElemento);
-        ox = num(re, "x", 0); oy = num(re, "y", 0); ow = num(re, "width", 0); oh = num(re, "height", 0);
+    /** Dois cliques: o que faz sentido para cada tipo de elemento. */
+    private void abrirEdicao(Element el) {
+        switch (tipo(el)) {
+            case "staticText": editarConteudo(el); break;
+            case "subreport": aoAbrirSubrelatorio.accept(el); break;
+            case "textField": case "image": case "barcode": case "qrcode": aoEditarExpressao.accept(el); break;
+            default: break;
+        }
+    }
+
+    private void guardarOriginais() {
+        originais.clear();
+        for (Element el : sel) {
+            Element re = reportElement(el);
+            originais.put(el, new int[]{num(re, "x", 0), num(re, "y", 0), num(re, "width", 0), num(re, "height", 0)});
+        }
     }
 
     private void arrastar(MouseEvent e) {
         if (modo == 0 || rel == null) return;
         mouse = e.getPoint();
+        if (modo == 4) {
+            area = new Rectangle(Math.min(inicioTela.x, e.getX()), Math.min(inicioTela.y, e.getY()),
+                Math.abs(e.getX() - inicioTela.x), Math.abs(e.getY() - inicioTela.y));
+            repaint();
+            return;
+        }
         double dx = ptX(e.getX()) - inicioX, dy = ptY(e.getY()) - inicioY;
         if (!alterouNoArrasto && Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
         if (!alterouNoArrasto) { rel.antesDeAlterar(null); alterouNoArrasto = true; }
@@ -256,22 +363,30 @@ public class Designer extends JComponent {
             int h = Math.max(alturaMinima(selBanda), encaixe(oh + dy));
             selBanda.setAttribute("height", "" + h);
             calcularFaixas(); revalidate();
-        } else {
-            Element re = reportElement(selElemento);
-            boolean naBanda = ((Element) selElemento.getParentNode()).getTagName().equals("band");
-            int limiteX = naBanda ? rel.larguraColuna() : Integer.MAX_VALUE;
-            int x = ox, y = oy, w = ow, h = oh;
-            if (modo == 1) {
-                x = encaixe(ox + dx); y = encaixe(oy + dy);
-                x = Math.max(0, Math.min(x, limiteX - w));
-                if (!naBanda) y = Math.max(0, y);
-            } else {
-                int ix = encaixe(dx), iy = encaixe(dy);
-                if (alca == 0 || alca == 6 || alca == 7) { x = Math.max(0, Math.min(ox + ix, ox + ow - 1)); w = ox + ow - x; }
-                if (alca == 2 || alca == 3 || alca == 4) w = Math.max(1, Math.min(ow + ix, limiteX - ox));
-                if (alca == 0 || alca == 1 || alca == 2) { y = Math.max(0, Math.min(oy + iy, oy + oh - 1)); h = oy + oh - y; }
-                if (alca == 4 || alca == 5 || alca == 6) h = Math.max(selElemento.getTagName().equals("line") ? 0 : 1, oh + iy);
+        } else if (modo == 1) {
+            int ix = encaixe(dx), iy = encaixe(dy);
+            for (Element el : sel) {
+                int[] o = originais.get(el);
+                if (o == null) continue;
+                Element re = reportElement(el);
+                boolean naBanda = ((Element) el.getParentNode()).getTagName().equals("band");
+                int limite = naBanda ? rel.larguraColuna() : Integer.MAX_VALUE;
+                int x = Math.max(0, Math.min(o[0] + ix, limite - o[2]));
+                int y = o[1] + iy;
+                if (sel.size() > 1 || !naBanda) y = Math.max(0, y);
+                re.setAttribute("x", "" + x); re.setAttribute("y", "" + y);
             }
+        } else {
+            Element el = sel.get(0);
+            int[] o = originais.get(el);
+            Element re = reportElement(el);
+            boolean naBanda = ((Element) el.getParentNode()).getTagName().equals("band");
+            int limiteX = naBanda ? rel.larguraColuna() : Integer.MAX_VALUE;
+            int x = o[0], y = o[1], w = o[2], h = o[3], ix = encaixe(dx), iy = encaixe(dy);
+            if (alca == 0 || alca == 6 || alca == 7) { x = Math.max(0, Math.min(o[0] + ix, o[0] + o[2] - 1)); w = o[0] + o[2] - x; }
+            if (alca == 2 || alca == 3 || alca == 4) w = Math.max(1, Math.min(o[2] + ix, limiteX - o[0]));
+            if (alca == 0 || alca == 1 || alca == 2) { y = Math.max(0, Math.min(o[1] + iy, o[1] + o[3] - 1)); h = o[1] + o[3] - y; }
+            if (alca == 4 || alca == 5 || alca == 6) h = Math.max(el.getTagName().equals("line") ? 0 : 1, o[3] + iy);
             re.setAttribute("x", "" + x); re.setAttribute("y", "" + y);
             re.setAttribute("width", "" + w); re.setAttribute("height", "" + h);
         }
@@ -279,28 +394,53 @@ public class Designer extends JComponent {
         repaint(); repaintReguas();
     }
 
-    private void soltar() {
+    private void soltar(MouseEvent e) {
+        if (modo == 4) {
+            if (area != null && (area.width > 3 || area.height > 3)) {
+                List<Element> dentro = new ArrayList<>();
+                for (Object[] a : alvos()) if (area.intersects(retanguloTela(a))) dentro.add((Element) a[0]);
+                // dentro de uma moldura selecionada inteira, basta a moldura
+                dentro.removeIf(el -> dentro.stream().anyMatch(o -> o != el && contem(o, el)));
+                List<Element> nova = new ArrayList<>(somarSelecao ? sel : List.of());
+                for (Element el : dentro) if (!nova.contains(el)) nova.add(el);
+                selecionarVarios(nova);
+            } else if (!somarSelecao) {
+                Object[] f = faixaEm(inicioY);
+                if (f != null) selecionarBanda(((Faixa) f[0]).banda); else selecionar(null);
+            }
+            area = null; modo = 0; repaint();
+            return;
+        }
         if (alterouNoArrasto && rel != null) {
-            if ((modo == 1 || modo == 2) && selElemento != null) {
-                Element pai = (Element) selElemento.getParentNode();
-                if (pai.getTagName().equals("band")) {
-                    Element re = reportElement(selElemento);
-                    int topoAtual = topoDaBanda(pai);
-                    double centro = topoAtual + num(re, "y", 0) + num(re, "height", 0) / 2.0;
-                    Object[] destino = modo == 1 ? faixaEm(centro) : null;
-                    if (destino != null && ((Faixa) destino[0]).banda != pai) {
-                        int novoY = topoAtual + num(re, "y", 0) - (Integer) destino[1];
-                        rel.moverParaBanda(selElemento, ((Faixa) destino[0]).banda, encaixe(novoY));
-                    } else {
-                        if (num(re, "y", 0) < 0) re.setAttribute("y", "0");
-                        garantirAltura(pai);
-                    }
-                }
+            if (modo == 1 && sel.size() == 1) reposicionar(sel.get(0));
+            else for (Element el : sel) {
+                Element re = reportElement(el);
+                if (num(re, "y", 0) < 0) re.setAttribute("y", "0");
+                ajustarContainers((Element) el.getParentNode());
             }
             rel.alterado();
         }
         modo = 0; alterouNoArrasto = false;
     }
+
+    /** Depois de mover um elemento: ele passa para a moldura ou seção onde o centro dele caiu. */
+    private void reposicionar(Element el) {
+        Element pai = (Element) el.getParentNode();
+        int[] o = origem(el);
+        Element re = reportElement(el);
+        int ax = o[0] + num(re, "x", 0), ay = o[1] + num(re, "y", 0);
+        double cx = ax + num(re, "width", 0) / 2.0, cy = ay + num(re, "height", 0) / 2.0;
+        Element destino = el.getTagName().equals("break") ? bandaEm(cy) : containerEm(cx, cy, el);
+        if (destino != null && destino != pai) {
+            int[] od = origemDoContainer(destino);
+            rel.moverPara(el, destino, encaixe(ax - od[0]), encaixe(ay - od[1]));
+        } else {
+            if (num(re, "y", 0) < 0) re.setAttribute("y", "0");
+            ajustarContainers(pai);
+        }
+    }
+
+    private Element bandaEm(double py) { Object[] f = faixaEmSemFundo(py); return f == null ? null : ((Faixa) f[0]).banda; }
 
     private void mover(MouseEvent e) {
         mouse = e.getPoint();
@@ -314,6 +454,16 @@ public class Designer extends JComponent {
         if (a >= 0) setCursor(Cursor.getPredefinedCursor(cursores[a]));
         else if (bordaDeFaixaEm(e.getPoint()) != null) setCursor(Cursor.getPredefinedCursor(Cursor.S_RESIZE_CURSOR));
         else setCursor(Cursor.getDefaultCursor());
+    }
+
+    /** Ctrl + roda do mouse: zoom. Sem Ctrl, a rolagem normal da área. */
+    private void roda(MouseWheelEvent e) {
+        if (e.isControlDown() || e.isMetaDown()) {
+            aoZoom.accept(e.getWheelRotation() < 0 ? zoom * 1.1 : zoom / 1.1);
+            return;
+        }
+        JScrollPane sp = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, this);
+        if (sp != null) sp.dispatchEvent(SwingUtilities.convertMouseEvent(this, e, sp));
     }
 
     private String posicao(Point p) {
@@ -350,42 +500,106 @@ public class Designer extends JComponent {
         }
     }
 
+    // ------------------------------------------------------------------ criar elementos
+
+    /** Tamanho inicial (pontos) e conteúdo de cada ferramenta. */
+    private Object[] modelo(String f) {
+        switch (f) {
+            case "texto": return new Object[]{"staticText", 120, 20, "Texto"};
+            case "campo": return new Object[]{"textField", 120, 20, expressaoPadrao.get()};
+            case "linha": return new Object[]{"line", 150, 1, null};
+            case "retangulo": return new Object[]{"rectangle", 150, 40, null};
+            case "elipse": return new Object[]{"ellipse", 80, 40, null};
+            case "imagem": return new Object[]{"image", 100, 60, "\"logo.png\""};
+            case "moldura": return new Object[]{"frame", 220, 60, null};
+            case "subrelatorio": return new Object[]{"subreport", 300, 50, "\"subrelatorio.jasper\""};
+            case "quebra": return new Object[]{"break", 0, 1, null};
+            case "codigobarras": return new Object[]{"barcode", 220, 40, "\"35261100000000000000550010000000011000000010\""};
+            case "qrcode": return new Object[]{"qrcode", 72, 72, "\"https://www.exemplo.com.br\""};
+            default: return null;
+        }
+    }
+
     private void criarElemento(double px, double py) {
-        Object[] f = faixaEm(py);
-        if (f == null || px < rel.margem("left") || px > rel.larguraPagina() - rel.margem("right")) {
-            Toolkit.getDefaultToolkit().beep(); return;
-        }
-        Element banda = ((Faixa) f[0]).banda;
-        int x = Math.max(0, encaixe(px - rel.margem("left"))), y = Math.max(0, encaixe(py - (Integer) f[1]));
-        Element novo;
-        switch (ferramenta) {
-            case "texto": novo = rel.novoElemento(banda, "staticText", x, y, Math.min(120, rel.larguraColuna() - x), 20, "Texto"); break;
-            case "campo": novo = rel.novoElemento(banda, "textField", x, y, Math.min(120, rel.larguraColuna() - x), 20, expressaoPadrao.get()); break;
-            case "linha": novo = rel.novoElemento(banda, "line", x, y, Math.min(150, rel.larguraColuna() - x), 1, null); break;
-            default: novo = rel.novoElemento(banda, "rectangle", x, y, Math.min(150, rel.larguraColuna() - x), 40, null); break;
-        }
+        Object[] m = modelo(ferramenta);
+        boolean quebra = ferramenta.equals("quebra");
+        Element container = quebra ? bandaEm(py) : containerEm(px, py, null);
+        if (m == null || container == null || px < 0 || px > rel.larguraPagina()) { Toolkit.getDefaultToolkit().beep(); return; }
+        int[] o = origemDoContainer(container);
+        boolean naBanda = container.getTagName().equals("band");
+        int largura = naBanda ? rel.larguraColuna() : num(reportElement(container), "width", 100);
+        int x = quebra ? 0 : Math.max(0, Math.min(encaixe(px - o[0]), largura - 10));
+        int y = Math.max(0, encaixe(py - o[1]));
+        int w = quebra ? rel.larguraColuna() : Math.max(10, Math.min((Integer) m[1], largura - x));
+        Element novo = rel.novoElemento(container, (String) m[0], x, y, w, (Integer) m[2], (String) m[3]);
         setFerramenta("selecao");
         selecionar(novo);
     }
 
     public void editarConteudo(Element el) {
-        boolean campo = el.getTagName().equals("textField");
+        if (!el.getTagName().equals("staticText")) { aoEditarExpressao.accept(el); return; }
         JTextArea ta = new JTextArea(conteudo(el), 5, 40);
-        ta.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
         ta.setLineWrap(true);
         JPanel p = new JPanel(new BorderLayout(0, 6));
-        p.add(new JLabel(campo ? "<html>Expressão Java do campo. Ex.: <code>$F{NOME}</code>, <code>\"Total: \" + $V{TOTAL}</code></html>"
-                               : "Texto que será impresso:"), BorderLayout.NORTH);
+        p.add(new JLabel(markup(el).equals("none") ? "Texto que será impresso:"
+            : "<html>Texto que será impresso (formatação <b>" + markup(el) + "</b>: use &lt;b&gt;, &lt;i&gt;, &lt;br&gt;…):</html>"), BorderLayout.NORTH);
         p.add(new JScrollPane(ta));
         SwingUtilities.invokeLater(ta::requestFocusInWindow);
-        if (JOptionPane.showConfirmDialog(this, p, campo ? "Editar expressão" : "Editar texto", JOptionPane.OK_CANCEL_OPTION,
+        if (JOptionPane.showConfirmDialog(this, p, "Editar texto", JOptionPane.OK_CANCEL_OPTION,
             JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) rel.definirConteudo(el, ta.getText());
+    }
+
+    // ------------------------------------------------------------------ alinhar, copiar e colar
+
+    public void alinhar(String modoAlinhar) {
+        if (rel == null || sel.isEmpty()) return;
+        rel.alinhar(selecionados(), modoAlinhar, this::origem);
+    }
+
+    /** Texto para a área de transferência com os elementos selecionados, ou null. */
+    public String copiar() { return rel == null || sel.isEmpty() ? null : rel.paraTransferencia(selecionados()); }
+
+    /** Cola os elementos: na seção selecionada, ou na seção/moldura do elemento selecionado, ou no Detalhe. */
+    public List<Element> colar(String texto) throws Exception {
+        if (rel == null || previa || !Relatorio.ehTransferencia(texto)) return List.of();
+        Element destino = bandaSelecionada();
+        if (destino == null && selecionado() != null) destino = (Element) selecionado().getParentNode();
+        if (destino == null) destino = rel.bandaDaSecao("detail");
+        if (destino == null && !rel.faixas().isEmpty()) destino = rel.faixas().get(0).banda;
+        if (destino == null) return List.of();
+        List<Element> novos = rel.colar(texto, destino, 10, 10);
+        selecionarVarios(novos);
+        return novos;
+    }
+
+    public void excluirSelecionados() {
+        List<Element> l = selecionados();
+        if (l.isEmpty()) return;
+        rel.antesDeAlterar(null);
+        for (Element el : l) {
+            Node pai = el.getParentNode();
+            if (pai != null) pai.removeChild(el);
+        }
+        sel.clear();
+        rel.alterado();
+        aoMudarSelecao.accept(this);
+    }
+
+    public void duplicarSelecionados() {
+        List<Element> l = selecionados(), novos = new ArrayList<>();
+        if (l.isEmpty()) return;
+        String t = rel.paraTransferencia(l);
+        try {
+            Element destino = (Element) l.get(l.size() - 1).getParentNode();
+            novos.addAll(rel.colar(t, destino, 10, 10));
+        } catch (Exception e) { return; }
+        selecionarVarios(novos);
     }
 
     // ------------------------------------------------------------------ teclado
 
     private void teclas() {
-        acao("ESCAPE", () -> { if (!ferramenta.equals("selecao")) setFerramenta("selecao"); else { selElemento = null; selBanda = null; aoMudarSelecao.accept(this); repaint(); } });
+        acao("ESCAPE", () -> { if (!ferramenta.equals("selecao")) setFerramenta("selecao"); else selecionar(null); });
         for (int passo : new int[]{1, 10}) {
             String mod = passo == 10 ? "shift " : "";
             acao(mod + "LEFT", () -> deslocar(-passo, 0));
@@ -401,24 +615,24 @@ public class Designer extends JComponent {
     }
 
     private void deslocar(int dx, int dy) {
-        Element el = selecionado();
-        if (el == null || previa) return;
+        if (sel.isEmpty() || previa) return;
         rel.antesDeAlterar("teclado");
-        Element re = reportElement(el);
-        boolean naBanda = ((Element) el.getParentNode()).getTagName().equals("band");
-        int x = Math.max(0, num(re, "x", 0) + dx), y = Math.max(0, num(re, "y", 0) + dy);
-        if (naBanda) x = Math.min(x, Math.max(0, rel.larguraColuna() - num(re, "width", 0)));
-        re.setAttribute("x", "" + x); re.setAttribute("y", "" + y);
-        if (naBanda) garantirAltura((Element) el.getParentNode());
+        for (Element el : selecionados()) {
+            Element re = reportElement(el);
+            boolean naBanda = ((Element) el.getParentNode()).getTagName().equals("band");
+            int x = Math.max(0, num(re, "x", 0) + dx), y = Math.max(0, num(re, "y", 0) + dy);
+            if (naBanda) x = Math.min(x, Math.max(0, rel.larguraColuna() - num(re, "width", 0)));
+            re.setAttribute("x", "" + x); re.setAttribute("y", "" + y);
+            ajustarContainers((Element) el.getParentNode());
+        }
         rel.alterado();
     }
 
     // ------------------------------------------------------------------ desenho
 
     private void repaintReguas() {
-        Container c = getParent() == null ? null : getParent().getParent();
-        if (c instanceof JScrollPane) {
-            JScrollPane sp = (JScrollPane) c;
+        JScrollPane sp = (JScrollPane) SwingUtilities.getAncestorOfClass(JScrollPane.class, this);
+        if (sp != null) {
             if (sp.getColumnHeader() != null) sp.getColumnHeader().repaint();
             if (sp.getRowHeader() != null) sp.getRowHeader().repaint();
         }
@@ -429,15 +643,15 @@ public class Designer extends JComponent {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
-        g.setColor(FUNDO);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.setColor(Tema.fundoDaFolha());
         g.fillRect(0, 0, getWidth(), getHeight());
         if (rel == null) { g.dispose(); return; }
         if (rel.formato7()) { avisoFormato7(g); g.dispose(); return; }
 
         int fx = telaX(0), fy = telaY(0), fw = telaX(rel.larguraPagina()) - fx, fh = telaY(alturaFolhaPt()) - fy;
-        g.setColor(SOMBRA); g.fillRect(fx + 4, fy + 4, fw, fh);
+        for (int i = 1; i <= 4; i++) { g.setColor(new Color(0, 0, 0, 14)); g.fillRoundRect(fx - i + 3, fy - i + 4, fw + 2 * i, fh + 2 * i, 6, 6); }
         g.setColor(Color.WHITE); g.fillRect(fx, fy, fw, fh);
-        // margens (área não imprimível)
         g.setColor(MARGEM);
         int ml = telaX(rel.margem("left")) - fx, mr = fx + fw - telaX(rel.larguraPagina() - rel.margem("right"));
         g.fillRect(fx, fy, ml, fh); g.fillRect(fx + fw - mr, fy, mr, fh);
@@ -447,6 +661,10 @@ public class Designer extends JComponent {
         if (previa) desenharPrevia(g); else desenharDesign(g);
 
         g.setColor(new Color(0x9AA5B1)); g.drawRect(fx, fy, fw, fh);
+        if (area != null) {
+            g.setColor(new Color(0x2F, 0x6F, 0xB2, 40)); g.fill(area);
+            g.setColor(DESTAQUE); g.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 1, new float[]{4, 3}, 0)); g.draw(area);
+        }
         g.dispose();
     }
 
@@ -465,9 +683,9 @@ public class Designer extends JComponent {
                 for (int gy = 0; gy <= h; gy += 10) for (int gx = 0; gx <= larg; gx += 10) g.fillRect(telaX(esq + gx), telaY(topo + gy), 1, 1);
             }
             // rótulo da seção na calha
-            boolean sel = f.banda == selBanda;
+            boolean selec = f.banda == selBanda;
             int hr = Math.max(ht - 2, 4);
-            g.setColor(sel ? DESTAQUE : corSecao(f.secao));
+            g.setColor(selec ? DESTAQUE : corSecao(f.secao));
             g.fillRoundRect(6, y + 1, CALHA - 12, hr, 8, 8);
             g.setColor(Color.WHITE);
             Shape clip = g.getClip();
@@ -478,13 +696,11 @@ public class Designer extends JComponent {
             g.setFont(getFont().deriveFont(10.5f));
             if (hr >= 28) g.drawString(String.format("altura %.1f mm", h / MM), 14, y + 27);
             g.setClip(clip);
-            // linha que separa as faixas (arrastável)
             g.setColor(new Color(0xA9B4C0));
             g.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 1, new float[]{4, 3}, 0));
             g.drawLine(telaX(0), y + ht, telaX(rel.larguraPagina()), y + ht);
             g.setStroke(new BasicStroke(1f));
         }
-        // limites da área de impressão
         g.setColor(new Color(0x9DC3E6));
         g.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 1, new float[]{2, 3}, 0));
         g.drawLine(telaX(esq), telaY(0), telaX(esq), telaY(alturaFolhaPt()));
@@ -503,20 +719,20 @@ public class Designer extends JComponent {
                 g.setStroke(new BasicStroke(1f));
             }
         }
-        Element sel = selecionado();
-        if (sel != null) {
-            Object[] a = alvoDe(sel);
-            if (a != null) {
-                Rectangle r = retanguloTela(a);
-                g.setColor(DESTAQUE);
-                g.setStroke(new BasicStroke(1.5f));
-                g.drawRect(r.x - 1, r.y - 1, r.width + 2, r.height + 2);
-                for (Point p : alcas(r)) {
-                    g.setColor(Color.WHITE); g.fillRect(p.x - 3, p.y - 3, 7, 7);
-                    g.setColor(DESTAQUE); g.drawRect(p.x - 3, p.y - 3, 7, 7);
-                }
-                g.setStroke(new BasicStroke(1f));
+        List<Element> s = selecionados();
+        for (Element el : s) {
+            Object[] a = alvoDe(el);
+            if (a == null) continue;
+            Rectangle r = retanguloTela(a);
+            boolean ref = el == s.get(s.size() - 1);
+            g.setColor(DESTAQUE);
+            g.setStroke(new BasicStroke(ref ? 2f : 1.2f));
+            g.drawRect(r.x - 1, r.y - 1, r.width + 2, r.height + 2);
+            if (s.size() == 1) for (Point p : alcas(r)) {
+                g.setColor(Color.WHITE); g.fillRect(p.x - 3, p.y - 3, 7, 7);
+                g.setColor(DESTAQUE); g.drawRect(p.x - 3, p.y - 3, 7, 7);
             }
+            g.setStroke(new BasicStroke(1f));
         }
     }
 
@@ -559,7 +775,7 @@ public class Designer extends JComponent {
         if (rodCol != null) desenharBanda(g, rodCol, esq, y, 1);
         if (rodPag != null) desenharBanda(g, rodPag, esq, fim - altura(rodPag), 1);
 
-        g.setColor(new Color(0x5B6B7F));
+        g.setColor(Tema.textoSecundario());
         g.setFont(getFont().deriveFont(Font.BOLD, 12f));
         g.drawString("Prévia da página", 10, telaY(0) + 16);
         g.setFont(getFont().deriveFont(11f));
@@ -586,8 +802,7 @@ public class Designer extends JComponent {
     }
 
     private static float espessura(Element el) {
-        Element ge = filho(el, "graphicElement");
-        Element pen = filho(ge, "pen");
+        Element pen = filho(filho(el, "graphicElement"), "pen");
         try { return pen == null || pen.getAttribute("lineWidth").isEmpty() ? 1f : Float.parseFloat(pen.getAttribute("lineWidth")); }
         catch (Exception e) { return 1f; }
     }
@@ -597,20 +812,23 @@ public class Designer extends JComponent {
         Color frente = cor(re.getAttribute("forecolor"), Color.BLACK);
         boolean opaco = "Opaque".equals(re.getAttribute("mode"));
         if (opaco) { g.setColor(cor(re.getAttribute("backcolor"), Color.WHITE)); g.fill(r); }
-        String tag = el.getTagName();
+        String tipo = tipo(el);
         float esc = (float) escala();
-        switch (tag) {
+        switch (tipo) {
             case "staticText": case "textField": {
-                boolean campo = tag.equals("textField");
+                boolean campo = tipo.equals("textField");
                 if (campo && !modoPrevia && !opaco) { g.setColor(CAMPO_FUNDO); g.fill(r); }
                 String texto = modoPrevia ? textoPrevia(el, linha) : conteudo(el);
-                desenharTexto(g, el, r, texto, campo && !modoPrevia ? CAMPO_TEXTO : (modoPrevia && campo ? frente.brighter() : frente));
+                String mk = markup(el);
+                Color c = campo && !modoPrevia ? CAMPO_TEXTO : (modoPrevia && campo ? frente.brighter() : frente);
+                if (!mk.equals("none") && (!campo || modoPrevia)) desenharHtml(g, el, r, texto, mk, c);
+                else desenharTexto(g, el, r, texto, c);
                 break;
             }
             case "line": {
                 g.setColor(frente);
                 g.setStroke(new BasicStroke(Math.max(0.5f, espessura(el) * esc)));
-                boolean subindo = "BottomUp".equals(re.getAttribute("direction"));
+                boolean subindo = "BottomUp".equals(re.getAttribute("direction")) || "BottomUp".equals(el.getAttribute("direction"));
                 if (r.height <= 2) g.drawLine(r.x, r.y, r.x + r.width, r.y);
                 else if (r.width <= 2) g.drawLine(r.x, r.y, r.x, r.y + r.height);
                 else if (subindo) g.drawLine(r.x, r.y + r.height, r.x + r.width, r.y);
@@ -622,7 +840,7 @@ public class Designer extends JComponent {
                 g.setColor(frente);
                 g.setStroke(new BasicStroke(Math.max(0.5f, espessura(el) * esc)));
                 int raio = (int) (num(el, "radius", 0) * esc * 2);
-                if (tag.equals("ellipse")) g.drawOval(r.x, r.y, r.width, r.height); else g.drawRoundRect(r.x, r.y, r.width, r.height, raio, raio);
+                if (tipo.equals("ellipse")) g.drawOval(r.x, r.y, r.width, r.height); else g.drawRoundRect(r.x, r.y, r.width, r.height, raio, raio);
                 g.setStroke(new BasicStroke(1f));
                 break;
             }
@@ -631,42 +849,162 @@ public class Designer extends JComponent {
                     g.setColor(new Color(0x8FA3B8));
                     g.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 1, new float[]{5, 3}, 0));
                     g.draw(r); g.setStroke(new BasicStroke(1f));
+                    if (elementos(el).isEmpty()) rotulo(g, r, "Moldura (vazia)", new Color(0x8FA3B8));
                 }
                 break;
+            case "image": desenharImagem(g, el, r, modoPrevia); break;
+            case "break": {
+                g.setColor(ERRO);
+                g.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 1, new float[]{6, 4}, 0));
+                int yy = r.y + r.height / 2;
+                g.drawLine(r.x, yy, r.x + Math.max(r.width, 40), yy);
+                g.setStroke(new BasicStroke(1f));
+                if (!modoPrevia) {
+                    g.setFont(getFont().deriveFont(Math.max(8f, 9.5f * (float) zoom)));
+                    g.drawString(tipoAmigavel(el), r.x + 4, yy - 3);
+                }
+                break;
+            }
+            case "barcode": desenharCodigoDeBarras(g, el, r); break;
+            case "qrcode": desenharQr(g, el, r); break;
             default: {
                 g.setColor(new Color(0xF4F1E8)); g.fill(r);
                 g.setColor(new Color(0xB5A77F)); g.draw(r);
-                if (tag.equals("image")) { g.drawLine(r.x, r.y, r.x + r.width, r.y + r.height); g.drawLine(r.x, r.y + r.height, r.x + r.width, r.y); }
-                g.setColor(new Color(0x6F6345));
-                g.setFont(getFont().deriveFont(Math.max(8f, 10 * (float) zoom)));
-                Shape c = g.getClip(); g.clip(r);
-                String rotulo = tipoAmigavel(el);
-                if (tag.equals("subreport")) {
+                String rot = tipoAmigavel(el);
+                if (tipo.equals("subreport")) {
                     String arq = arquivoSubrelatorio(el);
-                    rotulo += " · " + (arq != null ? arq : expressao(el, "subreportExpression"));
+                    rot += " · " + (arq != null ? arq : expressao(el, "subreportExpression"));
                 }
-                g.drawString(rotulo, r.x + 4, r.y + g.getFontMetrics().getAscent() + 2);
-                g.setClip(c);
+                rotulo(g, r, rot, new Color(0x6F6345));
             }
         }
         if (temBorda(el)) { g.setColor(frente); g.draw(r); }
-        else if (!modoPrevia && !tag.equals("line")) {
+        else if (!modoPrevia && !tipo.equals("line") && !tipo.equals("break") && !tipo.equals("frame")) {
             g.setColor(CONTORNO);
             g.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 1, new float[]{1, 2}, 0));
             g.draw(r); g.setStroke(new BasicStroke(1f));
         }
     }
 
-    private void desenharTexto(Graphics2D g, Element el, Rectangle r, String texto, Color c) {
-        Element te = filho(el, "textElement"), f = fonte(el);
+    private void rotulo(Graphics2D g, Rectangle r, String texto, Color c) {
+        g.setColor(c);
+        g.setFont(getFont().deriveFont(Math.max(8f, 10 * (float) zoom)));
+        Shape clip = g.getClip(); g.clip(r);
+        g.drawString(texto, r.x + 4, r.y + g.getFontMetrics().getAscent() + 2);
+        g.setClip(clip);
+    }
+
+    // ------------------------------------------------------------------ imagem, código de barras, QR
+
+    /** Imagem real quando a expressão é um caminho fixo ("logo.png") que existe na pasta do relatório. */
+    private BufferedImage carregarImagem(Element el) {
+        String expr = expressao(el, "imageExpression");
+        if (!expr.matches("\"[^\"]+\"") || pastaBase == null) return null;
+        String caminho = expr.substring(1, expr.length() - 1);
+        if (imagens.containsKey(caminho)) return imagens.get(caminho);
+        BufferedImage img = null;
+        try {
+            Path p = pastaBase.resolve(caminho);
+            if (Files.isRegularFile(p)) img = ImageIO.read(p.toFile());
+        } catch (Exception ignorado) { }
+        imagens.put(caminho, img);
+        return img;
+    }
+
+    private void desenharImagem(Graphics2D g, Element el, Rectangle r, boolean modoPrevia) {
+        BufferedImage img = carregarImagem(el);
+        if (img == null) {
+            if (!modoPrevia || true) {
+                g.setColor(new Color(0xF2F6F9)); g.fill(r);
+                g.setColor(new Color(0xA9B8C6)); g.drawLine(r.x, r.y, r.x + r.width, r.y + r.height); g.drawLine(r.x, r.y + r.height, r.x + r.width, r.y);
+                Icon ic = Icones.de("imagem", Math.max(12, Math.min(28, Math.min(r.width, r.height) - 4)));
+                ic.paintIcon(this, g, r.x + (r.width - ic.getIconWidth()) / 2, r.y + (r.height - ic.getIconHeight()) / 2);
+                rotulo(g, r, expressao(el, "imageExpression"), new Color(0x5F6B78));
+            }
+            return;
+        }
+        String escala = el.getAttribute("scaleImage");
+        Shape clip = g.getClip();
+        g.clip(r);
+        int iw = img.getWidth(), ih = img.getHeight();
+        if (escala.equals("FillFrame")) g.drawImage(img, r.x, r.y, r.width, r.height, null);
+        else if (escala.equals("Clip") || escala.equals("RealSize") || escala.equals("RealHeight")) {
+            int w = (int) (iw * escala()), h = (int) (ih * escala());
+            g.drawImage(img, posicaoH(el, r, w), posicaoV(el, r, h), w, h, null);
+        } else { // RetainShape (padrão)
+            double f = Math.min(r.width / (double) iw, r.height / (double) ih);
+            int w = (int) (iw * f), h = (int) (ih * f);
+            g.drawImage(img, posicaoH(el, r, w), posicaoV(el, r, h), w, h, null);
+        }
+        g.setClip(clip);
+    }
+
+    private static int posicaoH(Element el, Rectangle r, int w) {
+        String a = el.getAttribute("hAlign");
+        return a.equals("Center") ? r.x + (r.width - w) / 2 : a.equals("Right") ? r.x + r.width - w : r.x;
+    }
+
+    private static int posicaoV(Element el, Rectangle r, int h) {
+        String a = el.getAttribute("vAlign");
+        return a.equals("Middle") ? r.y + (r.height - h) / 2 : a.equals("Bottom") ? r.y + r.height - h : r.y;
+    }
+
+    /** Barras ilustrativas (o desenho real é feito pelo JasperReports na impressão). */
+    private void desenharCodigoDeBarras(Graphics2D g, Element el, Rectangle r) {
+        g.setColor(Color.WHITE); g.fill(r);
+        String cod = codigo(el);
+        boolean texto = "true".equals(componente(el) == null ? "" : componente(el).getAttribute("drawText"));
+        int hb = texto ? (int) (r.height * 0.75) : r.height - 2;
+        g.setColor(Color.BLACK);
+        Random rnd = new Random(cod.hashCode());
+        int x = r.x + 2;
+        while (x < r.x + r.width - 3) {
+            int w = 1 + rnd.nextInt(3);
+            g.fillRect(x, r.y + 1, w, hb);
+            x += w + 1 + rnd.nextInt(3);
+        }
+        if (texto) {
+            g.setFont(getFont().deriveFont(Math.max(7f, 8f * (float) zoom)));
+            String t = cod.replace("\"", "");
+            g.drawString(t.length() > 50 ? t.substring(0, 50) : t, r.x + 2, r.y + r.height - 2);
+        }
+    }
+
+    private void desenharQr(Graphics2D g, Element el, Rectangle r) {
+        g.setColor(Color.WHITE); g.fill(r);
+        int lado = Math.min(r.width, r.height) - 4, n = 21;
+        if (lado < n) return;
+        double m = lado / (double) n;
+        int x0 = r.x + (r.width - lado) / 2, y0 = r.y + (r.height - lado) / 2;
+        Random rnd = new Random(codigo(el).hashCode());
+        g.setColor(Color.BLACK);
+        for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) {
+            boolean finder = (i < 7 && j < 7) || (i < 7 && j >= n - 7) || (i >= n - 7 && j < 7);
+            if (finder) {
+                int a = i < 7 ? i : i - (n - 7), b = j < 7 ? j : j - (n - 7);
+                boolean preto = a == 0 || a == 6 || b == 0 || b == 6 || (a >= 2 && a <= 4 && b >= 2 && b <= 4);
+                if (!preto) continue;
+            } else if (!rnd.nextBoolean()) continue;
+            g.fillRect(x0 + (int) (j * m), y0 + (int) (i * m), (int) Math.ceil(m), (int) Math.ceil(m));
+        }
+    }
+
+    // ------------------------------------------------------------------ texto
+
+    private Font fonteDe(Element el) {
+        Element f = fonte(el);
         float tam = f != null && !f.getAttribute("size").isEmpty() ? Float.parseFloat(f.getAttribute("size")) : 10f;
         int estilo = (f != null && "true".equals(f.getAttribute("isBold")) ? Font.BOLD : 0)
                    | (f != null && "true".equals(f.getAttribute("isItalic")) ? Font.ITALIC : 0);
         String nome = f == null ? "" : f.getAttribute("fontName").toLowerCase();
         String familia = nome.contains("mono") || nome.contains("courier") ? Font.MONOSPACED
                        : nome.contains("serif") && !nome.contains("sans") || nome.contains("times") ? Font.SERIF : Font.SANS_SERIF;
-        Font fonte = new Font(familia, estilo, 10).deriveFont(tam * (float) escala());
-        g.setFont(fonte);
+        return new Font(familia, estilo, 10).deriveFont(tam * (float) escala());
+    }
+
+    private void desenharTexto(Graphics2D g, Element el, Rectangle r, String texto, Color c) {
+        Element te = filho(el, "textElement"), f = fonte(el);
+        g.setFont(fonteDe(el));
         g.setColor(c);
         FontMetrics fm = g.getFontMetrics();
         String ha = te == null ? "" : te.getAttribute("textAlignment"), va = te == null ? "" : te.getAttribute("verticalAlignment");
@@ -683,6 +1021,31 @@ public class Designer extends JComponent {
             y += fm.getHeight();
         }
         g.setClip(clip);
+    }
+
+    private final JLabel html = new JLabel();
+
+    /** Texto com formatação (markup html ou styled): desenhado já formatado, como sai na impressão. */
+    private void desenharHtml(Graphics2D g, Element el, Rectangle r, String texto, String markup, Color c) {
+        String corpo = texto;
+        if (markup.equals("styled"))
+            corpo = corpo.replaceAll("<style[^>]*isBold=\"true\"[^>]*>(.*?)</style>", "<b>$1</b>")
+                         .replaceAll("<style[^>]*isItalic=\"true\"[^>]*>(.*?)</style>", "<i>$1</i>")
+                         .replaceAll("</?style[^>]*>", "");
+        if (markup.equals("rtf")) corpo = corpo.replaceAll("\\\\[a-z]+-?\\d* ?|[{}]", "");
+        corpo = corpo.replace("\n", "<br>");
+        Element te = filho(el, "textElement");
+        String ha = te == null ? "" : te.getAttribute("textAlignment");
+        String alinhar = ha.equals("Center") ? "center" : ha.equals("Right") ? "right" : "left";
+        html.setFont(fonteDe(el));
+        html.setForeground(c);
+        html.setVerticalAlignment(te != null && te.getAttribute("verticalAlignment").equals("Middle") ? SwingConstants.CENTER
+            : te != null && te.getAttribute("verticalAlignment").equals("Bottom") ? SwingConstants.BOTTOM : SwingConstants.TOP);
+        html.setText("<html><div style='text-align:" + alinhar + ";width:" + Math.max(10, r.width - 6) + "px'>" + corpo + "</div></html>");
+        html.setBounds(0, 0, r.width - 4, r.height);
+        Graphics2D g2 = (Graphics2D) g.create(r.x + 2, r.y, r.width - 4, r.height);
+        html.paint(g2);
+        g2.dispose();
     }
 
     private static List<String> quebrar(String texto, FontMetrics fm, int largura) {
@@ -727,16 +1090,15 @@ public class Designer extends JComponent {
         @Override protected void paintComponent(Graphics g0) {
             Graphics2D g = (Graphics2D) g0;
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-            g.setColor(new Color(0xF5F6F8)); g.fillRect(0, 0, getWidth(), getHeight());
+            g.setColor(Tema.regua()); g.fillRect(0, 0, getWidth(), getHeight());
             if (d.rel == null) return;
             double esc = d.escala();
             int origem = horizontal ? d.telaX(0) : d.telaY(0);
             double comprimento = (horizontal ? d.rel.larguraPagina() : d.alturaFolhaPt()) * esc;
-            // área útil (dentro das margens) mais clara
-            g.setColor(Color.WHITE);
+            g.setColor(Tema.reguaUtil());
             if (horizontal) g.fillRect(d.telaX(d.rel.margem("left")), 0, (int) (d.rel.larguraColuna() * esc), getHeight());
             else g.fillRect(0, origem, getWidth(), (int) comprimento);
-            g.setColor(new Color(0x8792A0));
+            g.setColor(Tema.reguaTexto());
             g.setFont(getFont().deriveFont(9.5f));
             double pxMm = MM * esc;
             int passo = pxMm >= 4 ? 1 : pxMm >= 2 ? 5 : 10;
@@ -755,7 +1117,7 @@ public class Designer extends JComponent {
                 g.setColor(DESTAQUE);
                 if (horizontal) g.drawLine(d.mouse.x, 0, d.mouse.x, getHeight()); else g.drawLine(0, d.mouse.y, getWidth(), d.mouse.y);
             }
-            g.setColor(new Color(0xC9CFD6));
+            g.setColor(Tema.linha());
             if (horizontal) g.drawLine(0, getHeight() - 1, getWidth(), getHeight() - 1); else g.drawLine(getWidth() - 1, 0, getWidth() - 1, getHeight());
         }
     }

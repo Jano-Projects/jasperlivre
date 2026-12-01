@@ -49,6 +49,9 @@ public class Janela extends JFrame {
     private final List<Action> acoesDeElemento = new ArrayList<>();
     private Action acaoDesfazer, acaoRefazer;
     private javax.swing.Timer limparStatus;
+    private final JPanel barraBusca = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 3));
+    private final JTextField campoBusca = new JTextField(22), campoTroca = new JTextField(16);
+    private final JCheckBox buscaMaiusculas = new JCheckBox("Maiúsc./minúsc.");
 
     public Janela() {
         super("JasperLivre");
@@ -62,8 +65,7 @@ public class Janela extends JFrame {
         spDesigner.setRowHeaderView(new Designer.Regua(designer, false));
         JLabel canto = new JLabel("cm", SwingConstants.CENTER);
         canto.setFont(canto.getFont().deriveFont(9f));
-        canto.setOpaque(true);
-        canto.setBackground(new Color(0xF5F6F8));
+        canto.setOpaque(false);
         spDesigner.setCorner(JScrollPane.UPPER_LEFT_CORNER, canto);
         spDesigner.getVerticalScrollBar().setUnitIncrement(20);
         spDesigner.getHorizontalScrollBar().setUnitIncrement(20);
@@ -82,8 +84,14 @@ public class Janela extends JFrame {
         spXml.setRowHeaderView(new NumerosDeLinha(xml));
         spXml.setBorder(BorderFactory.createEmptyBorder());
 
-        abas.addTab("Designer", Icones.de("design", 16), spDesigner, "Edição visual, no formato da página impressa");
-        abas.addTab("XML", Icones.de("texto", 16), spXml, "O mesmo relatório em texto (.jrxml)");
+        JPanel painelDesigner = new JPanel(new BorderLayout());
+        painelDesigner.add(criarPaleta(), BorderLayout.WEST);
+        painelDesigner.add(spDesigner);
+        JPanel painelXml = new JPanel(new BorderLayout());
+        painelXml.add(criarBusca(), BorderLayout.NORTH);
+        painelXml.add(spXml);
+        abas.addTab("Designer", Icones.de("design", 16), painelDesigner, "Edição visual, no formato da página impressa");
+        abas.addTab("XML", Icones.de("texto", 16), painelXml, "O mesmo relatório em texto (.jrxml)");
         abas.addChangeListener(e -> trocarAba());
 
         // ---- mensagens
@@ -122,6 +130,8 @@ public class Janela extends JFrame {
         designer.aoTrocarFerramenta = () -> ferramentas.forEach((k, b) -> b.setSelected(k.equals(designer.ferramenta())));
         designer.expressaoPadrao = dados::expressaoSelecionada;
         designer.aoAbrirSubrelatorio = this::abrirSubrelatorio;
+        designer.aoEditarExpressao = el -> DialogoExpressao.editarElemento(this, rel, el);
+        designer.aoZoom = this::definirZoom;
         dados.aoAbrirSubrelatorio(this::abrirSubrelatorio);
         janelasAbertas++;
 
@@ -160,6 +170,13 @@ public class Janela extends JFrame {
     private final Action aSalvarComo = acao("Salvar como…", null, tecla(KeyEvent.VK_S, MENU | InputEvent.SHIFT_DOWN_MASK), null, () -> salvar(true));
     private final Action aCompilar = acao("Compilar", "compilar", tecla(KeyEvent.VK_F9, 0), "Gerar o .jasper (F9)", this::compilar);
     private final Action aAjuda = acao("Guia de uso", "ajuda", tecla(KeyEvent.VK_F1, 0), "Ajuda (F1)", () -> Ajuda.mostrar(this, null));
+    private final Action aCompilarTudo = acao("Compilar tudo (com sub-relatórios)", "compilartudo", tecla(KeyEvent.VK_F9, MENU),
+        "Compilar este relatório e todos os sub-relatórios que ele usa (Ctrl+F9)", this::compilarTudo);
+    private final Action aRecortar = acao("Recortar", "recortar", tecla(KeyEvent.VK_X, MENU), "Recortar (Ctrl+X)", () -> { if (copiar()) designer.excluirSelecionados(); });
+    private final Action aCopiar = acao("Copiar", "copiar", tecla(KeyEvent.VK_C, MENU), "Copiar (Ctrl+C) — dá para colar em outro relatório", this::copiar);
+    private final Action aColar = acao("Colar", "colar", tecla(KeyEvent.VK_V, MENU), "Colar (Ctrl+V)", this::colar);
+    private final Action aRecuperar = acao("Recuperar .jrxml de um .jasper…", "jasper", null,
+        "Abre um relatório que só existe compilado (.jasper)", this::recuperarEscolhendo);
 
     private JToolBar criarBarra() {
         acaoDesfazer = acao("Desfazer", "desfazer", tecla(KeyEvent.VK_Z, MENU), "Desfazer (Ctrl+Z)", this::desfazer);
@@ -171,18 +188,13 @@ public class Janela extends JFrame {
         tb.addSeparator();
         tb.add(botao(acaoDesfazer)); tb.add(botao(acaoRefazer));
         tb.addSeparator();
-        ButtonGroup g = new ButtonGroup();
-        for (String[] f : new String[][]{{"selecao", "Selecionar", "Selecionar e mover elementos (Esc)"},
-                                          {"texto", "Texto", "Texto fixo: clique na folha para criar"},
-                                          {"campo", "Campo", "Campo/expressão: clique na folha para criar"},
-                                          {"linha", "Linha", "Linha: clique na folha para criar"},
-                                          {"retangulo", "Retângulo", "Retângulo: clique na folha para criar"}}) {
-            JToggleButton b = new JToggleButton(f[1], Icones.de(f[0]), f[0].equals("selecao"));
-            b.setToolTipText(f[2]);
-            b.setFocusable(false);
-            b.addActionListener(e -> { if (abas.getSelectedIndex() != 0) abas.setSelectedIndex(0); designer.setFerramenta(f[0]); });
-            g.add(b); tb.add(b); ferramentas.put(f[0], b);
-        }
+        for (Action ac : new Action[]{aRecortar, aCopiar, aColar}) tb.add(botao(ac));
+        tb.addSeparator();
+        JButton alinhar = new JButton("Alinhar", Icones.de("al-esquerda"));
+        alinhar.setToolTipText("Alinhar, igualar e distribuir os elementos selecionados (selecione dois ou mais)");
+        alinhar.setFocusable(false);
+        alinhar.addActionListener(e -> menuAlinhar().show(alinhar, 0, alinhar.getHeight()));
+        tb.add(alinhar);
         tb.addSeparator();
         tb.add(botao(acao("", "zoom-", null, "Diminuir zoom (Ctrl+-)", () -> definirZoom(designer.zoom() / 1.25))));
         zoom.setEditable(true);
@@ -201,6 +213,10 @@ public class Janela extends JFrame {
         botaoPrevia.setFocusable(false);
         botaoPrevia.addActionListener(e -> alternarPrevia(botaoPrevia.isSelected()));
         tb.add(botaoPrevia);
+        JButton tema = botao(acao("", "tema", null, Tema.temFlatLaf() ? "Alternar tema claro / escuro" : "Tema escuro: disponível no programa instalado",
+            () -> trocarTema(Tema.escuro() ? "claro" : "escuro")));
+        tema.setEnabled(Tema.temFlatLaf());
+        tb.add(tema);
         tb.add(Box.createHorizontalGlue());
         JLabel lv = new JLabel("JasperReports ");
         lv.setToolTipText("Versão da biblioteca usada para compilar. Deve ser a mesma do sistema que imprime.");
@@ -216,6 +232,7 @@ public class Janela extends JFrame {
         JButton comp = new JButton(aCompilar);
         comp.setFocusable(false);
         tb.add(comp);
+        tb.add(botao(aCompilarTudo));
         tb.add(Box.createHorizontalStrut(6));
         tb.add(botao(aAjuda));
         return tb;
@@ -234,7 +251,7 @@ public class Janela extends JFrame {
 
         JMenu arq = new JMenu("Arquivo");
         arq.setMnemonic('A');
-        arq.add(aNovo); arq.add(aAbrir); arq.add(menuRecentes);
+        arq.add(aNovo); arq.add(aAbrir); arq.add(menuRecentes); arq.add(aRecuperar);
         arq.addSeparator();
         arq.add(aSalvar); arq.add(aSalvarComo);
         arq.addSeparator();
@@ -245,18 +262,22 @@ public class Janela extends JFrame {
         ed.setMnemonic('E');
         ed.add(acaoDesfazer); ed.add(acaoRefazer);
         ed.addSeparator();
-        Action dup = acao("Duplicar", null, tecla(KeyEvent.VK_D, MENU), null, () -> {
-            if (designer.selecionado() != null) designer.selecionar(rel.duplicar(designer.selecionado()));
+        ed.add(aRecortar); ed.add(aCopiar); ed.add(aColar);
+        ed.addSeparator();
+        Action tudo = acao("Selecionar tudo", null, tecla(KeyEvent.VK_A, MENU), null, () -> { if (abas.getSelectedIndex() == 0) designer.selecionarTudo(); });
+        Action dup = acao("Duplicar", null, tecla(KeyEvent.VK_D, MENU), null, () -> { if (abas.getSelectedIndex() == 0) designer.duplicarSelecionados(); });
+        Action exc = acao("Excluir", null, tecla(KeyEvent.VK_DELETE, 0), null, () -> { if (abas.getSelectedIndex() == 0) designer.excluirSelecionados(); });
+        Action editar = acao("Editar texto/expressão…", "expressao", tecla(KeyEvent.VK_F2, 0), null, () -> {
+            if (designer.selecionado() != null) designer.editarConteudo(designer.selecionado());
         });
-        Action exc = acao("Excluir", null, tecla(KeyEvent.VK_DELETE, 0), null, () -> {
-            if (designer.selecionado() != null && abas.getSelectedIndex() == 0) { rel.excluir(designer.selecionado()); designer.selecionar(null); }
-        });
-        Action editar = acao("Editar texto/expressão…", null, tecla(KeyEvent.VK_ENTER, InputEvent.ALT_DOWN_MASK), null, () -> {
-            if (designer.selecionado() != null && Relatorio.ehTexto(designer.selecionado())) designer.editarConteudo(designer.selecionado());
-        });
-        acoesDeElemento.addAll(List.of(dup, exc, editar));
-        ed.add(editar); ed.add(dup); ed.add(exc);
+        acoesDeElemento.addAll(List.of(dup, exc, editar, aRecortar, aCopiar));
+        ed.add(tudo); ed.add(editar); ed.add(dup); ed.add(exc);
         mb.add(ed);
+
+        JMenu fm = new JMenu("Formatar");
+        fm.setMnemonic('F');
+        for (Component c : menuAlinhar().getComponents()) fm.add(c);
+        mb.add(fm);
 
         JMenu ex = new JMenu("Exibir");
         ex.setMnemonic('x');
@@ -274,6 +295,17 @@ public class Janela extends JFrame {
         encaixe.addActionListener(e -> { designer.setEncaixar(encaixe.isSelected()); PREFS.putBoolean("encaixar", encaixe.isSelected()); });
         designer.setEncaixar(encaixe.isSelected());
         ex.add(grade); ex.add(encaixe);
+        ex.addSeparator();
+        JMenu temas = new JMenu("Tema");
+        temas.setIcon(Icones.de("tema", 16));
+        ButtonGroup gt = new ButtonGroup();
+        for (String[] t : new String[][]{{"claro", "Claro"}, {"escuro", "Escuro"}}) {
+            JRadioButtonMenuItem i = new JRadioButtonMenuItem(t[1], Tema.atual().equals(t[0]));
+            i.setEnabled(Tema.temFlatLaf() || t[0].equals("claro"));
+            i.addActionListener(e -> trocarTema(t[0]));
+            gt.add(i); temas.add(i);
+        }
+        ex.add(temas);
         mb.add(ex);
 
         JMenu r = new JMenu("Relatório");
@@ -290,6 +322,7 @@ public class Janela extends JFrame {
         JMenu c = new JMenu("Compilar");
         c.setMnemonic('C');
         c.add(aCompilar);
+        c.add(aCompilarTudo);
         compilarAoSalvar.addActionListener(e -> PREFS.putBoolean("compilarAoSalvar", compilarAoSalvar.isSelected()));
         c.add(compilarAoSalvar);
         c.addSeparator();
@@ -333,9 +366,9 @@ public class Janela extends JFrame {
 
     private JPanel criarStatus() {
         JPanel p = new JPanel(new BorderLayout(12, 0));
-        p.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, new Color(0xD5DAE0)), new EmptyBorder(3, 8, 3, 8)));
+        p.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Tema.linha()), new EmptyBorder(3, 8, 3, 8)));
         JPanel dir = new JPanel(new FlowLayout(FlowLayout.RIGHT, 16, 0));
-        for (JLabel l : new JLabel[]{stPosicao, stZoom, stVersao}) { l.setForeground(new Color(0x5F6B78)); dir.add(l); }
+        for (JLabel l : new JLabel[]{stPosicao, stZoom, stVersao}) { l.setForeground(Tema.textoSecundario()); dir.add(l); }
         p.add(stStatus, BorderLayout.CENTER);
         p.add(dir, BorderLayout.EAST);
         return p;
@@ -368,6 +401,7 @@ public class Janela extends JFrame {
             atualizarAcoes();
         });
         designer.setRelatorio(rel);
+        designer.setPastaBase(origem == null ? null : origem.getParent());
         propriedades.atualizar();
         dados.atualizar();
         if (abas.getSelectedIndex() == 1) mostrarXml();
@@ -387,11 +421,13 @@ public class Janela extends JFrame {
     private void abrir() {
         if (!confirmarDescarte()) return;
         JFileChooser fc = new JFileChooser(PREFS.get("pasta", System.getProperty("user.home")));
-        fc.setFileFilter(new FileNameExtensionFilter("Relatórios JasperReports (*.jrxml)", "jrxml"));
+        fc.addChoosableFileFilter(new FileNameExtensionFilter("Relatórios compilados (*.jasper) — recupera o .jrxml", "jasper"));
+        fc.setFileFilter(new FileNameExtensionFilter("Relatórios JasperReports (*.jrxml, *.jasper)", "jrxml", "jasper"));
         if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) abrir(fc.getSelectedFile().toPath());
     }
 
     public void abrir(Path p) {
+        if (p.toString().toLowerCase().endsWith(".jasper")) { recuperar(p); return; }
         try {
             String conteudo = Files.readString(p, StandardCharsets.UTF_8);
             carregar(conteudo, p.toAbsolutePath());
@@ -467,6 +503,17 @@ public class Janela extends JFrame {
                 achado = s.filter(p -> p.getFileName().toString().equalsIgnoreCase(base + ".jrxml")).findFirst().orElse(null);
             } catch (Exception ignorado) { }
         }
+        if (achado == null && base != null && Files.exists(pasta.resolve(base + ".jasper"))) {
+            if (JOptionPane.showConfirmDialog(this, "Não encontrei " + base + ".jrxml, mas existe o " + base + ".jasper (compilado) na pasta.\n\n"
+                + "Recuperar o .jrxml a partir dele e abrir numa janela nova?", "Abrir sub-relatório", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
+                Janela j = new Janela();
+                j.setExtendedState(NORMAL);
+                j.setLocation(getX() + 40, getY() + 40);
+                j.setVisible(true);
+                j.recuperar(pasta.resolve(base + ".jasper"));
+            }
+            return;
+        }
         if (achado == null) {
             String msg = base == null
                 ? "A expressão do sub-relatório não tem um nome de arquivo fixo:\n" + Relatorio.expressao(el, "subreportExpression")
@@ -502,7 +549,7 @@ public class Janela extends JFrame {
         boolean naXml = abas.getSelectedIndex() == 1;
         acaoDesfazer.setEnabled(naXml ? desfazerXml.canUndo() || rel.podeDesfazer() : rel != null && rel.podeDesfazer());
         acaoRefazer.setEnabled(naXml ? desfazerXml.canRedo() : rel != null && rel.podeRefazer());
-        boolean temSel = designer.selecionado() != null && !naXml;
+        boolean temSel = !designer.selecionados().isEmpty() && !naXml;
         for (Action a : acoesDeElemento) a.setEnabled(temSel);
     }
 
@@ -574,6 +621,250 @@ public class Janela extends JFrame {
     }
 
     // ------------------------------------------------------------------ exibição
+
+    // ------------------------------------------------------------------ paleta, alinhar, área de transferência, tema
+
+    /** Paleta vertical com as ferramentas de criação (à esquerda da folha). */
+    private JComponent criarPaleta() {
+        JToolBar p = new JToolBar(JToolBar.VERTICAL);
+        p.setFloatable(false);
+        p.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, Tema.linha()), new EmptyBorder(4, 3, 4, 3)));
+        ButtonGroup g = new ButtonGroup();
+        String[][] itens = {
+            {"selecao", "Selecionar e mover (Esc). Ctrl/Shift+clique ou arrastar uma área: vários elementos."}, null,
+            {"texto", "Texto fixo"}, {"campo", "Campo (expressão)"}, null,
+            {"linha", "Linha"}, {"retangulo", "Retângulo"}, {"elipse", "Elipse"}, null,
+            {"imagem", "Imagem (logotipo, figura)"}, {"codigobarras", "Código de barras (ex.: chave da NF-e)"}, {"qrcode", "QR Code"}, null,
+            {"moldura", "Moldura: agrupa elementos que se movem juntos"}, {"subrelatorio", "Sub-relatório"}, {"quebra", "Quebra de página"}};
+        for (String[] f : itens) {
+            if (f == null) { p.addSeparator(); continue; }
+            JToggleButton b = new JToggleButton(Icones.de(f[0], 22), f[0].equals("selecao"));
+            b.setToolTipText("<html><b>" + f[1] + "</b>" + (f[0].equals("selecao") ? "" : "<br>Escolha e clique na folha, dentro da seção (ou moldura).") + "</html>");
+            b.setFocusable(false);
+            b.addActionListener(e -> { if (abas.getSelectedIndex() != 0) abas.setSelectedIndex(0); if (designer.isPrevia()) alternarPrevia(false); designer.setFerramenta(f[0]); });
+            g.add(b); p.add(b); ferramentas.put(f[0], b);
+        }
+        return p;
+    }
+
+    /** Menu de alinhar, igualar e distribuir (barra de ferramentas e menu Formatar). */
+    private JPopupMenu menuAlinhar() {
+        JPopupMenu m = new JPopupMenu();
+        Object[][] itens = {
+            {"Alinhar à esquerda", "esquerda", "al-esquerda", KeyEvent.VK_LEFT}, {"Centralizar na horizontal", "centro", "al-centro", null},
+            {"Alinhar à direita", "direita", "al-direita", KeyEvent.VK_RIGHT}, null,
+            {"Alinhar pelo topo", "topo", "al-topo", KeyEvent.VK_UP}, {"Centralizar na vertical", "meio", "al-meio", null},
+            {"Alinhar pela base", "base", "al-base", KeyEvent.VK_DOWN}, null,
+            {"Mesma largura", "largura", "mesmo-tamanho", null}, {"Mesma altura", "altura", null, null}, {"Mesmo tamanho", "tamanho", null, null}, null,
+            {"Distribuir na horizontal", "distribuirH", null, null}, {"Distribuir na vertical", "distribuirV", null, null}};
+        for (Object[] i : itens) {
+            if (i == null) { m.addSeparator(); continue; }
+            JMenuItem mi = new JMenuItem((String) i[0], i[2] == null ? null : Icones.de((String) i[2], 16));
+            if (i[3] != null) mi.setAccelerator(KeyStroke.getKeyStroke((Integer) i[3], MENU | InputEvent.SHIFT_DOWN_MASK));
+            mi.addActionListener(e -> {
+                if (designer.selecionados().size() < 2) { status("Selecione dois ou mais elementos (Ctrl+clique ou arraste uma área). O último é a referência."); return; }
+                designer.alinhar((String) i[1]);
+            });
+            m.add(mi);
+        }
+        return m;
+    }
+
+    /** Copia os elementos selecionados (como texto: dá para colar em outra janela/relatório). */
+    private boolean copiar() {
+        if (abas.getSelectedIndex() != 0) return false;
+        String t = designer.copiar();
+        if (t == null) return false;
+        Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new java.awt.datatransfer.StringSelection(t), null);
+        status(designer.selecionados().size() + " elemento(s) copiado(s).");
+        return true;
+    }
+
+    private void colar() {
+        if (abas.getSelectedIndex() != 0) return;
+        try {
+            String t = (String) Toolkit.getDefaultToolkit().getSystemClipboard().getData(DataFlavor.stringFlavor);
+            if (!Relatorio.ehTransferencia(t)) { status("A área de transferência não tem elementos do JasperLivre."); return; }
+            int n = designer.colar(t).size();
+            status(n + " elemento(s) colado(s). Campos e parâmetros que faltavam foram criados.");
+        } catch (Exception e) {
+            status("Não foi possível colar: " + e.getMessage());
+        }
+    }
+
+    private void trocarTema(String tema) {
+        Tema.aplicar(tema, true);
+        designer.repaint();
+        propriedades.atualizar();
+        dados.atualizar();
+        status(tema.equals("escuro") ? "Tema escuro." : "Tema claro.");
+    }
+
+    // ------------------------------------------------------------------ recuperar .jrxml de .jasper
+
+    private void recuperarEscolhendo() {
+        if (!confirmarDescarte()) return;
+        JFileChooser fc = new JFileChooser(PREFS.get("pasta", System.getProperty("user.home")));
+        fc.setDialogTitle("Relatório compilado (.jasper) a recuperar");
+        fc.setFileFilter(new FileNameExtensionFilter("Relatórios compilados (*.jasper)", "jasper"));
+        if (fc.showOpenDialog(this) == JFileChooser.APPROVE_OPTION) recuperar(fc.getSelectedFile().toPath().toAbsolutePath());
+    }
+
+    /** Gera o .jrxml a partir do .jasper (ao lado dele) e abre. Descobre sozinho a versão que o compilou. */
+    private void recuperar(Path jasper) {
+        Path base = jasper.toAbsolutePath();
+        String nome = base.getFileName().toString().replaceAll("(?i)\\.jasper$", "");
+        Path destino = base.resolveSibling(nome + ".jrxml");
+        if (Files.exists(destino)) {
+            int r = JOptionPane.showConfirmDialog(this, "Já existe " + destino.getFileName() + " na mesma pasta.\n\nAbrir o .jrxml existente?\n"
+                + "(Não: recupera do .jasper com outro nome, " + nome + "-recuperado.jrxml)", "Recuperar", JOptionPane.YES_NO_CANCEL_OPTION);
+            if (r == JOptionPane.YES_OPTION) { abrir(destino); return; }
+            if (r != JOptionPane.NO_OPTION) return;
+            destino = base.resolveSibling(nome + "-recuperado.jrxml");
+        }
+        Path saida = destino;
+        Compilador.Versao pref = (Compilador.Versao) versao.getSelectedItem();
+        log("Recuperando " + base.getFileName() + "…");
+        status("Recuperando o .jrxml…");
+        new SwingWorker<Compilador.Versao, String>() {
+            @Override protected Compilador.Versao doInBackground() throws Exception { return Compilador.recuperar(pref, base, saida, this::publish); }
+            @Override protected void process(List<String> l) { l.forEach(Janela.this::log); }
+            @Override protected void done() {
+                try {
+                    Compilador.Versao v = get();
+                    if (v == null) {
+                        log("✘ Nenhuma versão instalada conseguiu ler o arquivo. Importe a versão do sistema em Compilar → Gerenciar versões.");
+                        mostrarMensagens();
+                        return;
+                    }
+                    log("✔ Recuperado com JasperReports " + v.nome + ": " + saida.getFileName() + " (o .jasper foi compilado com essa versão ou uma compatível).");
+                    abrir(saida);
+                    for (int i = 0; i < versao.getItemCount(); i++) if (versao.getItemAt(i).pasta.equals(v.pasta)) versao.setSelectedIndex(i);
+                } catch (Exception e) {
+                    log("✘ Erro ao recuperar: " + e.getMessage());
+                }
+            }
+        }.execute();
+    }
+
+    // ------------------------------------------------------------------ compilar tudo
+
+    /** Compila o relatório e, em seguida, todos os sub-relatórios que ele usa (e os deles), na mesma versão. */
+    private void compilarTudo() {
+        if (arquivo == null || rel.isModificado() || xmlSujo) {
+            boolean antes = compilarAoSalvar.isSelected();
+            compilarAoSalvar.setSelected(false);
+            try { if (!salvar(false)) return; } finally { compilarAoSalvar.setSelected(antes); }
+        }
+        Compilador.Versao v = (Compilador.Versao) versao.getSelectedItem();
+        if (v == null) { log("Nenhuma versão do JasperReports instalada."); return; }
+        List<Path> fila = new ArrayList<>(List.of(arquivo));
+        List<String> naoEncontrados = new ArrayList<>();
+        for (int i = 0; i < fila.size() && i < 100; i++) {
+            try {
+                Relatorio r = new Relatorio(Files.readString(fila.get(i), StandardCharsets.UTF_8));
+                for (org.w3c.dom.Element s : r.subrelatorios()) {
+                    String arq = Relatorio.arquivoSubrelatorio(s);
+                    if (arq == null) { naoEncontrados.add("(expressão sem nome fixo) em " + fila.get(i).getFileName()); continue; }
+                    Path jrxml = fila.get(i).resolveSibling(arq.replaceAll("(?i)\\.(jasper|jrxml)$", "") + ".jrxml");
+                    if (Files.exists(jrxml)) { if (!fila.contains(jrxml.toAbsolutePath())) fila.add(jrxml.toAbsolutePath()); }
+                    else naoEncontrados.add(jrxml.getFileName().toString());
+                }
+            } catch (Exception e) { log("Não foi possível ler " + fila.get(i).getFileName() + ": " + e.getMessage()); }
+        }
+        log("Compilar tudo: " + fila.size() + " relatório(s) com JasperReports " + v.nome + ".");
+        for (String n : naoEncontrados) log("  ! sub-relatório sem .jrxml na pasta: " + n);
+        aCompilar.setEnabled(false); aCompilarTudo.setEnabled(false);
+        new SwingWorker<int[], String>() {
+            @Override protected int[] doInBackground() throws Exception {
+                int ok = 0, erro = 0;
+                for (Path p : fila) {
+                    Path dest = Paths.get(p.toString().replaceAll("(?i)\\.jrxml$", "") + ".jasper");
+                    publish("→ " + p.getFileName());
+                    if (Compilador.compilar(v, p, dest, this::publish) == 0) ok++; else erro++;
+                }
+                return new int[]{ok, erro};
+            }
+            @Override protected void process(List<String> l) { l.forEach(Janela.this::log); }
+            @Override protected void done() {
+                aCompilar.setEnabled(true); aCompilarTudo.setEnabled(true);
+                try {
+                    int[] r = get();
+                    log((r[1] == 0 ? "✔ " : "✘ ") + r[0] + " compilado(s), " + r[1] + " com erro.");
+                    status(r[1] == 0 ? "Tudo compilado: " + r[0] + " relatório(s)." : r[1] + " relatório(s) com erro. Veja as mensagens.");
+                    if (r[1] > 0) mostrarMensagens();
+                } catch (Exception e) { log("✘ " + e.getMessage()); }
+            }
+        }.execute();
+    }
+
+    // ------------------------------------------------------------------ busca na aba XML
+
+    private JComponent criarBusca() {
+        barraBusca.setVisible(false);
+        barraBusca.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Tema.linha()));
+        JButton prox = new JButton("Próximo"), ant = new JButton("Anterior"), trocar = new JButton("Substituir todos"), fechar = new JButton("✕");
+        campoBusca.addActionListener(e -> buscar(true));
+        prox.addActionListener(e -> buscar(true));
+        ant.addActionListener(e -> buscar(false));
+        trocar.addActionListener(e -> substituirTodos());
+        fechar.addActionListener(e -> { barraBusca.setVisible(false); xml.getHighlighter().removeAllHighlights(); xml.requestFocusInWindow(); });
+        campoBusca.getInputMap().put(KeyStroke.getKeyStroke("ESCAPE"), "fechar");
+        campoBusca.getActionMap().put("fechar", new AbstractAction() { public void actionPerformed(ActionEvent e) { fechar.doClick(); } });
+        barraBusca.add(new JLabel(Icones.de("buscar", 16)));
+        barraBusca.add(campoBusca); barraBusca.add(ant); barraBusca.add(prox); barraBusca.add(buscaMaiusculas);
+        barraBusca.add(new JLabel("  Trocar por")); barraBusca.add(campoTroca); barraBusca.add(trocar); barraBusca.add(fechar);
+        xml.getInputMap().put(KeyStroke.getKeyStroke(KeyEvent.VK_F, MENU), "buscar");
+        xml.getActionMap().put("buscar", new AbstractAction() { public void actionPerformed(ActionEvent e) { mostrarBusca(); } });
+        xml.getInputMap().put(KeyStroke.getKeyStroke("F3"), "proximo");
+        xml.getActionMap().put("proximo", new AbstractAction() { public void actionPerformed(ActionEvent e) { buscar(true); } });
+        return barraBusca;
+    }
+
+    private void mostrarBusca() {
+        if (abas.getSelectedIndex() != 1) abas.setSelectedIndex(1);
+        barraBusca.setVisible(true);
+        if (xml.getSelectedText() != null && !xml.getSelectedText().contains("\n")) campoBusca.setText(xml.getSelectedText());
+        campoBusca.selectAll();
+        campoBusca.requestFocusInWindow();
+        barraBusca.revalidate();
+    }
+
+    private void buscar(boolean frente) {
+        String t = campoBusca.getText();
+        if (t.isEmpty()) return;
+        String doc = xml.getText(), alvo = t;
+        if (!buscaMaiusculas.isSelected()) { doc = doc.toLowerCase(); alvo = alvo.toLowerCase(); }
+        int pos = frente ? doc.indexOf(alvo, xml.getSelectionEnd()) : doc.lastIndexOf(alvo, Math.max(0, xml.getSelectionStart() - 1));
+        if (pos < 0) pos = frente ? doc.indexOf(alvo) : doc.lastIndexOf(alvo);
+        javax.swing.text.Highlighter h = xml.getHighlighter();
+        h.removeAllHighlights();
+        if (pos < 0) { status("\"" + t + "\" não encontrado."); Toolkit.getDefaultToolkit().beep(); return; }
+        int total = 0;
+        for (int i = doc.indexOf(alvo); i >= 0 && total < 2000; i = doc.indexOf(alvo, i + alvo.length()), total++) {
+            try { h.addHighlight(i, i + alvo.length(), new javax.swing.text.DefaultHighlighter.DefaultHighlightPainter(new Color(255, 213, 79, 120))); }
+            catch (Exception ignorado) { }
+        }
+        xml.select(pos, pos + t.length());
+        try {
+            Rectangle r = xml.modelToView2D(pos).getBounds();
+            r.height += 80;
+            xml.scrollRectToVisible(r);
+        } catch (Exception ignorado) { }
+        status(total + " ocorrência(s) de \"" + t + "\".");
+    }
+
+    private void substituirTodos() {
+        String t = campoBusca.getText(), novo = campoTroca.getText();
+        if (t.isEmpty()) return;
+        String doc = xml.getText();
+        String resultado = buscaMaiusculas.isSelected() ? doc.replace(t, novo)
+            : doc.replaceAll("(?i)" + java.util.regex.Pattern.quote(t), java.util.regex.Matcher.quoteReplacement(novo));
+        if (resultado.equals(doc)) { status("Nada para substituir."); return; }
+        int n = (doc.length() - resultado.length()) / Math.max(1, t.length() - novo.length());
+        xml.setText(resultado);
+        status("Substituído" + (t.length() != novo.length() ? " (" + Math.abs(n) + " ocorrência(s))" : "") + ". Ctrl+Z desfaz.");
+    }
 
     private void definirZoom(double z) {
         designer.setZoom(z);
@@ -726,9 +1017,9 @@ public class Janela extends JFrame {
             return new Dimension(fm.stringWidth("00000") + 12, area.getPreferredSize().height);
         }
         @Override protected void paintComponent(Graphics g) {
-            g.setColor(new Color(0xF5F6F8)); g.fillRect(0, 0, getWidth(), getHeight());
+            g.setColor(Tema.regua()); g.fillRect(0, 0, getWidth(), getHeight());
             g.setFont(area.getFont());
-            g.setColor(new Color(0x9AA5B1));
+            g.setColor(Tema.numerosDeLinha());
             FontMetrics fm = g.getFontMetrics();
             int h = fm.getHeight(), ini = Math.max(0, g.getClipBounds().y / h), fim = (g.getClipBounds().y + g.getClipBounds().height) / h + 1;
             int total = area.getLineCount();
