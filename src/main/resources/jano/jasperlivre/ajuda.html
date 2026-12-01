@@ -32,6 +32,8 @@ th { background-color: #F1F3F5; text-align: left; }
 <li><a href="#subrelatorios">Sub-relatórios</a></li>
 <li><a href="#pagina">Página, orientação e prévia de impressão</a></li>
 <li><a href="#compilar">Compilar e versões do JasperReports</a></li>
+<li><a href="#previa-real">Prévia real (PDF)</a></li>
+<li><a href="#comparar">Comparar versões</a></li>
 <li><a href="#recuperar">Recuperar o .jrxml de um .jasper</a></li>
 <li><a href="#aparencia">Tema claro e escuro</a></li>
 <li><a href="#atalhos">Atalhos de teclado</a></li>
@@ -211,6 +213,25 @@ e suas dependências (por exemplo, a pasta do visualizador de relatórios do seu
 
 <p><b>Compilar tudo</b> (Ctrl+F9) compila o relatório aberto e todos os sub-relatórios <code>.jrxml</code> que ele usa, inclusive os sub-relatórios dos sub-relatórios.</p>
 
+<h2><a name="previa-real"></a>Prévia real (PDF)</h2>
+<p><i>Compilar → Prévia real</i> (F6) gera o relatório com o <b>JasperReports de verdade</b>, na versão escolhida, e mostra as páginas. Assim você vê, antes de levar ao sistema,
+como ficam as quebras de página, os campos que esticam, o HTML, os formatos de número e data, os códigos de barras e o QR Code. Dá para salvar ou abrir o PDF.</p>
+<p>Não há conexão com banco de dados. Os dados vêm de:</p>
+<ul>
+<li><b>Dados de exemplo</b>: valores inventados a partir do nome e do tipo de cada campo (CNPJ, CEP, chave de acesso, UF, valores, datas). Escolha quantas linhas.</li>
+<li><b>Arquivo CSV</b>: exporte o resultado do SELECT no SQL Developer, DBeaver ou Excel. A primeira linha tem os nomes dos campos; o separador pode ser <code>;</code> ou <code>,</code>.
+Números como <code>1.234,56</code> ou <code>1234.56</code>, datas como <code>19/11/2026</code> ou <code>2026-11-19</code>. Célula vazia = valor nulo. O botão <i>CSV modelo</i> gera a planilha com as colunas certas.</li>
+</ul>
+<p><i>Parâmetros…</i> define os valores dos parâmetros (a pasta dos sub-relatórios já vem preenchida com a pasta do relatório). As escolhas ficam guardadas para cada relatório.</p>
+<p class="cuidado">Consultas próprias de sub-relatórios e listas precisam do banco e saem vazias na prévia. Sub-relatório ou imagem não encontrado fica em branco (ou vira um ícone), com um aviso.</p>
+
+<h2><a name="comparar"></a>Comparar versões</h2>
+<p><i>Arquivo → Comparar com…</i> compara o relatório aberto com outra versão: um <code>.jrxml</code> ou um <code>.jasper</code> (recuperado na hora). A comparação é pelo <b>conteúdo</b>:
+a ordem dos atributos, a indentação e os metadados do Jaspersoft Studio não contam.</p>
+<p>À esquerda ficam as mudanças por assunto (opções, consulta SQL, campos, parâmetros, variáveis, grupos, estilos, seções e elementos), marcadas como
+<b>+</b> adicionado, <b>−</b> removido, <b>≠</b> alterado e <b>↔</b> movido. À direita, o <b>antes e depois</b> de cada propriedade.
+<i>Ir para o elemento</i> seleciona na folha; <i>Salvar relatório HTML</i> gera um arquivo para anexar à homologação ou enviar por e-mail.</p>
+
 <h2><a name="recuperar"></a>Recuperar o .jrxml de um .jasper</h2>
 <p>Perdeu o .jrxml e só tem o .jasper? Use <i>Arquivo → Recuperar .jrxml de um .jasper</i>, ou simplesmente abra o .jasper.
 O JasperLivre tenta ler o arquivo com cada versão do JasperReports instalada, grava o <code>.jrxml</code> ao lado (ou <code>nome-recuperado.jrxml</code>, se já existir um) e o abre,
@@ -233,6 +254,7 @@ já com a versão que conseguiu ler selecionada. Sub-relatórios que só têm o 
 <tr><th>Ctrl+] / Ctrl+[</th><td>Trazer para a frente / Mandar para o fundo</td></tr>
 <tr><th>Alt (arrastando)</th><td>Mover sem as guias de alinhamento</td></tr>
 <tr><th>F8</th><td>Conferir fórmulas</td></tr>
+<tr><th>F6</th><td>Prévia real (PDF); na janela da prévia, F5 gera de novo e PageUp/PageDown trocam de página</td></tr>
 <tr><th>Ctrl+Shift+setas</th><td>Alinhar à esquerda, direita, topo ou base</td></tr>
 <tr><th>Setas / Shift+setas</th><td>Mover 1 / 10 pontos</td></tr>
 <tr><th>Esc</th><td>Cancelar a ferramenta ou limpar a seleção</td></tr>

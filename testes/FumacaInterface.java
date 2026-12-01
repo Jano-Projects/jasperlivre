@@ -100,6 +100,40 @@ public class FumacaInterface {
             java.util.Map<?, ?> acoes = (java.util.Map<?, ?>) campo(janela, "acoesMensagem");
             return msgs.getText().contains("multiply") && !acoes.isEmpty();
         });
+        passo("comparar versões: janela com as mudanças", () -> {
+            jano.jasperlivre.Relatorio outra = new jano.jasperlivre.Relatorio(rel.xml());
+            org.w3c.dom.Element t = jano.jasperlivre.Relatorio.elementos(outra.bandaDaSecao("title")).get(0);
+            outra.definirMarkup(t, "html");
+            jano.jasperlivre.DialogoComparacao dc = new jano.jasperlivre.DialogoComparacao(janela, outra, "antes", rel, "depois", e -> { });
+            dc.setVisible(true);
+            boolean ok = dc.mudancas().size() == 1 && desenhar((JComponent) dc.getContentPane());
+            dc.dispose();
+            return ok;
+        });
+        boolean temVersao = !jano.jasperlivre.Compilador.versoes().isEmpty();
+        if (temVersao) {
+            passo("prévia real (F6): abre e gera", () -> {
+                // tira a fórmula com erro proposital do passo da conferência
+                for (org.w3c.dom.Element el : jano.jasperlivre.Relatorio.elementos(rel.bandaDaSecao("detail")))
+                    if (jano.jasperlivre.Relatorio.conteudo(el).contains("* 2")) rel.excluir(el);
+                Method m = janela.getClass().getDeclaredMethod("previaReal");
+                m.setAccessible(true);
+                m.invoke(janela);
+                return campo(janela, "dialogoPrevia") != null;
+            });
+            jano.jasperlivre.DialogoPrevia dp = (jano.jasperlivre.DialogoPrevia) campo(janela, "dialogoPrevia");
+            for (long fim = System.currentTimeMillis() + 120000; System.currentTimeMillis() < fim; Thread.sleep(300)) {
+                String[] st = {""};
+                SwingUtilities.invokeAndWait(() -> st[0] = dp.status());
+                if (st[0].startsWith("✔") || st[0].startsWith("✘")) break;
+            }
+            passo("prévia real: páginas geradas pelo JasperReports", () -> {
+                boolean ok = dp.resultado() != null && dp.resultado().ok() && !dp.resultado().paginas.isEmpty() && desenhar((JComponent) dp.getContentPane());
+                if (!ok) System.out.println("      status: " + dp.status());
+                dp.dispose();
+                return ok;
+            });
+        } else System.out.println("  - prévia real: nenhuma versão do JasperReports aqui (testada no CI)");
         passo("abrir relatório com sub-relatório", () -> {
             Method m = janela.getClass().getMethod("abrir", Path.class);
             m.invoke(janela, Path.of("testes/relatorios/pedido-com-itens.jrxml").toAbsolutePath());

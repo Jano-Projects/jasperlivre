@@ -1,5 +1,28 @@
 # Histórico de versões
 
+## 0.6.0 — 2026-12-01
+
+### Prévia real (F6)
+- O relatório é **preenchido e desenhado pelo próprio JasperReports**, com a versão escolhida, e as páginas aparecem numa janela com zoom e navegação. **Salvar PDF** e **Abrir PDF**.
+- **Sem banco de dados**: os dados vêm de um **CSV** (exportado do SQL Developer, DBeaver ou Excel: separador `;` ou `,`, com ou sem aspas, UTF-8 ou Windows-1252, números `1.234,56` ou `1234.56`, datas `dd/MM/aaaa` ou ISO) ou são **dados de exemplo** coerentes com o nome e o tipo de cada campo (CNPJ, CPF, CEP, chave de acesso, UF, valores, datas).
+- **CSV modelo**: gera a planilha com uma coluna por campo, para preencher.
+- **Parâmetros** da prévia (pasta dos sub-relatórios preenchida sozinha), lembrados por relatório.
+- Sub-relatório ou imagem que não é encontrado não interrompe a prévia: fica em branco (ou vira um ícone), com um aviso dizendo qual. O arquivo do usuário não muda.
+- Avisa quando uma fonte do relatório não está instalada e explica os erros comuns (`substring` em texto curto, valor nulo, arquivo não encontrado, erro nas fórmulas).
+- Os instaladores passam a trazer as **fontes DejaVu** do JasperReports (`jasperreports-fonts`), para o PDF sair igual em qualquer computador.
+
+### Comparar versões
+- **Arquivo → Comparar com…**: compara o relatório aberto com outra versão (`.jrxml`, ou `.jasper`, recuperado na hora) **pelo conteúdo**: a ordem dos atributos, a indentação e os metadados do Jaspersoft Studio não contam.
+- Mostra o que foi **adicionado, removido, alterado ou movido**: opções do relatório, consulta SQL (linhas que mudaram), campos, parâmetros, variáveis, grupos, estilos, conjuntos de dados, seções e elementos, com **antes e depois** de cada propriedade, com nomes em português.
+- **Ir para o elemento** e **Salvar relatório HTML** (para anexar à homologação).
+- Elementos são reconhecidos pelo `uuid`; sem ele, pelo tipo e pelo conteúdo, mesmo quando mudam de seção. Elementos criados, duplicados e colados no JasperLivre passam a ter `uuid`.
+- Novo modo `--comparar antes.jrxml depois.jrxml [relatorio.html]`.
+
+### Testes
+- Testes da leitura de CSV, conversão de tipos, dados de exemplo e da comparação.
+- Nova etapa: prévia real com cada versão do JasperReports (exemplo e CSV, código de barras, QR Code, grupos, estilos, subDataset).
+- Teste da interface com a prévia real e a janela de comparação.
+
 ## 0.5.1 — 2026-12-01
 
 ### Correções na conferência das fórmulas

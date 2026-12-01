@@ -37,6 +37,8 @@ public final class App {
         if ((args.length == 3 || args.length == 4) && args[0].equals("--recuperar-arquivo")) { recuperarArquivo(args); return; }
         if ((args.length == 3 || args.length == 4) && args[0].equals("--compilar-arquivo")) { compilarArquivo(args); return; }
         if ((args.length == 2 || args.length == 3) && args[0].equals("--conferir")) { conferirArquivo(args); return; }
+        if ((args.length == 3 || args.length == 4) && args[0].equals("--comparar")) { compararArquivos(args); return; }
+        if (args.length == 5 && args[0].equals("--prever")) { Previa.preverAqui(java.util.Arrays.copyOfRange(args, 1, 5)); return; }
         System.setProperty("awt.useSystemAAFontSettings", "lcd");
         System.setProperty("swing.aatext", "true");
         SwingUtilities.invokeLater(() -> {
@@ -75,6 +77,23 @@ public final class App {
             System.out.println(res.tipos.size() + " expressões · " + res.erros() + " erro(s) · " + res.avisos() + " aviso(s)"
                 + (res.tiposConferidos ? "" : " · conferência simples (sem o compilador Java)"));
             System.exit(res.erros() > 0 ? 1 : 0);
+        } catch (Exception e) {
+            System.out.println("ERRO: " + e);
+            System.exit(3);
+        }
+    }
+
+    /** Compara duas versões de um .jrxml; com um terceiro argumento, grava o relatório em HTML. */
+    private static void compararArquivos(String[] args) {
+        try {
+            Relatorio a = new Relatorio(Files.readString(Paths.get(args[1]))), b = new Relatorio(Files.readString(Paths.get(args[2])));
+            java.util.List<Comparacao.Mudanca> l = Comparacao.comparar(a, b);
+            System.out.print(Comparacao.texto(l));
+            if (args.length == 4) {
+                Files.writeString(Paths.get(args[3]), Comparacao.html(l, Paths.get(args[1]).getFileName().toString(), Paths.get(args[2]).getFileName().toString()));
+                System.out.println("Relatório da comparação: " + args[3]);
+            }
+            System.exit(l.isEmpty() ? 0 : 1);
         } catch (Exception e) {
             System.out.println("ERRO: " + e);
             System.exit(3);

@@ -287,6 +287,45 @@ public class TestesModelo {
             .anyMatch(e -> e.no.getTagName().equals("datasetParameterExpression") && e.dataset == rs.raiz())
             && rs.expressoes().stream().anyMatch(e -> e.no.getTagName().equals("textFieldExpression") && e.dataset != rs.raiz()));
 
+        // ---------------------------------------------------------------- prévia: CSV e conversão de tipos (sem o JasperReports)
+        conferir("número pt-BR", jano.jasperlivre.Previa.normalizarNumero("1.234,56").equals("1234.56") && jano.jasperlivre.Previa.normalizarNumero("1,234.56").equals("1234.56")
+            && jano.jasperlivre.Previa.normalizarNumero("99,9").equals("99.9") && jano.jasperlivre.Previa.normalizarNumero("1.234.567").equals("1234567")
+            && jano.jasperlivre.Previa.normalizarNumero("R$ 10,00").equals("10.00"));
+        conferir("converter tipos do CSV", new java.math.BigDecimal("1234.56").equals(jano.jasperlivre.Previa.converter("1.234,56", java.math.BigDecimal.class))
+            && Integer.valueOf(7).equals(jano.jasperlivre.Previa.converter("7", Integer.class))
+            && jano.jasperlivre.Previa.converter("19/11/2026 14:30", java.sql.Timestamp.class) instanceof java.sql.Timestamp
+            && Boolean.TRUE.equals(jano.jasperlivre.Previa.converter("S", Boolean.class))
+            && jano.jasperlivre.Previa.converter("", String.class) == null);
+        List<java.util.Map<String, String>> csv = jano.jasperlivre.Previa.lerCsv(Path.of("testes/dados/pedidos.csv"), java.util.Set.of("CLIENTE", "NUMERO", "DATA", "VALOR"));
+        conferir("CSV com ; aspas e BOM", csv.size() == 3 && csv.get(0).get("CLIENTE").equals("ACME; Indústria")
+            && csv.get(2).get("CLIENTE").equals("Gama \"Ltda\"") && csv.get(0).get("VALOR").equals("1.234,56"));
+        String modelo = jano.jasperlivre.Previa.csvModelo(new Relatorio(Files.readString(Path.of("testes/relatorios/pedidos.jrxml"))));
+        conferir("CSV modelo com os campos", modelo.split("\r\n")[0].replace("\uFEFF", "").split(";").length == 4);
+        conferir("dados de exemplo coerentes", jano.jasperlivre.Previa.exemplo("NOT_ST_CNPJEMIT", "java.lang.String", 0).equals("43238138000136")
+            && ((String) jano.jasperlivre.Previa.exemplo("NOT_ST_CHAVEACESSO", "java.lang.String", 0)).length() >= 44
+            && jano.jasperlivre.Previa.exemplo("VALOR", "java.math.BigDecimal", 0) instanceof java.math.BigDecimal);
+
+        // ---------------------------------------------------------------- comparar versões
+        String xmlBase = Files.readString(Path.of("testes/relatorios/pedidos.jrxml"));
+        Relatorio va = new Relatorio(xmlBase), vb = new Relatorio(xmlBase);
+        conferir("comparar: mesma versão não tem diferenças", jano.jasperlivre.Comparacao.comparar(va, vb).isEmpty());
+        conferir("comparar: ignora ordem de atributos e indentação", jano.jasperlivre.Comparacao.comparar(va, new Relatorio(vb.xml())).isEmpty());
+        Element cmpTxt = Relatorio.elementos(vb.bandaDaSecao("title")).get(0);
+        vb.definirMarkup(cmpTxt, "html");
+        vb.definirAtributo(Relatorio.reportElement(cmpTxt), "x", "33", null);
+        Element mover = Relatorio.elementos(vb.bandaDaSecao("detail")).get(0);
+        vb.moverPara(mover, vb.bandaDaSecao("summary"), 0, 0);
+        vb.novoDado("parameter", "NOVO", "java.lang.String", "");
+        vb.excluir(vb.campos().stream().filter(c -> c.getAttribute("name").equals("DATA")).findFirst().get());
+        List<jano.jasperlivre.Comparacao.Mudanca> mud = jano.jasperlivre.Comparacao.comparar(va, vb);
+        conferir("comparar: alterado com detalhes antes/depois", mud.stream().anyMatch(m -> m.tipo == jano.jasperlivre.Comparacao.Tipo.ALTERADO
+            && m.categoria.equals("Elementos") && m.detalhes.stream().anyMatch(d -> d[0].startsWith("Marcação") && d[2].equals("html"))
+            && m.detalhes.stream().anyMatch(d -> d[0].startsWith("Posição x") && d[2].equals("33"))));
+        conferir("comparar: elemento que mudou de seção", mud.stream().anyMatch(m -> m.tipo == jano.jasperlivre.Comparacao.Tipo.MOVIDO && m.alvo == mover));
+        conferir("comparar: parâmetro novo e campo removido", mud.stream().anyMatch(m -> m.tipo == jano.jasperlivre.Comparacao.Tipo.ADICIONADO && m.titulo.equals("Parâmetro NOVO"))
+            && mud.stream().anyMatch(m -> m.tipo == jano.jasperlivre.Comparacao.Tipo.REMOVIDO && m.titulo.equals("Campo DATA")));
+        conferir("comparar: relatório em HTML", jano.jasperlivre.Comparacao.html(mud, "a.jrxml", "b.jrxml").contains("Parâmetro NOVO"));
+
         // ---------------------------------------------------------------- XML inválido
         boolean recusou;
         try { new Relatorio("<relatorio/>"); recusou = false; } catch (Exception e) { recusou = true; }

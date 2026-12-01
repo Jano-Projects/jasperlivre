@@ -82,3 +82,23 @@ for dir in "$VERSOES_DIR"/*/; do
   done
   ok "conferência sem falsos erros com JasperReports $v (inclusive TRIM e IF)"
 done
+
+PWD_ABS="$(pwd)"
+etapa "6. Prévia real (JasperReports preenchendo e desenhando, sem banco)"
+for dir in "$VERSOES_DIR"/*/; do
+  v="$(basename "$dir")"
+  touch build/testes/vazio.properties
+  for caso in "testes/relatorios/pedidos.jrxml exemplo:5" "testes/relatorios/pedidos.jrxml $PWD/testes/dados/pedidos.csv" \
+              "build/testes/elementos.jrxml exemplo:2" "build/testes/recursos.jrxml exemplo:4" "testes/relatorios/subconjunto.jrxml exemplo:1"; do
+    set -- $caso
+    saida="build/testes/previa-$v-$(basename "$1" .jrxml)-$(basename "$2" | tr ':' '-')"
+    rm -rf "$saida"; mkdir -p "$saida"
+    log="$(cd "$(dirname "$1")" && java -Djava.awt.headless=true -cp "$PWD_ABS/$dir*:$PWD_ABS/build/entrada/jasperlivre.jar" jano.jasperlivre.App --prever "$(basename "$1")" "$2" "$PWD_ABS/$saida" "$PWD_ABS/build/testes/vazio.properties" 2>&1 || true)"
+    if [ -f "$saida/previa.pdf" ] && ls "$saida"/pagina-*.png >/dev/null 2>&1; then
+      ok "prévia com JasperReports $v: $(basename "$1") com $(basename "$2")"
+    else
+      echo "  ✘ prévia falhou ($v, $1, $2):"; echo "$log" | grep -v "^Picked" | tail -5; exit 1
+    fi
+  done
+done
+

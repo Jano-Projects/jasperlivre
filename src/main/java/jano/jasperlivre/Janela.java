@@ -203,6 +203,11 @@ public class Janela extends JFrame {
     private final Action aColar = acao("Colar", "colar", tecla(KeyEvent.VK_V, MENU), "Colar (Ctrl+V)", this::colar);
     private final Action aConferir = acao("Conferir fórmulas", "expressao", tecla(KeyEvent.VK_F8, 0),
         "Conferir todas as expressões do relatório: erros de tipo, campos que não existem e armadilhas (F8)", this::conferirRelatorio);
+    private final Action aPreviaReal = acao("Prévia real (PDF)…", "pagina", tecla(KeyEvent.VK_F6, 0),
+        "Gerar o relatório com o JasperReports, com dados de exemplo ou de um CSV, sem banco (F6)", this::previaReal);
+    private final Action aComparar = acao("Comparar com…", "buscar", null,
+        "Comparar este relatório com outra versão (.jrxml ou .jasper) e ver o que mudou", this::comparar);
+    private DialogoPrevia dialogoPrevia;
     private final Action aRecuperar = acao("Recuperar .jrxml de um .jasper…", "jasper", null,
         "Abre um relatório que só existe compilado (.jasper)", this::recuperarEscolhendo);
 
@@ -263,6 +268,7 @@ public class Janela extends JFrame {
         tb.add(comp);
         tb.add(botao(aCompilarTudo));
         tb.add(botao(aConferir));
+        tb.add(botao(aPreviaReal));
         tb.add(Box.createHorizontalStrut(6));
         tb.add(botao(aAjuda));
         return tb;
@@ -281,7 +287,7 @@ public class Janela extends JFrame {
 
         JMenu arq = new JMenu("Arquivo");
         arq.setMnemonic('A');
-        arq.add(aNovo); arq.add(aAbrir); arq.add(menuRecentes); arq.add(aRecuperar);
+        arq.add(aNovo); arq.add(aAbrir); arq.add(menuRecentes); arq.add(aRecuperar); arq.add(aComparar);
         arq.addSeparator();
         arq.add(aSalvar); arq.add(aSalvarComo);
         arq.addSeparator();
@@ -361,6 +367,7 @@ public class Janela extends JFrame {
         c.add(aCompilar);
         c.add(aCompilarTudo);
         c.add(aConferir);
+        c.add(aPreviaReal);
         compilarAoSalvar.addActionListener(e -> PREFS.putBoolean("compilarAoSalvar", compilarAoSalvar.isSelected()));
         c.add(compilarAoSalvar);
         c.addSeparator();
@@ -1062,6 +1069,50 @@ public class Janela extends JFrame {
         if (alvo.getTagName().equals("band")) { designer.selecionarBanda(alvo); designer.mostrar(alvo); }
         else if (Relatorio.reportElement(alvo) != null) { designer.selecionar(alvo); designer.mostrar(alvo); }
         else { esquerda.setSelectedComponent(dados); dados.editarItem(alvo); }
+    }
+
+    /** Abre (ou traz para a frente) a prévia real e gera de novo. */
+    private void previaReal() {
+        if (rel == null || !aplicarXmlPendente()) return;
+        if (dialogoPrevia == null || !dialogoPrevia.isDisplayable())
+            dialogoPrevia = new DialogoPrevia(this, () -> rel, () -> arquivo, () -> (Compilador.Versao) versao.getSelectedItem());
+        dialogoPrevia.setTitle("Prévia real — " + (arquivo == null ? "relatório novo" : arquivo.getFileName()));
+        dialogoPrevia.setVisible(true);
+        dialogoPrevia.toFront();
+        dialogoPrevia.gerar();
+    }
+
+    /** Compara o relatório aberto com outra versão. */
+    private void comparar() {
+        if (rel == null || !aplicarXmlPendente()) return;
+        JFileChooser fc = new JFileChooser(arquivo == null ? null : arquivo.toAbsolutePath().getParent().toFile());
+        fc.setDialogTitle("Comparar com qual versão?");
+        fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("Relatórios (.jrxml, .jasper)", "jrxml", "jasper"));
+        if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        java.nio.file.Path outro = fc.getSelectedFile().toPath();
+        setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        new SwingWorker<Relatorio, Void>() {
+            @Override protected Relatorio doInBackground() throws Exception {
+                java.nio.file.Path jrxml = outro;
+                if (outro.toString().toLowerCase().endsWith(".jasper")) {
+                    jrxml = java.nio.file.Files.createTempFile("jasperlivre-comparar-", ".jrxml");
+                    java.nio.file.Files.deleteIfExists(jrxml);
+                    if (Compilador.recuperar((Compilador.Versao) versao.getSelectedItem(), outro, jrxml, s -> { }) == null)
+                        throw new java.io.IOException("Nenhuma versão do JasperReports conseguiu ler " + outro.getFileName());
+                }
+                return new Relatorio(java.nio.file.Files.readString(jrxml));
+            }
+            @Override protected void done() {
+                setCursor(Cursor.getDefaultCursor());
+                try {
+                    Relatorio antes = get();
+                    new DialogoComparacao(Janela.this, antes, outro.getFileName().toString(), rel,
+                        arquivo == null ? "relatório aberto" : arquivo.getFileName() + " (aberto)", Janela.this::irPara).setVisible(true);
+                } catch (Exception e) {
+                    JOptionPane.showMessageDialog(Janela.this, "Não foi possível comparar: " + (e.getCause() != null ? e.getCause().getMessage() : e.getMessage()));
+                }
+            }
+        }.execute();
     }
 
     /** Confere as fórmulas de todo o relatório e lista os problemas nas mensagens, clicáveis. */

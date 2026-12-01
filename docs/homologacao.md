@@ -47,6 +47,8 @@ funcionou e anote o que não funcionou.
 - [ ] Criar uma imagem, um código de barras e um QR Code; selecionar vários e alinhar; copiar um elemento para outro relatório.
 - [ ] Trocar para o tema escuro e voltar (*Exibir › Tema*).
 - [ ] Conferir fórmulas (F8) num relatório real: clicar numa mensagem leva ao elemento.
+- [ ] Prévia real (F6) com dados de exemplo e com um CSV exportado do banco; abrir o PDF.
+- [ ] Comparar com… uma versão anterior do mesmo relatório (`.jrxml` e `.jasper`) e salvar o relatório HTML.
 - [ ] Criar um grupo com subtotal e uma variável de total; compilar e imprimir pelo sistema.
 - [ ] Abrir um `.jasper` e conferir o `.jrxml` recuperado.
 - [ ] Trocar para paisagem em *Relatório › Configurar página* e conferir a prévia (F5).

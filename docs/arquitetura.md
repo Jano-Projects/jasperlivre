@@ -68,6 +68,23 @@ A `Conferencia` faz o mesmo antes, dentro do editor, com o **compilador Java emb
 
 Os testes conferem que nenhum relatório compilado pelo JasperReports recebe "erro" da conferência.
 
+## A prévia real: `Previa`
+
+Como a compilação, roda numa **JVM separada** com a versão escolhida no classpath (modo `--prever`), com o diretório de trabalho na pasta do relatório
+(caminhos relativos de imagens e sub-relatórios). Tudo por reflexão: o JasperLivre continua sem depender do JasperReports para compilar.
+
+1. A cópia do `.jrxml` é ajustada só para a prévia: imagens com `onErrorType="Icon"` e expressões de sub-relatório passando por
+   `Previa.subrelatorio(...)`, que devolve `null` (sub-relatório em branco, com aviso) quando o arquivo não existe.
+2. A fonte de dados é um `JRDataSource` criado com `java.lang.reflect.Proxy`: cada valor do CSV (ou de exemplo) é convertido para a classe do campo.
+3. `JasperFillManager.fillReport`, `JasperExportManager.exportReportToPdfFile` e `JasperPrintManager.printPageToImage` (zoom 2) geram o PDF e um PNG por página.
+4. A janela lê as linhas `PDF:`, `PAGINA:`, `AVISO:` e `ERRO:` da saída do processo.
+
+## A comparação: `Comparacao`
+
+Cada item vira um mapa caminho → valor (atributos e textos), sem `uuid`, sem `xmlns` e sem propriedades `com.jaspersoft.studio.*`; a diferença entre os mapas
+são as propriedades alteradas. Elementos são pareados pelo `uuid` do `reportElement` (ou, sem ele, por tipo e conteúdo); campos, parâmetros, variáveis,
+grupos, estilos e conjuntos de dados, pelo nome; seções, pela posição (`detail[0]`, `group:Cliente/groupHeader[0]`). A consulta SQL é comparada linha a linha (LCS).
+
 ## A compilação: `Compilador`
 
 1. **Onde estão as versões.** Pastas `jasperreports/<versão>/` ao lado da pasta do programa (nos instaladores), em `build/conteudo/jasperreports/` (em desenvolvimento) e na pasta do usuário (versões importadas).

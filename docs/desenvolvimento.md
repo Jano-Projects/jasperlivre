@@ -37,6 +37,7 @@ bash ferramentas/testar.sh
 | 3. Compilação real | Compila `testes/relatorios/*.jrxml` e os gerados na etapa 1 (inclusive código de barras e QR Code) com **cada versão** do JasperReports baixada |
 | 4. Recuperação | Recupera o `.jrxml` de um `.jasper` compilado na etapa 3 e o compila de novo |
 | 5. Conferência × compilação | Todo relatório compilado na etapa 3 passa pela conferência das fórmulas (`--conferir`) sem nenhum erro |
+| 6. Prévia real | Gera PDF e páginas (`--prever`) com cada versão: dados de exemplo, CSV (`testes/dados/pedidos.csv`), código de barras, QR Code, grupos e subDataset |
 
 Ao achar um relatório que o editor não trata bem, coloque uma cópia **sem dados sensíveis** em `testes/relatorios/`. Ele passa a ser compilado em todos os testes.
 

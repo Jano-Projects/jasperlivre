@@ -50,6 +50,8 @@ ele abra sem surpresas. Tudo com software livre, rodando no seu computador.
 - **Prévia da página** (F5): o detalhe repetido até encher a folha e o rodapé no fim, para ver o resultado antes de imprimir.
 - **Elementos**: textos, campos, linhas, retângulos, elipses, **imagens** (mostradas de verdade), **molduras**, **código de barras**, **QR Code**, **sub-relatórios** e **quebras de página**, numa paleta ao lado da folha. Dá para mover entre seções e para dentro de molduras, redimensionar pelas alças, e a seção cresce sozinha quando o elemento não cabe.
 - **Seleção múltipla**: alinhar, igualar tamanhos e distribuir (menu *Formatar*, Ctrl+Shift+setas), e **copiar e colar entre relatórios**, levando junto os campos e parâmetros usados.
+- **Prévia real** (F6): o relatório gerado pelo próprio JasperReports, com dados de exemplo ou de um **CSV** (sem banco), páginas na tela e PDF.
+- **Comparar versões**: o que mudou entre dois relatórios (`.jrxml` ou `.jasper`), com antes e depois de cada propriedade e relatório em HTML para a homologação.
 - **Conferir fórmulas** (F8): todas as expressões compiladas com os tipos dos campos, como o JasperReports faz, com erros em português e um clique para ir ao elemento. Pega também armadilhas que só aparecem na impressão (campo nulo, texto com `==`, total no título, "Página X de Y").
 - **Variáveis, grupos e estilos**: somas, contagens e subtotais por grupo, grupos com nova página e cabeçalho repetido, estilos aplicados a vários elementos. Renomear um campo atualiza todas as expressões.
 - **Impressão**: campos que esticam, elementos que descem junto, "avaliar no fim do relatório", o que fazer sem dados, colunas para etiquetas.
@@ -69,6 +71,10 @@ ele abra sem surpresas. Tudo com software livre, rodando no seu computador.
 <tr>
 <td><img src="docs/capturas/previa-paisagem.png" alt="Prévia de uma página em paisagem, com o detalhe repetido e o rodapé no fim da folha"></td>
 <td><img src="docs/capturas/designer-escuro.png" alt="O designer no tema escuro, com logotipo, QR Code, código de barras e texto em HTML"></td>
+</tr>
+<tr>
+<td><img src="docs/capturas/previa-real.png" alt="Prévia real: o relatório gerado pelo JasperReports com dados de exemplo"></td>
+<td><img src="docs/capturas/comparar.png" alt="Comparar versões: as mudanças entre duas versões do DANFE, com antes e depois"></td>
 </tr>
 <tr>
 <td colspan="2"><img src="docs/capturas/conferencia.png" alt="Conferência das fórmulas: a aba Estrutura à esquerda e, nas mensagens, os erros e avisos de cada expressão com o trecho marcado"></td>
@@ -106,6 +112,7 @@ e o programa funciona **sem internet**. Os arquivos `.jrxml` passam a abrir com 
 | `Ctrl+D` / `Delete` | Duplicar / Excluir |
 | `Ctrl+Shift+Setas` | Alinhar os selecionados |
 | `F8` | Conferir fórmulas |
+| `F6` | Prévia real (PDF) |
 | `Ctrl+F9` | Compilar com os sub-relatórios |
 | `Ctrl+9` / `Ctrl+0` | Página inteira na janela / Tamanho real |
 | `F1` | Guia completo |
@@ -142,13 +149,17 @@ Detalhes e decisões em [docs/arquitetura.md](docs/arquitetura.md).
 
 ```
 src/main/java/jano/jasperlivre/
-├── App.java                  ponto de entrada (--compilar, --recuperar, --conferir, --versao)
+├── App.java                  ponto de entrada (--compilar, --recuperar, --conferir, --prever, --comparar, --versao)
 ├── Janela.java               janela principal: menus, barra, abas, arquivos
 ├── Designer.java             a folha: seções, elementos, réguas, prévia
 ├── Relatorio.java            modelo do .jrxml (XML em árvore) + desfazer/refazer
 ├── PainelPropriedades.java   painel da direita (um ou vários elementos)
 ├── DialogoExpressao.java     assistente de expressões
 ├── Conferencia.java          conferência das fórmulas (compilador Java embutido)
+├── Previa.java               prévia real: dados (CSV/exemplo) e geração com o JasperReports
+├── DialogoPrevia.java        janela da prévia real
+├── Comparacao.java           comparação de versões pelo conteúdo
+├── DialogoComparacao.java    janela da comparação
 ├── PainelEstrutura.java      aba Estrutura: seções e elementos
 ├── PainelDados.java          painel da esquerda: SQL, campos, parâmetros, variáveis, grupos, estilos
 ├── Compilador.java           versões do JasperReports e compilação
@@ -208,4 +219,5 @@ Componentes de terceiros, distribuídos com os instaladores:
 [JasperReports Library](https://github.com/TIBCOSoftware/jasperreports) (LGPL-3.0, © Cloud Software Group; JasperReports® é marca de seus donos, e este projeto não é afiliado a eles) e
 o Java embutido, [Eclipse Temurin / OpenJDK](https://adoptium.net) (GPL-2.0 com Classpath Exception),
 o visual [FlatLaf](https://github.com/JFormDesigner/FlatLaf) (Apache-2.0) e, para códigos de barras e QR Code,
-[Barbecue](https://barbecue.sourceforge.net) (BSD) e [ZXing](https://github.com/zxing/zxing) (Apache-2.0).
+[Barbecue](https://barbecue.sourceforge.net) (BSD) e [ZXing](https://github.com/zxing/zxing) (Apache-2.0);
+as fontes DejaVu do pacote `jasperreports-fonts` (licença livre da DejaVu).

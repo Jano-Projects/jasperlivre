@@ -372,6 +372,7 @@ public class Relatorio {
         antesDeAlterar(null);
         boolean componente = tipo.equals("barcode") || tipo.equals("qrcode");
         Element el = criar(componente ? "componentElement" : tipo), re = criar("reportElement");
+        re.setAttribute("uuid", java.util.UUID.randomUUID().toString());   // identidade estável (comparar versões, Studio)
         re.setAttribute("x", "" + x); re.setAttribute("y", "" + y);
         re.setAttribute("width", "" + w); re.setAttribute("height", "" + h);
         el.appendChild(re);
@@ -556,7 +557,8 @@ public class Relatorio {
         antesDeAlterar(null);
         Element c = (Element) el.cloneNode(true);
         Element re = reportElement(c);
-        re.removeAttribute("uuid");
+        NodeList copias = c.getElementsByTagName("reportElement");
+        for (int i = 0; i < copias.getLength(); i++) ((Element) copias.item(i)).setAttribute("uuid", java.util.UUID.randomUUID().toString());
         re.setAttribute("x", "" + (num(re, "x", 0) + 10));
         re.setAttribute("y", "" + (num(re, "y", 0) + 10));
         el.getParentNode().insertBefore(c, el.getNextSibling());
@@ -800,7 +802,7 @@ public class Relatorio {
         for (Element e : filhos(lista, null)) {
             Element novo = (Element) doc.importNode(e, true);
             NodeList res = novo.getElementsByTagName("reportElement");
-            for (int i = 0; i < res.getLength(); i++) ((Element) res.item(i)).removeAttribute("uuid");
+            for (int i = 0; i < res.getLength(); i++) ((Element) res.item(i)).setAttribute("uuid", java.util.UUID.randomUUID().toString());
             Element re = reportElement(novo);
             re.setAttribute("x", "" + Math.max(0, num(re, "x", 0) + dx));
             re.setAttribute("y", "" + Math.max(0, num(re, "y", 0) + dy));
