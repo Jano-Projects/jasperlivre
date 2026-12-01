@@ -61,12 +61,30 @@ public final class Conferencia {
 
     public static Resultado conferir(Relatorio rel, List<Path> cp) {
         List<Expressao> exprs = rel.expressoes();
-        List<String[]> itens = new ArrayList<>();
-        for (Expressao e : exprs) itens.add(new String[]{e.texto, e.tipoEsperado});
         Resultado r = new Resultado();
-        List<List<String[]>> porExpressao = analisar(rel, itens, cp, r);
-        for (int i = 0; i < exprs.size(); i++)
-            for (String[] m : porExpressao.get(i)) r.problemas.add(new Problema(Nivel.valueOf(m[0]), exprs.get(i).onde, m[1], exprs.get(i).dono));
+        String[] tipos = new String[exprs.size()];
+        // cada conjunto de dados (consulta principal e subDatasets) tem seus próprios campos e variáveis
+        Map<Element, List<Integer>> porDataset = new LinkedHashMap<>();
+        for (int i = 0; i < exprs.size(); i++) porDataset.computeIfAbsent(exprs.get(i).dataset, k -> new ArrayList<>()).add(i);
+        for (Map.Entry<Element, List<Integer>> grupo : porDataset.entrySet()) {
+            List<String[]> itens = new ArrayList<>();
+            for (int i : grupo.getValue()) itens.add(new String[]{exprs.get(i).texto, exprs.get(i).tipoEsperado});
+            Resultado parcial = new Resultado();
+            List<List<String[]>> porExpressao = analisar(rel, grupo.getKey(), itens, cp, parcial);
+            r.tiposConferidos |= parcial.tiposConferidos;
+            r.funcoesConferidas |= parcial.funcoesConferidas;
+            for (int k = 0; k < grupo.getValue().size(); k++) {
+                int i = grupo.getValue().get(k);
+                tipos[i] = parcial.tipos.get(k);
+                String onde = exprs.get(i).onde + (grupo.getKey() == rel.raiz() ? "" : " (conjunto " + grupo.getKey().getAttribute("name") + ")");
+                for (String[] m : porExpressao.get(k)) r.problemas.add(new Problema(Nivel.valueOf(m[0]), onde, m[1], exprs.get(i).dono));
+            }
+        }
+        r.tipos.addAll(Arrays.asList(tipos));
+        // "a função TRIM não pôde ser conferida" uma vez só, não em cada uso
+        Set<String> funcoesAvisadas = new HashSet<>();
+        r.problemas.removeIf(p -> p.nivel == Nivel.DICA && (p.mensagem.startsWith("A função ") || p.mensagem.startsWith("Usa classes do JasperReports"))
+            && !funcoesAvisadas.add(p.mensagem));
         regrasDoRelatorio(rel, exprs, r);
         r.problemas.sort(Comparator.comparing((Problema p) -> p.nivel));
         return r;
@@ -77,7 +95,7 @@ public final class Conferencia {
         Resultado r = new Resultado();
         List<String[]> itens = new ArrayList<>();
         itens.add(new String[]{texto, tipoEsperado == null ? "java.lang.Object" : tipoEsperado});
-        for (String[] m : analisar(rel, itens, cp, r).get(0)) r.problemas.add(new Problema(Nivel.valueOf(m[0]), "Expressão", m[1], null));
+        for (String[] m : analisar(rel, rel.raiz(), itens, cp, r).get(0)) r.problemas.add(new Problema(Nivel.valueOf(m[0]), "Expressão", m[1], null));
         r.problemas.sort(Comparator.comparing((Problema p) -> p.nivel));
         return r;
     }
@@ -112,7 +130,7 @@ public final class Conferencia {
      * Compila as expressões e devolve, para cada uma, uma lista de {nível, mensagem}.
      * Preenche r.tipos com o tipo de cada expressão (ou "?").
      */
-    static List<List<String[]>> analisar(Relatorio rel, List<String[]> itens, List<Path> cp, Resultado r) {
+    static List<List<String[]>> analisar(Relatorio rel, Element ds, List<String[]> itens, List<Path> cp, Resultado r) {
         List<List<String[]>> saida = new ArrayList<>();
         for (int i = 0; i < itens.size(); i++) { saida.add(new ArrayList<>()); r.tipos.add("?"); }
         boolean temJr = cp.stream().anyMatch(p -> p.getFileName().toString().matches("jasperreports-\\d.*\\.jar"));
@@ -120,7 +138,7 @@ public final class Conferencia {
         // referências: $F{X} -> $F0 (mesmo comprimento, para as colunas baterem com o texto original)
         Map<String, Ref> refs = new LinkedHashMap<>();
         Set<String> grupos = new HashSet<>();
-        for (Element g : rel.grupos()) grupos.add(g.getAttribute("name") + "_COUNT");
+        for (Element g : filhos(ds, "group")) grupos.add(g.getAttribute("name") + "_COUNT");
         List<String> traduzidas = new ArrayList<>();
         for (int i = 0; i < itens.size(); i++) {
             String texto = itens.get(i)[0];
@@ -136,7 +154,7 @@ public final class Conferencia {
                 else {
                     Ref ref = refs.get(chave);
                     if (ref == null) {
-                        String tipo = tipoDe(rel, t, nome, grupos, temJr);
+                        String tipo = tipoDe(ds, t, nome, grupos, temJr);
                         if (tipo == null) {
                             saida.get(i).add(new String[]{"ERRO", (t == 'F' ? "O campo " : t == 'P' ? "O parâmetro " : "A variável ") + m.group()
                                 + " não existe neste relatório. Crie no painel Dados ou corrija o nome (maiúsculas e minúsculas contam)."});
@@ -144,8 +162,8 @@ public final class Conferencia {
                         }
                         ref = new Ref();
                         ref.t = t; ref.nome = nome; ref.tipo = tipo; ref.id = "$" + t + refs.size();
-                        ref.podeSerNulo = t == 'F' || t == 'P' && !PADRAO_P.containsKey(nome) && semValorPadrao(rel, nome)
-                            || t == 'V' && !PADRAO_V.containsKey(nome) && !grupos.contains(nome) && semValorInicial(rel, nome);
+                        // variáveis ficam de fora: costumam ser montadas para nunca vir nulas (ex.: x == null ? "" : ...)
+                        ref.podeSerNulo = t == 'F' || t == 'P' && !PADRAO_P.containsKey(nome) && semValorPadrao(ds, nome);
                         refs.put(chave, ref);
                     }
                     troca = ref.id;
@@ -227,9 +245,14 @@ public final class Conferencia {
             String traduzido = traduzir(msg, refs, itens.get(i)[1]);
             Nivel nivel = Nivel.ERRO;
             Matcher fn = Pattern.compile("symbol:\\s+method\\s+([A-Z][A-Z0-9_]*)\\(").matcher(msg);
-            if (fn.find() && funcoes.isEmpty()) {
+            if (!temJr && (msg.contains("net.sf.jasperreports") || msg.matches("(?s).*symbol:\\s+class\\s+JR\\w+.*"))) {
+                nivel = Nivel.DICA;
+                traduzido = "Usa classes do JasperReports, que só podem ser conferidas com uma versão do JasperReports escolhida.";
+                naExpressao = false;
+            } else if (fn.find() && funcoes.isEmpty()) {
                 nivel = Nivel.DICA;
                 traduzido = "A função " + fn.group(1) + " é do JasperReports e só pode ser conferida com uma versão do JasperReports instalada.";
+                naExpressao = false;
             }
             if (naExpressao) {
                 String original = itens.get(i)[0];
@@ -252,21 +275,15 @@ public final class Conferencia {
         return -1;
     }
 
-    private static boolean semValorPadrao(Relatorio rel, String nome) {
-        for (Element p : rel.parametros()) if (p.getAttribute("name").equals(nome)) return filho(p, "defaultValueExpression") == null;
-        return true;
-    }
-
-    private static boolean semValorInicial(Relatorio rel, String nome) {
-        for (Element v : rel.variaveis())
-            if (v.getAttribute("name").equals(nome)) return filho(v, "initialValueExpression") == null && v.getAttribute("calculation").matches("|Nothing|First|Lowest|Highest");
+    private static boolean semValorPadrao(Element ds, String nome) {
+        for (Element p : filhos(ds, "parameter")) if (p.getAttribute("name").equals(nome)) return filho(p, "defaultValueExpression") == null;
         return true;
     }
 
     /** Tipo Java de uma referência, ou null se ela não existe. */
-    private static String tipoDe(Relatorio rel, char t, String nome, Set<String> grupos, boolean temJr) {
+    private static String tipoDe(Element ds, char t, String nome, Set<String> grupos, boolean temJr) {
         String tag = t == 'F' ? "field" : t == 'P' ? "parameter" : "variable";
-        for (Element e : filhos(rel.raiz(), tag))
+        for (Element e : filhos(ds, tag))
             if (e.getAttribute("name").equals(nome)) return limpar(e.getAttribute("class").isEmpty() ? "java.lang.String" : e.getAttribute("class"), temJr);
         if (t == 'P' && PADRAO_P.containsKey(nome)) return limpar(PADRAO_P.get(nome), temJr);
         if (t == 'V' && (PADRAO_V.containsKey(nome) || grupos.contains(nome))) return "java.lang.Integer";
@@ -348,6 +365,8 @@ public final class Conferencia {
             if (s.startsWith("variable ")) return "\"" + s.substring(9) + "\" não é conhecido. Texto precisa estar entre aspas; campos são $F{NOME}, parâmetros $P{NOME} e variáveis $V{NOME}.";
             return "Não encontrado: " + s;
         }
+        if ((m = Pattern.compile("package (\\S+) does not exist").matcher(primeira)).find())
+            return "O pacote " + m.group(1) + " não foi encontrado. Confira o nome completo da classe.";
         if (primeira.contains("incomparable types")) return "Não dá para comparar estes tipos: " + primeira.replaceAll(".*incomparable types:\\s*", "").replace("java.lang.", "") + ".";
         if (primeira.contains("unclosed string literal")) return "Há aspas abertas que não foram fechadas.";
         if (primeira.contains("unclosed character literal")) return "Use aspas duplas para texto: \"A\" em vez de 'A'.";
@@ -509,7 +528,7 @@ public final class Conferencia {
                     + curto(cls) + ".", null));
             if (calc.matches("Count|DistinctCount") && !numerica)
                 r.problemas.add(new Problema(Nivel.ERRO, onde, "Contagem precisa de um tipo numérico (Integer ou Long), mas a variável é " + curto(cls) + ".", null));
-            if (!calc.isEmpty() && !calc.equals("Nothing") && filho(v, "variableExpression") == null && !calc.matches("Count|DistinctCount"))
+            if (!calc.isEmpty() && !calc.matches("Nothing|System|Count|DistinctCount") && filho(v, "variableExpression") == null)
                 r.problemas.add(new Problema(Nivel.ERRO, onde, "A variável tem cálculo, mas não tem expressão (o que somar).", null));
             if ("Group".equals(v.getAttribute("resetType")) && rel.grupo(v.getAttribute("resetGroup")) == null)
                 r.problemas.add(new Problema(Nivel.ERRO, onde, "Reinicia no grupo \"" + v.getAttribute("resetGroup") + "\", que não existe.", null));

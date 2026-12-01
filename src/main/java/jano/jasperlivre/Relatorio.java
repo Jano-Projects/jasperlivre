@@ -1313,9 +1313,38 @@ public class Relatorio {
     public static final class Expressao {
         public final Element no, dono;
         public final String texto, onde, tipoEsperado;
+        /** Conjunto de dados da expressão: o elemento raiz (consulta principal) ou um subDataset. */
+        public final Element dataset;
         Expressao(Element no, Element dono, String onde, String tipoEsperado) {
             this.no = no; this.dono = dono; this.texto = no.getTextContent().trim(); this.onde = onde; this.tipoEsperado = tipoEsperado;
+            this.dataset = datasetDe(no);
         }
+    }
+
+    /**
+     * Em qual conjunto de dados a expressão é avaliada: dentro de um subDataset, ou no conteúdo de
+     * uma lista/tabela que roda um subDataset, valem os campos, parâmetros e variáveis dele. Os
+     * parâmetros passados ao datasetRun (datasetParameterExpression) são avaliados por fora.
+     */
+    public static Element datasetDe(Element no) {
+        Element raiz = no.getOwnerDocument().getDocumentElement();
+        Node filhoAnterior = no;
+        for (Node n = no.getParentNode(); n instanceof Element; filhoAnterior = n, n = n.getParentNode()) {
+            Element e = (Element) n;
+            String local = e.getTagName().substring(e.getTagName().indexOf(':') + 1);
+            if (local.equals("subDataset")) return e;
+            if (local.equals("datasetRun")) continue;
+            if (local.equals("list") || local.equals("table")) {
+                Element run = null;
+                for (Node c = e.getFirstChild(); c != null; c = c.getNextSibling())
+                    if (c instanceof Element && ((Element) c).getTagName().endsWith("datasetRun")) run = (Element) c;
+                if (run != null && filhoAnterior != run) {
+                    String nome = run.getAttribute("subDataset");
+                    for (Element sd : filhos(raiz, "subDataset")) if (sd.getAttribute("name").equals(nome)) return sd;
+                }
+            }
+        }
+        return raiz;
     }
 
     /** Todas as expressões Java do relatório (sem a consulta SQL). */

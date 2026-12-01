@@ -278,6 +278,15 @@ public class TestesModelo {
         conferir("avisa total no título sem avaliar no fim", cArm.problemas.stream().anyMatch(p -> p.alvo == totTopo));
         conferir("avisa formato numérico em texto", cArm.problemas.stream().anyMatch(p -> p.mensagem.contains("ignorado")));
 
+        // ---------------------------------------------------------------- conferência com subDataset (como no DANFE)
+        Relatorio rs = new Relatorio(Files.readString(Path.of("testes/relatorios/subconjunto.jrxml")));
+        jano.jasperlivre.Conferencia.Resultado cSub = jano.jasperlivre.Conferencia.conferir(rs, List.of());
+        conferir("subDataset: campos e variáveis do conjunto certo, variável System sem expressão", cSub.erros() == 0);
+        if (cSub.erros() > 0) cSub.problemas.forEach(p -> System.out.println("      " + p));
+        conferir("subDataset: parâmetro passado ao conjunto avaliado por fora", rs.expressoes().stream()
+            .anyMatch(e -> e.no.getTagName().equals("datasetParameterExpression") && e.dataset == rs.raiz())
+            && rs.expressoes().stream().anyMatch(e -> e.no.getTagName().equals("textFieldExpression") && e.dataset != rs.raiz()));
+
         // ---------------------------------------------------------------- XML inválido
         boolean recusou;
         try { new Relatorio("<relatorio/>"); recusou = false; } catch (Exception e) { recusou = true; }

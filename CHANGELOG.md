@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## 0.5.1 — 2026-12-01
+
+### Correções na conferência das fórmulas
+- Expressões de **subDatasets** (listas e tabelas com conjunto de dados próprio, como o logotipo e as casas decimais do DANFE) passam a ser conferidas com os campos, parâmetros e variáveis do próprio conjunto. Antes, apareciam como "campo não existe".
+- Variáveis com cálculo **System** (preenchidas por sub-relatório ou lista, sem expressão) não são mais apontadas como erro.
+- Referências a classes do JasperReports sem uma versão escolhida viram uma dica, não um erro.
+- "A função TRIM não pôde ser conferida" aparece uma vez só, e não em cada uso.
+- Variáveis não geram mais o aviso de valor nulo (costumam ser montadas para nunca vir nulas).
+- Novo relatório de teste com subDataset, lista e variável System, compilado e conferido em cada versão do JasperReports.
+
 ## 0.5.0 — 2026-12-01
 
 ### Conferência das fórmulas
