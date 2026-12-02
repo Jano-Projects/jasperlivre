@@ -214,9 +214,9 @@ public class Designer extends JComponent {
     private void coletar(Element container, int ox, int oy, List<Object[]> l) {
         for (Element el : elementos(container)) {
             l.add(new Object[]{el, ox, oy});
-            if (tipo(el).equals("table")) {
+            if (!celulasDe(el).isEmpty()) {
                 Element re = reportElement(el);
-                for (Object[] c : celulas(el))
+                for (Object[] c : celulasDe(el))
                     coletar((Element) c[0], ox + num(re, "x", 0) + (Integer) c[1], oy + num(re, "y", 0) + (Integer) c[2], l);
             }
             if (ehContainer(el)) {
@@ -260,10 +260,10 @@ public class Designer extends JComponent {
         List<Object[]> al = alvos();
         for (int i = al.size() - 1; i >= 0; i--) {
             Element el = (Element) al.get(i)[0];
-            if (tipo(el).equals("table") && el != ignorar && (ignorar == null || !contem(ignorar, el))) {
+            if (tipo(el).matches("table|crosstab") && el != ignorar && (ignorar == null || !contem(ignorar, el))) {
                 Element re = reportElement(el);
                 double tx = (Integer) al.get(i)[1] + num(re, "x", 0), ty = (Integer) al.get(i)[2] + num(re, "y", 0);
-                for (Object[] c : celulas(el))
+                for (Object[] c : celulasDe(el))
                     if (px >= tx + (Integer) c[1] && px < tx + (Integer) c[1] + (Integer) c[3] && py >= ty + (Integer) c[2] && py < ty + (Integer) c[2] + (Integer) c[4])
                         return (Element) c[0];
                 continue;
@@ -601,6 +601,7 @@ public class Designer extends JComponent {
             case "moldura": return new Object[]{"frame", 220, 60, null};
             case "lista": return new Object[]{"list", 300, 20, null};
             case "tabela": return new Object[]{"table", 400, 38, null};
+            case "cruzada": return new Object[]{"crosstab", 250, 60, null};
             case "grafico": return new Object[]{"barChart", 260, 160, null};
             case "subrelatorio": return new Object[]{"subreport", 300, 50, "\"subrelatorio.jasper\""};
             case "quebra": return new Object[]{"break", 0, 1, null};
@@ -617,7 +618,7 @@ public class Designer extends JComponent {
         if (m == null || container == null || px < 0 || px > rel.larguraPagina()) { Toolkit.getDefaultToolkit().beep(); return; }
         int[] o = origemDoContainer(container);
         boolean naBanda = container.getTagName().equals("band");
-        int largura = naBanda ? rel.larguraColuna() : ehCelula(container) ? num((Element) container.getParentNode(), "width", 100)
+        int largura = naBanda ? rel.larguraColuna() : ehCelula(container) ? tamanhoDaCelula(container)[0]
             : num(reportElement(container), "width", 100);
         int x = quebra ? 0 : Math.max(0, Math.min(encaixe(px - o[0]), largura - 10));
         int y = Math.max(0, encaixe(py - o[1]));
@@ -900,7 +901,7 @@ public class Designer extends JComponent {
         Rectangle r = new Rectangle(telaX(x), telaY(y), telaX(x + num(re, "width", 0)) - telaX(x), telaY(y + num(re, "height", 0)) - telaY(y));
         desenharElemento(g, el, r, true, linha);
         if (ehContainer(el)) for (Element c : elementosDentro(el)) desenharRecursivo(g, c, x, y, linha);
-        if (tipo(el).equals("table")) for (Object[] c : celulas(el))
+        for (Object[] c : celulasDe(el))
             for (Element f : elementos((Element) c[0])) desenharRecursivo(g, f, x + (Integer) c[1], y + (Integer) c[2], linha);
     }
 
@@ -980,6 +981,7 @@ public class Designer extends JComponent {
                 }
                 break;
             case "table": desenharTabela(g, el, r, modoPrevia); break;
+            case "crosstab": desenharCruzada(g, el, r, modoPrevia); break;
             case "chart": desenharGrafico(g, el, r); break;
             case "image": desenharImagem(g, el, r, modoPrevia); break;
             case "break": {
@@ -998,6 +1000,19 @@ public class Designer extends JComponent {
             case "qrcode": desenharQr(g, el, r); break;
             default: {
                 g.setColor(new Color(0xF4F1E8)); g.fill(r);
+                if (tipo.equals("subreport") && desenharConteudoDoSub(g, el, r)) {
+                    g.setColor(new Color(0xB5A77F));
+                    g.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 1, new float[]{5, 3}, 0));
+                    g.draw(r); g.setStroke(new BasicStroke(1f));
+                    if (!modoPrevia) {
+                        String arq = arquivoSubrelatorio(el);
+                        g.setColor(new Color(0x6F6345));
+                        g.setFont(getFont().deriveFont(Math.max(7f, 8.5f * (float) zoom)));
+                        String t = "Sub-relatório · " + arq;
+                        g.drawString(t, r.x + r.width - g.getFontMetrics().stringWidth(t) - 3, r.y - 3);
+                    }
+                    break;
+                }
                 g.setColor(new Color(0xB5A77F)); g.draw(r);
                 String rot = tipoAmigavel(el);
                 if (tipo.equals("subreport")) {
@@ -1008,7 +1023,7 @@ public class Designer extends JComponent {
             }
         }
         if (temBorda(el)) { g.setColor(frente); g.draw(r); }
-        else if (!modoPrevia && !tipo.equals("line") && !tipo.equals("break") && !tipo.equals("frame") && !tipo.equals("list") && !tipo.equals("table")) {
+        else if (!modoPrevia && !tipo.equals("line") && !tipo.equals("break") && !tipo.equals("frame") && !tipo.equals("list") && !tipo.equals("table") && !tipo.equals("crosstab")) {
             g.setColor(CONTORNO);
             g.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 1, new float[]{1, 2}, 0));
             g.draw(r); g.setStroke(new BasicStroke(1f));
@@ -1043,6 +1058,31 @@ public class Designer extends JComponent {
             String t = "Tabela · " + (run == null ? "?" : run.getAttribute("subDataset"));
             g.drawString(t, r.x + r.width - g.getFontMetrics().stringWidth(t) - 3, r.y - 3);
             if (colunas(el).isEmpty()) rotulo(g, r, "Tabela sem colunas: use + Coluna nas propriedades", new Color(0x4A6078));
+        }
+    }
+
+    /** Tabela cruzada: cada célula (fundo e borda) com o rótulo do que ela mostra; o conteúdo é desenhado depois. */
+    private void desenharCruzada(Graphics2D g, Element el, Rectangle r, boolean modoPrevia) {
+        double esc = escala();
+        if (!modoPrevia) {
+            g.setColor(new Color(0xFAFBFD)); g.fill(r);
+            g.setColor(new Color(0xD5DCE4)); g.draw(r);
+        }
+        for (Object[] c : celulasDaCruzada(el)) {
+            Element cc = (Element) c[0];
+            Rectangle rc = new Rectangle(r.x + (int) Math.round((Integer) c[1] * esc), r.y + (int) Math.round((Integer) c[2] * esc),
+                (int) Math.round((Integer) c[3] * esc), (int) Math.round((Integer) c[4] * esc));
+            if ("Opaque".equals(cc.getAttribute("mode"))) { g.setColor(cor(cc.getAttribute("backcolor"), Color.WHITE)); g.fill(rc); }
+            Element pen = filho(filho(cc, "box"), "pen");
+            g.setColor(pen != null ? cor(pen.getAttribute("lineColor"), new Color(0xBFBFBF)) : new Color(0xD5DCE4));
+            g.draw(rc);
+        }
+        if (!modoPrevia) {
+            Element run = execucao(el);
+            g.setColor(new Color(0x4A6078));
+            g.setFont(getFont().deriveFont(Math.max(7f, 8.5f * (float) zoom)));
+            String t = "Tabela cruzada" + (run == null ? "" : " · " + run.getAttribute("subDataset")) + " (repete linhas e colunas ao imprimir)";
+            g.drawString(t, r.x + 2, r.y - 3);
         }
     }
 
@@ -1101,6 +1141,46 @@ public class Designer extends JComponent {
         }
         g.setClip(clip);
         g.setColor(new Color(0xB5BFCA)); g.draw(r);
+    }
+
+    private int profundidadeSub;
+
+    /**
+     * Dentro da caixa do sub-relatório, o desenho dele (título, cabeçalhos, um detalhe e o resumo), lido do .jrxml
+     * na pasta do relatório. Devolve false se o .jrxml não foi encontrado.
+     */
+    private boolean desenharConteudoDoSub(Graphics2D g, Element el, Rectangle r) {
+        if (profundidadeSub > 2 || rel == null) return false;
+        Relatorio sub = rel.subrelatorio(el);
+        if (sub == null || sub.formato7()) return false;
+        double esc = escala();
+        Shape clip = g.getClip();
+        g.clip(r);
+        g.setColor(Color.WHITE); g.fill(r);
+        profundidadeSub++;
+        try {
+            int y = 0, x0 = sub.margem("left");
+            for (Relatorio.Faixa f : sub.faixas()) {
+                if (f.secao.matches("background|pageFooter|lastPageFooter|noData|pageHeader") || f.banda == null) continue;
+                desenharMini(g, f.banda, x0, y, r, esc);
+                y += altura(f.banda);
+                if (y * esc > r.height) break;
+            }
+        } finally { profundidadeSub--; g.setClip(clip); }
+        // um véu leve: o conteúdo é do outro arquivo (editado lá)
+        g.setColor(new Color(255, 250, 235, 70)); g.fill(r);
+        return true;
+    }
+
+    private void desenharMini(Graphics2D g, Element container, int ox, int oy, Rectangle r, double esc) {
+        for (Element e : elementos(container)) {
+            Element re = reportElement(e);
+            int x = ox + num(re, "x", 0), y = oy + num(re, "y", 0);
+            Rectangle rr = new Rectangle(r.x + (int) Math.round(x * esc), r.y + (int) Math.round(y * esc),
+                Math.max(1, (int) Math.round(num(re, "width", 0) * esc)), Math.max(1, (int) Math.round(num(re, "height", 0) * esc)));
+            desenharElemento(g, e, rr, true, 1);
+            if (ehContainer(e)) desenharMini(g, interior(e), x, y, r, esc);
+        }
     }
 
     private void rotulo(Graphics2D g, Rectangle r, String texto, Color c) {

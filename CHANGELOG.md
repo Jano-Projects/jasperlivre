@@ -1,5 +1,26 @@
 # Histórico de versões
 
+## 0.9.0 — 2026-12-02
+
+### Tabela cruzada (crosstab)
+- Nova ferramenta **Tabela cruzada**: uma linha para cada valor de um campo, uma coluna para cada valor de outro e, em cada célula, o valor somado ou contado, com totais. Ao criar, já vem com um campo de texto nas linhas, uma data (ou outro campo) nas colunas e um valor somado.
+- Propriedades: dados (do relatório ou de um conjunto), **agrupar linhas e colunas por** (o tipo acompanha o campo; datas saem como `dd/MM/aaaa`), **total embaixo e à direita**, **valor e cálculo** (soma, contagem, média, maior, menor, contagem de diferentes) e o **tamanho das células e dos cabeçalhos**.
+- Desenhada na folha célula por célula; os textos das células podem ser selecionados para mudar fonte, formato e alinhamento.
+- **Conferência**: as células enxergam só as variáveis da tabela cruzada (um por grupo, os valores e os totais `VALOR_GRUPO_ALL`) e os parâmetros dela — antes, toda tabela cruzada aparecia com erros falsos. Grupos e valores são conferidos no conjunto de dados certo, com o tipo declarado. Regras do JasperReports: elemento maior que a célula, gráfico ou tabela cruzada dentro de célula, "avaliar no fim" dentro de célula, tabela sem grupo ou sem valor.
+
+### Sub-relatórios integrados
+- A caixa do sub-relatório mostra **o desenho dele**, lido do `.jrxml` na mesma pasta.
+- Propriedades: os parâmetros passados mostram os que **o sub-relatório não tem** (⚠) e os que **não recebem valor**; **+ Parâmetro** oferece os parâmetros do sub-relatório e já sugere o campo ou parâmetro de mesmo nome; **Passar os de mesmo nome** faz isso para todos.
+- **Valores devolvidos**: uma variável do sub-relatório copiada para uma variável daqui (ex.: total dos itens no rodapé). Renomear a variável que recebe atualiza a ligação.
+- **Criar o .jrxml…**: quando o arquivo do sub-relatório ainda não existe, cria na mesma pasta, na largura da caixa e com os parâmetros que ela passa (com o tipo do campo ou parâmetro).
+- **Prévia real**: o sub-relatório que ainda não foi compilado, ou que mudou depois do `.jasper`, é compilado na hora (só para a prévia, com aviso); sub-relatórios com conexão recebem linhas de exemplo.
+- **Conferência**: sub-relatório não encontrado na pasta, parâmetro passado que ele não tem, parâmetro dele sem valor, valor devolvido de variável que não existe (ou para variável que não existe aqui), consulta SQL sem a conexão passada.
+
+### Testes
+- Tabela cruzada: criar, conferir (sem erros falsos e com o erro de campo dentro da célula), totais, cálculo, tamanho, compilação, prévia real e o mesmo erro de célula recusado pelo JasperReports.
+- Sub-relatórios: leitura do `.jrxml`, parâmetros e valores devolvidos na conferência, criação do `.jrxml` novo (compilado com o JasperReports) e prévia com o sub-relatório compilado na hora.
+- Teste da interface com a tabela cruzada e com as propriedades do sub-relatório.
+
 ## 0.8.0 — 2026-12-02
 
 ### Tabelas

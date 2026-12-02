@@ -306,6 +306,7 @@ public class Relatorio {
             case "qrcode": return "QR Code";
             case "table": return "Tabela";
             case "list": return "Lista";
+            case "crosstab": return "Tabela cruzada";
             case "chart": return nomeGrafico(el.getTagName());
             case "component": return "Componente";
             default: return el.getTagName();
@@ -381,6 +382,19 @@ public class Relatorio {
         antesDeAlterar(null);
         boolean componente = tipo.equals("barcode") || tipo.equals("qrcode") || tipo.equals("list") || tipo.equals("table");
         boolean grafico = tipo.endsWith("Chart");
+        if (tipo.equals("crosstab")) {
+            container = interior(container);
+            Element ct = criar("crosstab"), re = criar("reportElement");
+            re.setAttribute("uuid", java.util.UUID.randomUUID().toString());
+            re.setAttribute("x", "" + x); re.setAttribute("y", "" + y);
+            re.setAttribute("width", "" + w); re.setAttribute("height", "" + h);
+            ct.appendChild(re);
+            montarCrosstab(ct, container, conteudo);
+            container.appendChild(ct);
+            ajustarContainers(container);
+            alterado();
+            return ct;
+        }
         container = interior(container);
         Element el = criar(componente ? "componentElement" : tipo), re = criar("reportElement");
         re.setAttribute("uuid", java.util.UUID.randomUUID().toString());   // identidade estável (comparar versões, Studio)
@@ -588,6 +602,107 @@ public class Relatorio {
         alterado();
     }
 
+    // ------------------------------------------------------------------ sub-relatórios integrados
+
+    /** Pasta do arquivo deste relatório (null se ainda não foi salvo): é onde se procuram os sub-relatórios. */
+    private java.nio.file.Path pasta;
+    public void definirPasta(java.nio.file.Path p) { pasta = p; }
+    public java.nio.file.Path pasta() { return pasta; }
+
+    /** O .jrxml do sub-relatório na pasta deste relatório (nome do .jasper da expressão), ou null. */
+    public java.nio.file.Path jrxmlDoSubrelatorio(Element sub) {
+        String arq = arquivoSubrelatorio(sub);
+        if (arq == null || pasta == null) return null;
+        String base = arq.replaceAll("(?i)\\.(jasper|jrxml)$", "");
+        java.nio.file.Path exato = pasta.resolve(base + ".jrxml");
+        if (java.nio.file.Files.exists(exato)) return exato;
+        try (java.util.stream.Stream<java.nio.file.Path> st = java.nio.file.Files.list(pasta)) {
+            return st.filter(p -> p.getFileName().toString().equalsIgnoreCase(base + ".jrxml")).findFirst().orElse(null);
+        } catch (Exception e) { return null; }
+    }
+
+    private static final Map<java.nio.file.Path, Object[]> CACHE_SUBS = new HashMap<>();
+
+    /** O sub-relatório lido do .jrxml (guardado enquanto o arquivo não mudar), ou null. */
+    public Relatorio subrelatorio(Element sub) {
+        java.nio.file.Path p = jrxmlDoSubrelatorio(sub);
+        if (p == null) return null;
+        try {
+            long t = java.nio.file.Files.getLastModifiedTime(p).toMillis();
+            Object[] c = CACHE_SUBS.get(p);
+            if (c != null && (Long) c[0] == t) return (Relatorio) c[1];
+            Relatorio r = new Relatorio(java.nio.file.Files.readString(p, StandardCharsets.UTF_8));
+            r.definirPasta(p.getParent());
+            CACHE_SUBS.put(p, new Object[]{t, r});
+            return r;
+        } catch (Exception e) { return null; }
+    }
+
+    /** Valores devolvidos pelo sub-relatório: {variável do sub-relatório, variável do relatório, cálculo}. */
+    public static List<String[]> retornosDoSubrelatorio(Element sub) {
+        List<String[]> l = new ArrayList<>();
+        for (Element r : filhos(sub, "returnValue")) l.add(new String[]{r.getAttribute("subreportVariable"), r.getAttribute("toVariable"), r.getAttribute("calculation")});
+        return l;
+    }
+
+    public void adicionarRetornoDoSubrelatorio(Element sub, String de, String para) {
+        antesDeAlterar(null);
+        Element r = criar("returnValue");
+        r.setAttribute("subreportVariable", de);
+        r.setAttribute("toVariable", para);
+        sub.insertBefore(r, filho(sub, "subreportExpression"));
+        alterado();
+    }
+
+    public void removerRetornoDoSubrelatorio(Element sub, int indice) {
+        List<Element> rs = filhos(sub, "returnValue");
+        if (indice < 0 || indice >= rs.size()) return;
+        antesDeAlterar(null);
+        sub.removeChild(rs.get(indice));
+        alterado();
+    }
+
+    /** Classe de uma expressão simples ($F{X}, $P{X}, $V{X}) no conjunto onde ela é avaliada; senão Object. */
+    public static String classeDaExpressao(Element contexto, String expressao) {
+        Matcher m = Pattern.compile("\\s*\\$([FPV])\\{([^}]*)\\}\\s*").matcher(expressao == null ? "" : expressao);
+        if (!m.matches()) return expressao != null && expressao.trim().startsWith("\"") ? "java.lang.String" : "java.lang.Object";
+        String tag = m.group(1).equals("F") ? "field" : m.group(1).equals("P") ? "parameter" : "variable";
+        for (Element e : filhos(datasetDe(contexto), tag)) if (e.getAttribute("name").equals(m.group(2))) return classeOu(e, "java.lang.String");
+        if (tag.equals("parameter") && m.group(2).equals("REPORT_CONNECTION")) return "java.sql.Connection";
+        return "java.lang.Object";
+    }
+
+    /**
+     * Cria o .jrxml de um sub-relatório que ainda não existe, ao lado deste relatório, com os parâmetros que a caixa já passa.
+     * Devolve o caminho criado.
+     */
+    public java.nio.file.Path criarArquivoDoSubrelatorio(Element sub) throws java.io.IOException {
+        String arq = arquivoSubrelatorio(sub);
+        if (arq == null || pasta == null) throw new java.io.IOException("O sub-relatório precisa de um nome de arquivo fixo e o relatório precisa estar salvo.");
+        String base = arq.replaceAll("(?i)\\.(jasper|jrxml)$", "");
+        java.nio.file.Path destino = pasta.resolve(base + ".jrxml");
+        if (java.nio.file.Files.exists(destino)) throw new java.io.IOException(destino.getFileName() + " já existe.");
+        List<String[]> params = new ArrayList<>();
+        for (String[] p : parametrosSubrelatorio(sub)) params.add(new String[]{p[0], classeDaExpressao(sub, p[1])});
+        java.nio.file.Files.writeString(destino, modeloSubrelatorio(base.replaceAll("[^A-Za-z0-9_]", "_"), Math.max(50, num(reportElement(sub), "width", 200)), params), StandardCharsets.UTF_8);
+        return destino;
+    }
+
+    /** Passa ao sub-relatório os parâmetros que ele declara e que este relatório também tem (mesmo nome). Devolve os nomes. */
+    public List<String> passarParametrosIguais(Element sub, Relatorio filho) {
+        List<String> feitos = new ArrayList<>();
+        Set<String> ja = new HashSet<>();
+        for (String[] p : parametrosSubrelatorio(sub)) ja.add(p[0]);
+        Element ds = datasetDe(sub);
+        for (Element p : filho.parametros()) {
+            String n = p.getAttribute("name");
+            if (ja.contains(n) || n.equals("SUBREPORT_DIR")) continue;
+            if (existe(ds, "parameter", n)) { novoParametroSubrelatorio(sub, n, "$P{" + n + "}"); feitos.add(n); }
+            else if (existe(ds, "field", n)) { novoParametroSubrelatorio(sub, n, "$F{" + n + "}"); feitos.add(n); }
+        }
+        return feitos;
+    }
+
     /** Parâmetros do sub-relatório: acrescenta um (na posição exigida pelo schema). */
     public void novoParametroSubrelatorio(Element sub, String nome, String expressao) {
         antesDeAlterar(null);
@@ -735,7 +850,7 @@ public class Relatorio {
         for (Node n = container; n instanceof Element; n = n.getParentNode()) {
             Element c = (Element) n;
             if (c.getTagName().equals("band")) { garantirAltura(c); return; }
-            if (ehCelula(c)) { ajustarTabela(tabelaDaCelula(c)); continue; }
+            if (ehCelula(c)) { if (tipo(tabelaDaCelula(c)).equals("table")) ajustarTabela(tabelaDaCelula(c)); continue; }
             if (c.getTagName().endsWith("listContents")) {   // o item da lista cresce para caber o conteúdo; a lista, para caber o item
                 int w = num(c, "width", 0), h = num(c, "height", 0);
                 for (Element f : elementos(c)) {
@@ -1139,6 +1254,7 @@ public class Relatorio {
     public static Element execucao(Element lista) {
         if (lista == null) return null;
         if (tipo(lista).equals("chart")) return filho(filho(dadosDoGrafico(lista), "dataset"), "datasetRun");
+        if (tipo(lista).equals("crosstab")) return filho(filho(filho(lista, "crosstabDataset"), "dataset"), "datasetRun");
         for (Element c : filhos(componente(lista), null)) if (c.getTagName().endsWith("datasetRun")) return c;
         return null;
     }
@@ -1147,9 +1263,9 @@ public class Relatorio {
     public void definirConjuntoDaLista(Element lista, String conjunto) {
         antesDeAlterar(null);
         Element run = execucao(lista);
-        if (tipo(lista).equals("chart")) {
-            // gráfico: sem conjunto = dados do relatório principal (sem datasetRun)
-            Element dados = dadosDoGrafico(lista), d = filho(dados, "dataset");
+        if (tipo(lista).matches("chart|crosstab")) {
+            // gráfico e tabela cruzada: sem conjunto = dados do relatório principal (sem datasetRun)
+            Element dados = tipo(lista).equals("chart") ? dadosDoGrafico(lista) : filho(lista, "crosstabDataset"), d = filho(dados, "dataset");
             if (conjunto == null || conjunto.isEmpty()) { if (run != null) d.removeChild(run); alterado(); return; }
             if (d == null) { d = criar("dataset"); dados.insertBefore(d, dados.getFirstChild()); }
             if (run == null) {
@@ -1286,14 +1402,30 @@ public class Relatorio {
 
     /** Célula de tabela (o container dos elementos dela). */
     public static boolean ehCelula(Element el) {
-        return el != null && el.getParentNode() instanceof Element && local((Element) el.getParentNode()).equals("column")
+        if (el == null || !(el.getParentNode() instanceof Element)) return false;
+        if (el.getTagName().equals("cellContents")) return tabelaDaCelula(el) != null;
+        return local((Element) el.getParentNode()).equals("column")
             && local(el).matches("tableHeader|tableFooter|columnHeader|columnFooter|detailCell|groupHeader|groupFooter");
+    }
+
+    /** Células de uma tabela ou de uma tabela cruzada, com posição: {célula, x, y, largura, altura, …}. */
+    public static List<Object[]> celulasDe(Element el) {
+        if (el == null) return new ArrayList<>();
+        if (tipo(el).equals("table")) return celulas(el);
+        if (tipo(el).equals("crosstab")) return celulasDaCruzada(el);
+        return new ArrayList<>();
+    }
+
+    /** Tamanho {largura, altura} de uma célula de tabela ou de tabela cruzada. */
+    public static int[] tamanhoDaCelula(Element celula) {
+        for (Object[] c : celulasDe(tabelaDaCelula(celula))) if (c[0] == celula) return new int[]{(Integer) c[3], (Integer) c[4]};
+        return new int[]{100, 20};
     }
 
     /** A tabela (componentElement) de uma célula. */
     public static Element tabelaDaCelula(Element celula) {
         for (Node n = celula; n instanceof Element; n = n.getParentNode())
-            if (((Element) n).getTagName().equals("componentElement")) return (Element) n;
+            if (((Element) n).getTagName().equals("componentElement") || ((Element) n).getTagName().equals("crosstab")) return (Element) n;
         return null;
     }
 
@@ -1329,7 +1461,7 @@ public class Relatorio {
     /** Posição da célula dentro da tabela {x, y}. */
     public static int[] posicaoDaCelula(Element celula) {
         Element t = tabelaDaCelula(celula);
-        if (t != null) for (Object[] c : celulas(t)) if (c[0] == celula) return new int[]{(Integer) c[1], (Integer) c[2]};
+        if (t != null) for (Object[] c : celulasDe(t)) if (c[0] == celula) return new int[]{(Integer) c[1], (Integer) c[2]};
         return new int[]{0, 0};
     }
 
@@ -1785,6 +1917,301 @@ public class Relatorio {
         alterado();
     }
 
+    // ------------------------------------------------------------------ tabela cruzada (crosstab)
+
+    static final int CRUZ_LARGURA = 70, CRUZ_ALTURA = 20, CRUZ_CABECALHO = 90;
+    /** Cálculos da medida: valor, nome. */
+    public static final String[][] CALCULOS_CRUZADA = {{"Sum", "Soma"}, {"Count", "Contagem"}, {"Average", "Média"}, {"Highest", "Maior"},
+        {"Lowest", "Menor"}, {"DistinctCount", "Contagem de diferentes"}};
+
+    public static List<Element> gruposDaCruzada(Element ct, String tag) { return filhos(ct, tag); }
+    public static List<Element> medidas(Element ct) { return filhos(ct, "measure"); }
+
+    private Element conteudoDeCelula(String cor, Element elemento) {
+        Element cc = criar("cellContents");
+        if (cor != null) { cc.setAttribute("backcolor", cor); cc.setAttribute("mode", "Opaque"); }
+        Element box = criar("box"), pen = criar("pen");
+        pen.setAttribute("lineWidth", "0.5"); pen.setAttribute("lineColor", "#BFBFBF");
+        box.appendChild(pen); cc.appendChild(box);
+        if (elemento != null) cc.appendChild(elemento);
+        return cc;
+    }
+
+    private static String nomeLivre(Element ct, String base) {
+        String b = base.replaceAll("[^A-Za-z0-9_]", "_");
+        if (b.isEmpty() || !Character.isJavaIdentifierStart(b.charAt(0))) b = "G" + b;
+        Set<String> usados = new HashSet<>();
+        for (String t : new String[]{"rowGroup", "columnGroup", "measure", "crosstabParameter"}) for (Element e : filhos(ct, t)) usados.add(e.getAttribute("name"));
+        String n = b;
+        for (int i = 2; usados.contains(n); i++) n = b + i;
+        return n;
+    }
+
+    /** Tabela cruzada nova: linhas por um campo, colunas por outro, soma de um valor, com totais. */
+    private void montarCrosstab(Element ct, Element container, String conjunto) {
+        Element ds = conjunto == null ? null : conjunto(conjunto);
+        Element cd = criar("crosstabDataset"), d = criar("dataset");
+        String secao = secaoDe(container);
+        Element grupo = null;
+        for (Node n = container; n instanceof Element; n = n.getParentNode()) if (((Element) n).getTagName().equals("group")) grupo = (Element) n;
+        if (grupo != null && secao.equals("groupFooter")) { d.setAttribute("resetType", "Group"); d.setAttribute("resetGroup", grupo.getAttribute("name")); }
+        cd.appendChild(d);
+        if (ds != null) {
+            Element run = criar("datasetRun");
+            run.setAttribute("subDataset", ds.getAttribute("name"));
+            run.setAttribute("uuid", java.util.UUID.randomUUID().toString());
+            run.appendChild(expressaoNova("connectionExpression", "$P{REPORT_CONNECTION}"));
+            d.appendChild(run);
+        }
+        ct.appendChild(cd);
+        List<Element> campos = filhos(ds == null ? raiz() : ds, "field");
+        Element linha = null, coluna = null, valor = null;
+        for (Element f : campos) {
+            String c = f.getAttribute("class").isEmpty() ? "java.lang.String" : f.getAttribute("class");
+            if (c.equals("java.lang.String")) { if (linha == null) linha = f; else if (coluna == null) coluna = f; }
+            if (valor == null && c.matches(".*(BigDecimal|Double|Float)")) valor = f;
+        }
+        for (String tipos : new String[]{".*(Date|Timestamp)", ".*(Integer|Long|Short)"})
+            if (coluna == null) for (Element f : campos) if (coluna == null && f != linha && f.getAttribute("class").matches(tipos)) coluna = f;
+        if (valor == null) for (Element f : campos) if (valor == null && f != coluna && f.getAttribute("class").matches(".*(Integer|Long|Short)")) valor = f;
+        String nl = nomeLivre(ct, linha == null ? "LINHA" : linha.getAttribute("name"));
+        Element rg = criar("rowGroup");
+        rg.setAttribute("name", nl); rg.setAttribute("width", "" + CRUZ_CABECALHO); rg.setAttribute("totalPosition", "End");
+        rg.appendChild(bucketNovo(linha == null ? "\"Linha\"" : "$F{" + linha.getAttribute("name") + "}", linha == null ? "java.lang.String" : classeOu(linha, "java.lang.String")));
+        ct.appendChild(rg);
+        String nc = nomeLivre(ct, coluna == null ? "COLUNA" : coluna.getAttribute("name"));
+        Element cg = criar("columnGroup");
+        cg.setAttribute("name", nc); cg.setAttribute("height", "" + CRUZ_ALTURA); cg.setAttribute("totalPosition", "End");
+        cg.appendChild(bucketNovo(coluna == null ? "\"Coluna\"" : "$F{" + coluna.getAttribute("name") + "}", coluna == null ? "java.lang.String" : classeOu(coluna, "java.lang.String")));
+        ct.appendChild(cg);
+        String nm = nomeLivre(ct, (valor == null ? "QTD" : valor.getAttribute("name")) + "_" + (valor == null ? "CONTAGEM" : "SOMA"));
+        Element m = criar("measure");
+        m.setAttribute("name", nm);
+        m.setAttribute("class", valor == null ? "java.lang.Integer" : classeOu(valor, "java.math.BigDecimal"));
+        m.setAttribute("calculation", valor == null ? "Count" : "Sum");
+        m.appendChild(expressaoNova("measureExpression", valor == null ? (linha == null ? "1" : "$F{" + linha.getAttribute("name") + "}") : "$F{" + valor.getAttribute("name") + "}"));
+        ct.appendChild(m);
+        // cabeçalhos e células
+        rg.appendChild(cabecalhoCruz("crosstabRowHeader", "$V{" + nl + "}", CRUZ_CABECALHO, CRUZ_ALTURA, false, "#F2F5F9"));
+        rg.appendChild(cabecalhoCruz("crosstabTotalRowHeader", null, CRUZ_CABECALHO, CRUZ_ALTURA, true, "#E4EAF2"));
+        cg.appendChild(cabecalhoCruz("crosstabColumnHeader", "$V{" + nc + "}", CRUZ_LARGURA, CRUZ_ALTURA, false, "#F2F5F9"));
+        cg.appendChild(cabecalhoCruz("crosstabTotalColumnHeader", null, CRUZ_LARGURA, CRUZ_ALTURA, true, "#E4EAF2"));
+        for (String[] t : new String[][]{{null, null}, {nl, null}, {null, nc}, {nl, nc}}) ct.appendChild(celulaCruz(ct, t[0], t[1], CRUZ_LARGURA, CRUZ_ALTURA));
+        for (Element g : new Element[]{rg, cg}) {   // datas nos cabeçalhos: dd/MM/yyyy
+            String cls = filho(g, "bucket").getAttribute("class");
+            if (cls.matches(".*(Date|Timestamp)"))
+                for (Element h : filhos(g, null)) for (Element e : elementos(filho(h, "cellContents"))) if (e.getTagName().equals("textField")) e.setAttribute("pattern", "dd/MM/yyyy");
+        }
+        Element re = reportElement(ct);
+        re.setAttribute("width", "" + Math.max(num(re, "width", 0), CRUZ_CABECALHO + 2 * CRUZ_LARGURA));
+        re.setAttribute("height", "" + Math.max(num(re, "height", 0), 3 * CRUZ_ALTURA));
+    }
+
+    private Element bucketNovo(String expressao, String classe) {
+        Element b = criar("bucket");
+        b.setAttribute("class", classe);
+        b.appendChild(expressaoNova("bucketExpression", expressao));
+        return b;
+    }
+
+    private Element cabecalhoCruz(String tag, String expressao, int w, int h, boolean total, String cor) {
+        Element c = criar(tag);
+        Element t = expressao == null ? textoNaCelula("staticText", w, h, "Total", true, false) : textoNaCelula("textField", w, h, expressao, false, false);
+        if (expressao != null) t.removeAttribute("textAdjust");
+        c.appendChild(conteudoDeCelula(cor, t));
+        return c;
+    }
+
+    /** Célula de valor (crosstabCell): base, total da linha, total da coluna ou total geral. */
+    private Element celulaCruz(Element ct, String totalLinha, String totalColuna, int w, int h) {
+        Element m = medidas(ct).isEmpty() ? null : medidas(ct).get(0);
+        Element c = criar("crosstabCell");
+        c.setAttribute("width", "" + w); c.setAttribute("height", "" + h);
+        if (totalLinha != null) c.setAttribute("rowTotalGroup", totalLinha);
+        if (totalColuna != null) c.setAttribute("columnTotalGroup", totalColuna);
+        boolean total = totalLinha != null || totalColuna != null;
+        Element t = textoNaCelula("textField", w, h, m == null ? "\"\"" : "$V{" + m.getAttribute("name") + "}", total, true);
+        t.removeAttribute("textAdjust");
+        if (m != null && m.getAttribute("class").matches(".*(BigDecimal|Double|Float)")) t.setAttribute("pattern", "#,##0.00");
+        c.appendChild(conteudoDeCelula(total ? "#E4EAF2" : null, t));
+        return c;
+    }
+
+    /** Células de valor e dos cabeçalhos, com a posição relativa à tabela cruzada: {cellContents, x, y, largura, altura, rótulo}. */
+    public static List<Object[]> celulasDaCruzada(Element ct) {
+        List<Object[]> l = new ArrayList<>();
+        List<Element> rgs = filhos(ct, "rowGroup"), cgs = filhos(ct, "columnGroup");
+        Map<String, Element> cel = new HashMap<>();
+        for (Element c : filhos(ct, "crosstabCell")) cel.put(c.getAttribute("rowTotalGroup") + "|" + c.getAttribute("columnTotalGroup"), c);
+        Element base = cel.get("|");
+        int W = num(base, "width", CRUZ_LARGURA), H = num(base, "height", CRUZ_ALTURA);
+        // colunas de dados: a base e, de dentro para fora, o total de cada grupo de colunas
+        List<String> cols = new ArrayList<>(), lins = new ArrayList<>();
+        cols.add("");
+        for (int j = cgs.size() - 1; j >= 0; j--) if (!"None".equals(cgs.get(j).getAttribute("totalPosition")) && !cgs.get(j).getAttribute("totalPosition").isEmpty()) cols.add(cgs.get(j).getAttribute("name"));
+        lins.add("");
+        for (int i = rgs.size() - 1; i >= 0; i--) if (!"None".equals(rgs.get(i).getAttribute("totalPosition")) && !rgs.get(i).getAttribute("totalPosition").isEmpty()) lins.add(rgs.get(i).getAttribute("name"));
+        int esquerda = 0, topo = 0;
+        for (Element r : rgs) esquerda += num(r, "width", 0);
+        for (Element c : cgs) topo += num(c, "height", 0);
+        int[] xs = new int[cols.size()], ws = new int[cols.size()], ys = new int[lins.size()], hs = new int[lins.size()];
+        int x = esquerda;
+        for (int j = 0; j < cols.size(); j++) { Element c = cel.get("|" + cols.get(j)); ws[j] = num(c, "width", W); xs[j] = x; x += ws[j]; }
+        int y = topo;
+        for (int i = 0; i < lins.size(); i++) { Element c = cel.get(lins.get(i) + "|"); hs[i] = num(c, "height", H); ys[i] = y; y += hs[i]; }
+        for (int i = 0; i < lins.size(); i++) for (int j = 0; j < cols.size(); j++) {
+            Element c = cel.get(lins.get(i) + "|" + cols.get(j));
+            if (c != null && filho(c, "cellContents") != null) l.add(new Object[]{filho(c, "cellContents"), xs[j], ys[i], ws[j], hs[i], "valor"});
+        }
+        // cabeçalhos das colunas: grupo j ocupa a linha j; o total do grupo, da linha j até o fim
+        int yj = 0;
+        for (int j = 0; j < cgs.size(); j++) {
+            Element g = cgs.get(j);
+            int hj = num(g, "height", 0);
+            Element h = filho(filho(g, "crosstabColumnHeader"), "cellContents");
+            int larg = ws[0];
+            for (int k = 1; k < cols.size(); k++) for (int q = j + 1; q < cgs.size(); q++) if (cols.get(k).equals(cgs.get(q).getAttribute("name"))) larg += ws[k];
+            if (h != null) l.add(new Object[]{h, esquerda, yj, larg, hj, "grupo " + g.getAttribute("name")});
+            int k = cols.indexOf(g.getAttribute("name"));
+            Element t = filho(filho(g, "crosstabTotalColumnHeader"), "cellContents");
+            if (k > 0 && t != null) l.add(new Object[]{t, xs[k], yj, ws[k], topo - yj, "total"});
+            yj += hj;
+        }
+        int xi = 0;
+        for (int i = 0; i < rgs.size(); i++) {
+            Element g = rgs.get(i);
+            int wi = num(g, "width", 0);
+            Element h = filho(filho(g, "crosstabRowHeader"), "cellContents");
+            int alt = hs[0];
+            for (int k = 1; k < lins.size(); k++) for (int q = i + 1; q < rgs.size(); q++) if (lins.get(k).equals(rgs.get(q).getAttribute("name"))) alt += hs[k];
+            if (h != null) l.add(new Object[]{h, xi, topo, wi, alt, "grupo " + g.getAttribute("name")});
+            int k = lins.indexOf(g.getAttribute("name"));
+            Element t = filho(filho(g, "crosstabTotalRowHeader"), "cellContents");
+            if (k > 0 && t != null) l.add(new Object[]{t, xi, ys[k], esquerda - xi, hs[k], "total"});
+            xi += wi;
+        }
+        Element canto = filho(filho(ct, "crosstabHeaderCell"), "cellContents");
+        if (canto != null) l.add(new Object[]{canto, 0, 0, esquerda, topo, "canto"});
+        return l;
+    }
+
+    /** Expressão do grupo (bucket) e a classe: a do campo, quando a expressão é só um campo. */
+    public void definirGrupoDaCruzada(Element grupo, String expressao) {
+        antesDeAlterar("grupoCruz" + System.identityHashCode(grupo));
+        Element b = filho(grupo, "bucket");
+        textoFilho(b, "bucketExpression", expressao, List.of("bucketExpression", "orderByExpression", "comparatorExpression"));
+        Matcher m = Pattern.compile("\\s*\\$F\\{([^}]*)\\}\\s*").matcher(expressao);
+        if (m.matches()) {
+            Element ds = datasetDe(b);
+            for (Element f : filhos(ds, "field")) if (f.getAttribute("name").equals(m.group(1))) b.setAttribute("class", classeOu(f, "java.lang.String"));
+        } else if (expressao.trim().startsWith("\"")) b.setAttribute("class", "java.lang.String");
+        boolean data = b.getAttribute("class").matches(".*(Date|Timestamp)");
+        for (Element h : filhos(grupo, null))
+            for (Element e : elementos(filho(h, "cellContents")))
+                if (e.getTagName().equals("textField") && conteudo(e).equals("$V{" + grupo.getAttribute("name") + "}")) {
+                    if (data && e.getAttribute("pattern").isEmpty()) e.setAttribute("pattern", "dd/MM/yyyy");
+                    if (!data && e.getAttribute("pattern").matches(".*[dMy].*")) e.removeAttribute("pattern");
+                }
+        alterado();
+    }
+
+    /** Valor (medida): expressão, cálculo e classe (contagem é Integer; senão, a do campo, quando é só um campo). */
+    public void definirMedida(Element medida, String expressao, String calculo) {
+        antesDeAlterar("medida" + System.identityHashCode(medida));
+        if (expressao != null) textoFilho(medida, "measureExpression", expressao, List.of("measureExpression"));
+        if (calculo != null) medida.setAttribute("calculation", calculo);
+        String expr = expressao(medida, "measureExpression"), calc = medida.getAttribute("calculation");
+        if (calc.matches("Count|DistinctCount")) medida.setAttribute("class", "java.lang.Integer");
+        else {
+            Matcher m = Pattern.compile("\\s*\\$F\\{([^}]*)\\}\\s*").matcher(expr);
+            Element ds = datasetDe(medida);
+            String cls = null;
+            if (m.matches()) for (Element f : filhos(ds, "field")) if (f.getAttribute("name").equals(m.group(1))) cls = classeOu(f, "java.lang.String");
+            if (cls != null && calc.equals("Average") && cls.matches(".*(Integer|Long|Short)")) cls = "java.math.BigDecimal";
+            if (cls != null) medida.setAttribute("class", cls);
+            else if (medida.getAttribute("class").equals("java.lang.Integer") && calc.equals("Average")) medida.setAttribute("class", "java.math.BigDecimal");
+        }
+        // formato dos valores acompanha a classe
+        boolean decimal = medida.getAttribute("class").matches(".*(BigDecimal|Double|Float)");
+        Element ct = (Element) medida.getParentNode();
+        for (Element c : filhos(ct, "crosstabCell"))
+            for (Element e : elementos(filho(c, "cellContents")))
+                if (e.getTagName().equals("textField") && conteudo(e).equals("$V{" + medida.getAttribute("name") + "}")) {
+                    if (decimal) { if (e.getAttribute("pattern").isEmpty()) e.setAttribute("pattern", "#,##0.00"); } else e.removeAttribute("pattern");
+                }
+        alterado();
+    }
+
+    /** Liga ou desliga o total de um grupo (linha ou coluna de total). */
+    public void definirTotalDaCruzada(Element grupo, boolean total) {
+        antesDeAlterar(null);
+        Element ct = (Element) grupo.getParentNode();
+        boolean linha = grupo.getTagName().equals("rowGroup");
+        String nome = grupo.getAttribute("name"), attr = linha ? "rowTotalGroup" : "columnTotalGroup";
+        String tagTotal = linha ? "crosstabTotalRowHeader" : "crosstabTotalColumnHeader";
+        if (!total) {
+            grupo.setAttribute("totalPosition", "None");
+            Element h = filho(grupo, tagTotal);
+            if (h != null) grupo.removeChild(h);
+            for (Element c : filhos(ct, "crosstabCell")) if (c.getAttribute(attr).equals(nome)) ct.removeChild(c);
+        } else {
+            grupo.setAttribute("totalPosition", "End");
+            if (filho(grupo, tagTotal) == null)
+                grupo.appendChild(cabecalhoCruz(tagTotal, null, linha ? num(grupo, "width", CRUZ_CABECALHO) : CRUZ_LARGURA, linha ? CRUZ_ALTURA : num(grupo, "height", CRUZ_ALTURA), true, "#E4EAF2"));
+            Set<String> existentes = new HashSet<>();
+            for (Element c : filhos(ct, "crosstabCell")) existentes.add(c.getAttribute("rowTotalGroup") + "|" + c.getAttribute("columnTotalGroup"));
+            List<String> outros = new ArrayList<>();
+            outros.add("");
+            for (Element g : filhos(ct, linha ? "columnGroup" : "rowGroup")) if (!"None".equals(g.getAttribute("totalPosition")) && !g.getAttribute("totalPosition").isEmpty()) outros.add(g.getAttribute("name"));
+            Element base = null;
+            for (Element c : filhos(ct, "crosstabCell")) if (c.getAttribute("rowTotalGroup").isEmpty() && c.getAttribute("columnTotalGroup").isEmpty()) base = c;
+            int w = num(base, "width", CRUZ_LARGURA), h = num(base, "height", CRUZ_ALTURA);
+            for (String o : outros) {
+                String tl = linha ? nome : o, tc = linha ? o : nome;
+                if (existentes.contains(tl + "|" + tc)) continue;
+                Element c = celulaCruz(ct, tl.isEmpty() ? null : tl, tc.isEmpty() ? null : tc, w, h);
+                Element ref = filho(ct, "whenNoDataCell");
+                ct.insertBefore(c, ref);
+            }
+        }
+        alterado();
+    }
+
+    /** Tamanho das células de valor (todas iguais) e do cabeçalho das linhas / colunas. */
+    public void definirTamanhoDaCruzada(Element ct, int largura, int altura, int larguraCabecalho, int alturaCabecalho) {
+        antesDeAlterar("tamCruz" + System.identityHashCode(ct));
+        java.util.function.BiConsumer<Element, int[]> ajustar = (cc, wh) -> {   // wh = {larguraVelha, alturaVelha, larguraNova, alturaNova}
+            for (Element e : elementos(cc)) {
+                Element re = reportElement(e);
+                int x = num(re, "x", 0), y = num(re, "y", 0), w = num(re, "width", 0), h = num(re, "height", 0);
+                if (wh[2] > 0 && (x + w >= wh[0] || x + w > wh[2])) re.setAttribute("width", "" + Math.max(1, wh[2] - Math.min(x, wh[2] - 1)));
+                if (wh[3] > 0 && (y + h >= wh[1] || y + h > wh[3])) re.setAttribute("height", "" + Math.max(1, wh[3] - Math.min(y, wh[3] - 1)));
+            }
+        };
+        int bw = CRUZ_LARGURA, bh = CRUZ_ALTURA;
+        for (Element c : filhos(ct, "crosstabCell"))
+            if (c.getAttribute("rowTotalGroup").isEmpty() && c.getAttribute("columnTotalGroup").isEmpty()) { bw = num(c, "width", bw); bh = num(c, "height", bh); }
+        for (Element c : filhos(ct, "crosstabCell")) {
+            int ow = num(c, "width", largura), oh = num(c, "height", altura);
+            if (largura > 0) c.setAttribute("width", "" + largura);
+            if (altura > 0) c.setAttribute("height", "" + altura);
+            ajustar.accept(filho(c, "cellContents"), new int[]{ow, oh, largura, altura});
+        }
+        for (Element g : filhos(ct, "rowGroup")) {
+            int ow = num(g, "width", 0);
+            if (larguraCabecalho > 0) g.setAttribute("width", "" + larguraCabecalho);
+            for (String t : new String[]{"crosstabRowHeader", "crosstabTotalRowHeader"})
+                ajustar.accept(filho(filho(g, t), "cellContents"), new int[]{ow, bh, larguraCabecalho, altura});
+        }
+        for (Element g : filhos(ct, "columnGroup")) {
+            int oh = num(g, "height", 0);
+            if (alturaCabecalho > 0) g.setAttribute("height", "" + alturaCabecalho);
+            for (String t : new String[]{"crosstabColumnHeader", "crosstabTotalColumnHeader"})
+                ajustar.accept(filho(filho(g, t), "cellContents"), new int[]{bw, oh, largura, alturaCabecalho});
+        }
+        alterado();
+    }
+
     /** Altura de cada item da lista (listContents) e repetição na horizontal. */
     public void definirItemDaLista(Element lista, int altura, int largura, boolean horizontal) {
         antesDeAlterar(null);
@@ -1841,6 +2268,8 @@ public class Relatorio {
         for (int i = 0; i < todos.getLength(); i++) {
             Element e = (Element) todos.item(i);
             String local = e.getTagName().substring(e.getTagName().indexOf(':') + 1);
+            if (local.equals("returnValue") && ((Element) e.getParentNode()).getTagName().equals("subreport") && tag.equals("variable")
+                && conjunto == datasetDe((Element) e.getParentNode()) && velho.equals(e.getAttribute("toVariable"))) e.setAttribute("toVariable", novo);
             Element run = local.equals("datasetParameter") || local.equals("returnValue") ? (Element) e.getParentNode() : null;
             if (run == null || !run.getTagName().endsWith("datasetRun")) continue;
             boolean doConjunto = conjunto.getTagName().equals("subDataset") && conjunto.getAttribute("name").equals(run.getAttribute("subDataset"));
@@ -2249,10 +2678,23 @@ public class Relatorio {
     public static Element datasetDe(Element no) {
         Element raiz = no.getOwnerDocument().getDocumentElement();
         Node filhoAnterior = no;
+        boolean dentroDeCelula = no.getTagName().equals("cellContents"), foraDoCrosstab = false;
         for (Node n = no.getParentNode(); n instanceof Element; filhoAnterior = n, n = n.getParentNode()) {
             Element e = (Element) n;
             String local = e.getTagName().substring(e.getTagName().indexOf(':') + 1);
             if (local.equals("subDataset")) return e;
+            if (local.equals("cellContents")) dentroDeCelula = true;
+            if (local.matches("crosstabParameter|parametersMapExpression|crosstabDataset")) foraDoCrosstab = true;
+            if (local.equals("crosstab")) {
+                // células: só as variáveis e os parâmetros da própria tabela cruzada
+                if (dentroDeCelula) return e;
+                // grupos e medidas: o conjunto de dados da tabela cruzada (ou o de fora)
+                Element run = filho(filho(filho(e, "crosstabDataset"), "dataset"), "datasetRun");
+                if (!foraDoCrosstab && run != null)
+                    for (Element sd : filhos(raiz, "subDataset")) if (sd.getAttribute("name").equals(run.getAttribute("subDataset"))) return sd;
+                dentroDeCelula = false; foraDoCrosstab = false;
+                continue;
+            }
             if (local.equals("datasetRun")) continue;
             if (local.equals("list") || local.equals("table")) {
                 Element run = null;
@@ -2308,6 +2750,20 @@ public class Relatorio {
                 case "codeExpression": tipo = "java.lang.String"; onde = descricao((Element) pai.getParentNode()) + " · conteúdo"; pai = (Element) pai.getParentNode(); break;
                 case "imageExpression": onde = descricao(pai) + " · arquivo"; break;
                 case "subreportExpression": onde = descricao(pai) + " · arquivo"; break;
+                case "bucketExpression": case "measureExpression": case "orderByExpression": {
+                    Element ct = pai;
+                    while (ct != null && !ct.getTagName().equals("crosstab") && ct.getParentNode() instanceof Element) ct = (Element) ct.getParentNode();
+                    if (ct == null || !ct.getTagName().equals("crosstab")) { onde = descricao(pai) + " · " + local; break; }
+                    if (local.equals("bucketExpression")) {
+                        tipo = classeOu(pai, "java.lang.String");
+                        onde = descricao(ct) + " · grupo " + ((Element) pai.getParentNode()).getAttribute("name");
+                    } else if (local.equals("measureExpression")) {
+                        tipo = pai.getAttribute("calculation").matches("Count|DistinctCount") ? "java.lang.Object" : classeOu(pai, "java.lang.Object");
+                        onde = descricao(ct) + " · valor " + pai.getAttribute("name");
+                    } else onde = descricao(ct) + " · ordem";
+                    l.add(new Expressao(e, ct, onde, tipo));
+                    continue;
+                }
                 case "categoryExpression": case "seriesExpression": case "keyExpression":
                 case "valueExpression": case "labelExpression": case "titleExpression": case "subtitleExpression": {
                     Element g = pai;
@@ -2379,6 +2835,21 @@ public class Relatorio {
     }
 
     /** Novo relatório (A4 retrato) com as seções mais usadas. */
+    /** Sub-relatório novo (sem margens, na largura da caixa), com os parâmetros indicados: {nome, classe}. */
+    public static String modeloSubrelatorio(String nome, int largura, List<String[]> parametros) {
+        StringBuilder sb = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+            + "<jasperReport xmlns=\"http://jasperreports.sourceforge.net/jasperreports\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" "
+            + "xsi:schemaLocation=\"http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd\" "
+            + "name=\"" + nome + "\" pageWidth=\"" + largura + "\" pageHeight=\"842\" columnWidth=\"" + largura + "\" "
+            + "leftMargin=\"0\" rightMargin=\"0\" topMargin=\"0\" bottomMargin=\"0\" uuid=\"" + java.util.UUID.randomUUID() + "\">\n");
+        for (String[] p : parametros) sb.append("<parameter name=\"").append(p[0]).append("\" class=\"").append(p[1]).append("\"/>\n");
+        sb.append("<field name=\"NOME\" class=\"java.lang.String\"/>\n");
+        sb.append("<detail><band height=\"20\"><textField><reportElement x=\"0\" y=\"0\" width=\"").append(Math.min(largura, 200))
+          .append("\" height=\"20\" uuid=\"").append(java.util.UUID.randomUUID()).append("\"/>")
+          .append("<textElement verticalAlignment=\"Middle\"/><textFieldExpression><![CDATA[$F{NOME}]]></textFieldExpression></textField></band></detail>\n");
+        return sb.append("</jasperReport>\n").toString();
+    }
+
     public static String modeloNovo() {
         return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
             + "<jasperReport xmlns=\"http://jasperreports.sourceforge.net/jasperreports\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" "

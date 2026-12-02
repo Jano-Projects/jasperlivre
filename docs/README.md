@@ -25,5 +25,7 @@ Por onde começar, conforme o que você quer fazer.
 | Aba XML | [xml.png](capturas/xml.png) |
 | Guia de uso (F1) | [ajuda.png](capturas/ajuda.png) |
 | Tabela com total e gráfico de pizza, com as propriedades do gráfico | [tabela-grafico.png](capturas/tabela-grafico.png) |
+| Tabela cruzada com totais e as propriedades dela | [tabela-cruzada.png](capturas/tabela-cruzada.png) |
+| Sub-relatório com o desenho dele na caixa | [subrelatorio.png](capturas/subrelatorio.png) |
 | Lista com conjunto de dados e as propriedades dela | [lista.png](capturas/lista.png) |
 | Prévia para redes sociais (1280×640) | [previa-social.png](capturas/previa-social.png) |

@@ -116,7 +116,16 @@ public final class Previa {
                 run.replaceChild(fonte, con);
                 listas++;
             }
-            if (listas > 0) log.accept("(na prévia, as listas com consulta própria mostram " + LINHAS_LISTA + " linhas de exemplo, já que não há banco)");
+            // sub-relatórios com conexão: sem banco, também recebem linhas de exemplo
+            for (org.w3c.dom.Element sub : r.subrelatorios()) {
+                org.w3c.dom.Element con = Relatorio.filho(sub, "connectionExpression");
+                if (con == null) continue;
+                org.w3c.dom.Element fonte = sub.getOwnerDocument().createElement("dataSourceExpression");
+                fonte.appendChild(sub.getOwnerDocument().createCDATASection("jano.jasperlivre.Previa.linhasDeExemplo(" + LINHAS_LISTA + ")"));
+                sub.replaceChild(fonte, con);
+                listas++;
+            }
+            if (listas > 0) log.accept("(na prévia, listas, tabelas, gráficos e sub-relatórios com consulta própria mostram " + LINHAS_LISTA + " linhas de exemplo, já que não há banco)");
             return n + listas > 0 ? r.xml() : xml;
         } catch (Exception e) {
             return xml;
@@ -134,14 +143,44 @@ public final class Previa {
     }
 
     private static final Set<String> subAvisados = new HashSet<>();
+    private static final Object NADA = new Object();
 
     /**
      * Usado nas expressões de sub-relatório da cópia da prévia (roda dentro do JasperReports):
      * se o arquivo não existe, o sub-relatório fica em branco, com um aviso, em vez de interromper tudo.
      */
+    private static final Map<String, Object> subCompilados = new HashMap<>();
+
     public static Object subrelatorio(Object fonte) {
         if (fonte instanceof String) {
             String caminho = (String) fonte;
+            // o .jrxml ao lado, mais novo que o .jasper (ou sem .jasper): compila na hora, só para a prévia
+            if (caminho.toLowerCase().endsWith(".jasper")) {
+                File jasper = new File(caminho), jrxml = new File(caminho.substring(0, caminho.length() - 7) + ".jrxml");
+                if (jrxml.isFile() && (!jasper.isFile() || jrxml.lastModified() > jasper.lastModified())) {
+                    String chave = jrxml.getAbsolutePath() + "@" + jrxml.lastModified();
+                    Object pronto = subCompilados.get(chave);
+                    if (pronto != null) return pronto == NADA ? null : pronto;
+                    try {
+                        String xml = prepararXml(Files.readString(jrxml.toPath(), StandardCharsets.UTF_8), m -> { });
+                        Object compilado = Class.forName("net.sf.jasperreports.engine.JasperCompileManager").getMethod("compileReport", InputStream.class)
+                            .invoke(null, new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
+                        subCompilados.put(chave, compilado);
+                        System.out.println("AVISO: sub-relatório " + jrxml.getName() + (jasper.isFile() ? " mudou depois do .jasper" : " ainda não foi compilado")
+                            + ": compilado só para a prévia. Lembre de compilar tudo (Ctrl+F9) antes de levar ao sistema.");
+                        return compilado;
+                    } catch (InvocationTargetException e) {
+                        Throwable c = e.getCause() == null ? e : e.getCause();
+                        System.out.println("AVISO: o sub-relatório " + jrxml.getName() + " não compilou (" + String.valueOf(c.getMessage()).split("\n")[0]
+                            + ") — fica em branco na prévia.");
+                        subCompilados.put(chave, NADA);
+                        return null;
+                    } catch (Exception e) {
+                        System.out.println("AVISO: não foi possível compilar o sub-relatório " + jrxml.getName() + ": " + e.getMessage());
+                        return null;
+                    }
+                }
+            }
             boolean existe = new File(caminho).isFile() || Previa.class.getClassLoader().getResource(caminho) != null;
             if (!existe) {
                 if (subAvisados.add(caminho)) System.out.println("AVISO: sub-relatório não encontrado: " + caminho

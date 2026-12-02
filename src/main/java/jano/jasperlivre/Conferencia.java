@@ -70,13 +70,14 @@ public final class Conferencia {
             List<String[]> itens = new ArrayList<>();
             for (int i : grupo.getValue()) itens.add(new String[]{exprs.get(i).texto, exprs.get(i).tipoEsperado});
             Resultado parcial = new Resultado();
-            List<List<String[]>> porExpressao = analisar(rel, grupo.getKey(), itens, cp, parcial);
+            List<List<String[]>> porExpressao = analisar(rel, escopo(grupo.getKey()), itens, cp, parcial);
             r.tiposConferidos |= parcial.tiposConferidos;
             r.funcoesConferidas |= parcial.funcoesConferidas;
             for (int k = 0; k < grupo.getValue().size(); k++) {
                 int i = grupo.getValue().get(k);
                 tipos[i] = parcial.tipos.get(k);
-                String onde = exprs.get(i).onde + (grupo.getKey() == rel.raiz() ? "" : " (conjunto " + grupo.getKey().getAttribute("name") + ")");
+                String onde = exprs.get(i).onde + (grupo.getKey() == rel.raiz() || grupo.getKey().getTagName().equals("crosstab") ? ""
+                    : " (conjunto " + grupo.getKey().getAttribute("name") + ")");
                 for (String[] m : porExpressao.get(k)) r.problemas.add(new Problema(Nivel.valueOf(m[0]), onde, m[1], exprs.get(i).dono));
             }
         }
@@ -87,8 +88,58 @@ public final class Conferencia {
             && !funcoesAvisadas.add(p.mensagem));
         regrasDoRelatorio(rel, exprs, r);
         Layout.regras(rel, r, cp);
+        regrasDosSubrelatorios(rel, r);
         r.problemas.sort(Comparator.comparing((Problema p) -> p.nivel));
         return r;
+    }
+
+    /** Sub-relatórios: arquivo na pasta, parâmetros passados × declarados, valores devolvidos e de onde vêm os dados. */
+    static void regrasDosSubrelatorios(Relatorio rel, Resultado r) {
+        if (rel.pasta() == null) return;
+        Set<String> padraoV = new HashSet<>(Relatorio.VARIAVEIS_PADRAO);
+        for (Element sub : rel.subrelatorios()) {
+            String arq = Relatorio.arquivoSubrelatorio(sub);
+            if (arq == null) continue;
+            String onde = rel.descricao(sub), base = arq.replaceAll("(?i)\\.(jasper|jrxml)$", "");
+            Relatorio f = rel.subrelatorio(sub);
+            if (f == null) {
+                if (!Files.exists(rel.pasta().resolve(base + ".jasper")))
+                    r.problemas.add(new Problema(Nivel.AVISO, onde, "Não encontrei " + base + ".jrxml nem " + base + ".jasper na pasta do relatório. "
+                        + "Se o sub-relatório fica em outra pasta no sistema, tudo bem; se é novo, use \"Criar o .jrxml\" nas propriedades da caixa.", sub));
+                continue;
+            }
+            Set<String> declarados = new HashSet<>();
+            for (Element p : f.parametros()) declarados.add(p.getAttribute("name"));
+            Set<String> passados = new HashSet<>();
+            boolean mapa = filho(sub, "parametersMapExpression") != null;
+            for (String[] p : Relatorio.parametrosSubrelatorio(sub)) {
+                passados.add(p[0]);
+                if (!declarados.contains(p[0]) && !PADRAO_P.containsKey(p[0]))
+                    r.problemas.add(new Problema(Nivel.AVISO, onde + " · parâmetro " + p[0], "O sub-relatório " + base + " não tem o parâmetro " + p[0]
+                        + ": o valor passado é ignorado. Crie o parâmetro no sub-relatório ou corrija o nome.", sub));
+            }
+            if (!mapa) for (Element p : f.parametros()) {
+                String n = p.getAttribute("name");
+                if (passados.contains(n) || filho(p, "defaultValueExpression") != null || n.equals("SUBREPORT_DIR")) continue;
+                r.problemas.add(new Problema(Nivel.DICA, onde, "O parâmetro " + n + " do sub-relatório " + base + " não recebe valor e não tem valor padrão: fica nulo.", sub));
+            }
+            Set<String> varsSub = new HashSet<>(padraoV);
+            for (Element v : f.variaveis()) varsSub.add(v.getAttribute("name"));
+            for (Element g : f.grupos()) varsSub.add(g.getAttribute("name") + "_COUNT");
+            Element ds = Relatorio.datasetDe(sub);
+            for (String[] rv : Relatorio.retornosDoSubrelatorio(sub)) {
+                if (!varsSub.contains(rv[0]))
+                    r.problemas.add(new Problema(Nivel.ERRO, onde, "O sub-relatório " + base + " não tem a variável " + rv[0] + " (valor devolvido): "
+                        + "o JasperReports para na impressão.", sub));
+                if (!Relatorio.existe(ds, "variable", rv[1]))
+                    r.problemas.add(new Problema(Nivel.ERRO, onde, "A variável " + rv[1] + ", que recebe o valor devolvido, não existe neste relatório. "
+                        + "O JasperReports recusa ao compilar.", sub));
+            }
+            boolean temConsulta = !f.consulta().isBlank();
+            if (temConsulta && filho(sub, "connectionExpression") == null && filho(sub, "dataSourceExpression") == null)
+                r.problemas.add(new Problema(Nivel.AVISO, onde, "O sub-relatório " + base + " tem consulta SQL, mas a caixa não passa a conexão "
+                    + "($P{REPORT_CONNECTION}): ele sai vazio.", sub));
+        }
     }
 
     /** Uma só expressão (assistente): problemas e o tipo do resultado. */
@@ -102,9 +153,46 @@ public final class Conferencia {
         Resultado r = new Resultado();
         List<String[]> itens = new ArrayList<>();
         itens.add(new String[]{texto, tipoEsperado == null ? "java.lang.Object" : tipoEsperado});
-        for (String[] m : analisar(rel, conjunto, itens, cp, r).get(0)) r.problemas.add(new Problema(Nivel.valueOf(m[0]), "Expressão", m[1], null));
+        for (String[] m : analisar(rel, escopo(conjunto), itens, cp, r).get(0)) r.problemas.add(new Problema(Nivel.valueOf(m[0]), "Expressão", m[1], null));
         r.problemas.sort(Comparator.comparing((Problema p) -> p.nivel));
         return r;
+    }
+
+    /**
+     * Células de tabela cruzada só enxergam as variáveis dela (um por grupo, com a classe do grupo; um por valor,
+     * e os totais VALOR_GRUPO_ALL) e os parâmetros dela (crosstabParameter): monta um conjunto com isso.
+     */
+    static Element escopo(Element ds) {
+        if (ds == null || !ds.getTagName().equals("crosstab")) return ds;
+        org.w3c.dom.Document doc = ds.getOwnerDocument();
+        Element e = doc.createElement("subDataset");
+        e.setAttribute("name", "tabela cruzada");
+        java.util.function.BiConsumer<String, String[]> add = (tag, nc) -> {
+            Element v = doc.createElement(tag);
+            v.setAttribute("name", nc[0]);
+            v.setAttribute("class", nc[1]);
+            if (tag.equals("parameter") && nc.length > 2) v.appendChild(doc.createElement("defaultValueExpression"));
+            e.appendChild(v);
+        };
+        for (Element p : filhos(ds, "crosstabParameter"))
+            add.accept("parameter", new String[]{p.getAttribute("name"), p.getAttribute("class").isEmpty() ? "java.lang.String" : p.getAttribute("class"), "com valor"});
+        List<String> grupos = new ArrayList<>();
+        for (String t : new String[]{"rowGroup", "columnGroup"})
+            for (Element g : filhos(ds, t)) {
+                Element b = filho(g, "bucket");
+                String cls = b == null || b.getAttribute("class").isEmpty() ? "java.lang.String" : b.getAttribute("class");
+                add.accept("variable", new String[]{g.getAttribute("name"), cls});
+                grupos.add(g.getAttribute("name"));
+            }
+        for (Element m : filhos(ds, "measure")) {
+            String cls = m.getAttribute("class").isEmpty() ? (m.getAttribute("calculation").matches("Count|DistinctCount") ? "java.lang.Integer" : "java.lang.Object") : m.getAttribute("class");
+            String n = m.getAttribute("name");
+            add.accept("variable", new String[]{n, cls});
+            for (String g : grupos) add.accept("variable", new String[]{n + "_" + g + "_ALL", cls});
+            for (String g1 : grupos) for (String g2 : grupos) if (!g1.equals(g2)) add.accept("variable", new String[]{n + "_" + g1 + "_" + g2 + "_ALL", cls});
+        }
+        for (String v : new String[]{"ROW_COUNT", "COLUMN_COUNT"}) add.accept("variable", new String[]{v, "java.lang.Integer"});
+        return e;
     }
 
     // ------------------------------------------------------------------ análise

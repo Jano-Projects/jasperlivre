@@ -481,6 +481,84 @@ public class TestesModelo {
         Relatorio.sincronizarLista(tabela);
         conferir("tabela: redimensionar a caixa redistribui as colunas", Relatorio.colunas(tabela).stream().mapToInt(c -> Relatorio.num(c, "width", 0)).sum() == 200);
 
+        // ---------------------------------------------------------------- tabela cruzada (0.9.0)
+        Relatorio cz = new Relatorio(Files.readString(Path.of("testes/relatorios/pedidos.jrxml")));
+        Element cruz = cz.novoElemento(cz.bandaDaSecao("summary"), "crosstab", 0, 40, 300, 60, null);
+        conferir("tabela cruzada: linhas, colunas e valor a partir dos campos", Relatorio.tipo(cruz).equals("crosstab")
+            && Relatorio.expressao(Relatorio.filho(Relatorio.gruposDaCruzada(cruz, "rowGroup").get(0), "bucket"), "bucketExpression").equals("$F{CLIENTE}")
+            && Relatorio.expressao(Relatorio.filho(Relatorio.gruposDaCruzada(cruz, "columnGroup").get(0), "bucket"), "bucketExpression").equals("$F{DATA}")
+            && Relatorio.medidas(cruz).get(0).getAttribute("calculation").equals("Sum")
+            && Relatorio.filhos(cruz, "crosstabCell").size() == 4);
+        conferir("tabela cruzada: células com posição", Relatorio.celulasDaCruzada(cruz).size() == 8);
+        jano.jasperlivre.Conferencia.Resultado cCz = jano.jasperlivre.Conferencia.conferir(cz, List.of());
+        conferir("tabela cruzada: conferência sem erros (variáveis dos grupos e do valor nas células)", cCz.erros() == 0);
+        if (cCz.erros() > 0) cCz.problemas.forEach(pp -> System.out.println("      " + pp));
+        Element medida = Relatorio.medidas(cruz).get(0);
+        cz.definirMedida(medida, "$F{NUMERO}", "Count");
+        conferir("tabela cruzada: contagem vira Integer e perde o formato decimal", medida.getAttribute("class").equals("java.lang.Integer"));
+        cz.definirMedida(medida, "$F{VALOR}", "Sum");
+        cz.definirTotalDaCruzada(Relatorio.gruposDaCruzada(cruz, "columnGroup").get(0), false);
+        conferir("tabela cruzada: sem total das colunas", Relatorio.filhos(cruz, "crosstabCell").size() == 2 && Relatorio.celulasDaCruzada(cruz).size() == 5);
+        cz.definirTotalDaCruzada(Relatorio.gruposDaCruzada(cruz, "columnGroup").get(0), true);
+        conferir("tabela cruzada: total das colunas de volta", Relatorio.filhos(cruz, "crosstabCell").size() == 4);
+        cz.definirTamanhoDaCruzada(cruz, 80, 18, 100, 22);
+        conferir("tabela cruzada: tamanho das células e dos cabeçalhos", Relatorio.filhos(cruz, "crosstabCell").stream().allMatch(c -> c.getAttribute("width").equals("80")));
+        cz.definirGrupoDaCruzada(Relatorio.gruposDaCruzada(cruz, "columnGroup").get(0), "$F{NUMERO}");
+        conferir("tabela cruzada: classe do grupo segue o campo", Relatorio.filho(Relatorio.gruposDaCruzada(cruz, "columnGroup").get(0), "bucket").getAttribute("class").equals("java.lang.Integer"));
+        Element cruzMal = cz.novoElemento(cz.bandaDaSecao("summary"), "crosstab", 0, 120, 300, 60, null);
+        Element celMal = Relatorio.elementos(Relatorio.filho(Relatorio.filhos(cruzMal, "crosstabCell").get(0), "cellContents")).get(0);
+        jano.jasperlivre.Conferencia.Resultado cCz2 = jano.jasperlivre.Conferencia.conferir(cz, List.of());
+        conferir("tabela cruzada: conferência das duas sem erros", cCz2.erros() == 0);
+        Files.writeString(Path.of("build/testes/cruzada.jrxml"), cz.xml());
+        Relatorio.reportElement(celMal).setAttribute("height", "40");
+        Relatorio.conteudo(celMal);
+        Element exprMal = Relatorio.filho(celMal, "textFieldExpression");
+        exprMal.setTextContent("$F{VALOR}");
+        jano.jasperlivre.Conferencia.Resultado cCz3 = jano.jasperlivre.Conferencia.conferir(cz, List.of());
+        conferir("tabela cruzada: campo dentro da célula é erro (só variáveis da tabela)", cCz3.problemas.stream()
+            .anyMatch(pp -> pp.alvo == celMal && pp.mensagem.contains("$F{VALOR}")));
+        conferir("tabela cruzada: elemento maior que a célula é erro", cCz3.problemas.stream()
+            .anyMatch(pp -> pp.alvo == celMal && pp.nivel == jano.jasperlivre.Conferencia.Nivel.ERRO && pp.mensagem.contains("altura")));
+        exprMal.setTextContent("$V{" + Relatorio.medidas(cruzMal).get(0).getAttribute("name") + "}");
+        Files.writeString(Path.of("build/testes/com-erros/cruzada.jrxml"), cz.xml());
+
+        // ---------------------------------------------------------------- sub-relatórios integrados (0.9.0)
+        Relatorio ps = new Relatorio(Files.readString(Path.of("testes/relatorios/pedido-com-itens.jrxml")));
+        ps.definirPasta(Path.of("testes/relatorios").toAbsolutePath());
+        Element subEl = ps.subrelatorios().get(0);
+        Relatorio itens = ps.subrelatorio(subEl);
+        conferir("sub-relatório: lê o .jrxml da mesma pasta", itens != null && itens.parametros().stream().anyMatch(p -> p.getAttribute("name").equals("PEDIDO")));
+        conferir("sub-relatório: parâmetros certos, sem avisos", jano.jasperlivre.Conferencia.conferir(ps, List.of()).problemas.stream()
+            .noneMatch(p -> p.alvo == subEl && p.nivel != jano.jasperlivre.Conferencia.Nivel.DICA));
+        ps.novoParametroSubrelatorio(subEl, "NAO_EXISTE_NO_SUB", "1");
+        Element recebeSub = ps.salvarVariavel(null, "TOTAL_ITENS", "java.lang.Integer", "System", "Report", null, "", "");
+        ps.adicionarRetornoDoSubrelatorio(subEl, "REPORT_COUNT", "TOTAL_ITENS");
+        ps.adicionarRetornoDoSubrelatorio(subEl, "VARIAVEL_QUE_NAO_EXISTE", "TOTAL_ITENS");
+        jano.jasperlivre.Conferencia.Resultado cSubR = jano.jasperlivre.Conferencia.conferir(ps, List.of());
+        conferir("sub-relatório: parâmetro que o sub não tem é aviso", cSubR.problemas.stream().anyMatch(p -> p.alvo == subEl
+            && p.nivel == jano.jasperlivre.Conferencia.Nivel.AVISO && p.mensagem.contains("NAO_EXISTE_NO_SUB")));
+        conferir("sub-relatório: valor devolvido de variável que não existe é erro", cSubR.problemas.stream().anyMatch(p -> p.alvo == subEl
+            && p.nivel == jano.jasperlivre.Conferencia.Nivel.ERRO && p.mensagem.contains("VARIAVEL_QUE_NAO_EXISTE"))
+            && cSubR.problemas.stream().noneMatch(p -> p.mensagem.contains("REPORT_COUNT")));
+        ps.renomear(recebeSub, "QTD_ITENS");
+        conferir("renomear variável: o valor devolvido pelo sub-relatório acompanha", Relatorio.retornosDoSubrelatorio(subEl).get(0)[1].equals("QTD_ITENS"));
+        ps.removerRetornoDoSubrelatorio(subEl, 1);
+        ps.removerParametroSubrelatorio(subEl, "NAO_EXISTE_NO_SUB");
+        // criar o .jrxml de um sub-relatório novo
+        Path pastaNova = Path.of("build/testes/sub-novo").toAbsolutePath();
+        Files.createDirectories(pastaNova);
+        Files.deleteIfExists(pastaNova.resolve("resumo-itens.jrxml"));
+        Relatorio pn = new Relatorio(ps.xml());
+        pn.definirPasta(pastaNova);
+        Element subNovo = pn.novoElemento(pn.bandaDaSecao("summary") != null ? pn.bandaDaSecao("summary") : pn.bandaDaSecao("detail"), "subreport", 0, 0, 300, 30,
+            "$P{SUBREPORT_DIR} + \"resumo-itens.jasper\"");
+        pn.novoParametroSubrelatorio(subNovo, "PEDIDO", "$F{NUMERO}");
+        Path criado = pn.criarArquivoDoSubrelatorio(subNovo);
+        Relatorio lido = pn.subrelatorio(subNovo);
+        conferir("sub-relatório novo: .jrxml criado com o parâmetro e o tipo do campo", Files.exists(criado) && lido != null
+            && lido.parametros().stream().anyMatch(p -> p.getAttribute("name").equals("PEDIDO") && p.getAttribute("class").equals("java.lang.Integer")));
+        Files.copy(criado, Path.of("build/testes/resumo-itens.jrxml"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+
         // ---------------------------------------------------------------- XML inválido
         boolean recusou;
         try { new Relatorio("<relatorio/>"); recusou = false; } catch (Exception e) { recusou = true; }

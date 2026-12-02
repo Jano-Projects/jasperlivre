@@ -438,11 +438,11 @@ public class Janela extends JFrame {
         Relatorio novo = new Relatorio(conteudo);
         rel = novo;
         arquivo = origem;
+        rel.definirPasta(origem == null ? null : origem.getParent());
         rel.aoAlterar(() -> {
             designer.atualizar();
             propriedades.atualizar();
             dados.atualizar();
-        estrutura.atualizar();
             estrutura.atualizar();
             atualizarTitulo();
             atualizarAcoes();
@@ -502,6 +502,8 @@ public class Janela extends JFrame {
             if (Files.exists(p) && !p.equals(arquivo) && JOptionPane.showConfirmDialog(this, p.getFileName() + " já existe. Substituir?",
                 "Salvar", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return false;
             arquivo = p;
+            rel.definirPasta(p.getParent());
+            designer.setPastaBase(p.getParent());
             PREFS.put("pasta", p.getParent().toString());
         }
         try {
@@ -687,6 +689,7 @@ public class Janela extends JFrame {
             {"lista", "Lista: repete o seu conteúdo para cada linha de um conjunto de dados (ex.: duplicatas da nota)"},
             {"tabela", "Tabela: colunas com cabeçalho, linhas de um conjunto de dados e totais no rodapé"},
             {"grafico", "Gráfico: pizza, barras, linhas ou área (troque o tipo nas propriedades)"},
+            {"cruzada", "Tabela cruzada: totais por linha e coluna (ex.: vendas por cliente × mês)"},
             {"subrelatorio", "Sub-relatório"}, {"quebra", "Quebra de página"}};
         for (String[] f : itens) {
             if (f == null) { p.addSeparator(); continue; }

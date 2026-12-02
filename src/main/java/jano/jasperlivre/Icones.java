@@ -80,6 +80,10 @@ public final class Icones implements Icon {
                 g.setColor(CINZA); g.setStroke(new BasicStroke(1.2f));
                 g.drawRect(2, 3, 16, 14); g.setColor(AZUL); g.fillRect(2, 3, 16, 4); g.setColor(CINZA);
                 g.drawLine(2, 11, 18, 11); g.drawLine(8, 3, 8, 17); g.drawLine(13, 3, 13, 17); break;
+            case "cruzada":
+                g.setColor(CINZA); g.setStroke(new BasicStroke(1.2f));
+                g.drawRect(2, 3, 16, 14); g.setColor(AZUL); g.fillRect(2, 3, 16, 4); g.fillRect(2, 3, 5, 14); g.setColor(CINZA);
+                g.drawLine(7, 11, 18, 11); g.drawLine(12, 3, 12, 17); g.setColor(VERDE); g.fillRect(13, 12, 5, 5); break;
             case "grafico":
                 g.setColor(CINZA); g.setStroke(new BasicStroke(1.2f)); g.drawLine(2, 17, 18, 17); g.drawLine(2, 3, 2, 17);
                 g.setColor(AZUL); g.fillRect(4, 10, 3, 7); g.setColor(VERDE); g.fillRect(9, 5, 3, 12); g.setColor(new Color(0xE0802B)); g.fillRect(14, 8, 3, 9); break;

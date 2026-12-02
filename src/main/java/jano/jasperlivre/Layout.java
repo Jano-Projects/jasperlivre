@@ -108,6 +108,36 @@ final class Layout {
                 }
             }
         }
+        if (tipo(el).equals("crosstab")) {
+            if (filhos(el, "rowGroup").isEmpty() || filhos(el, "columnGroup").isEmpty() || filhos(el, "measure").isEmpty())
+                r.problemas.add(new Conferencia.Problema(Conferencia.Nivel.ERRO, rel.descricao(el),
+                    "A tabela cruzada precisa de pelo menos um grupo de linhas, um de colunas e um valor. O JasperReports recusa ao compilar.", el));
+            if (filho(el, "crosstabDataset") == null)
+                r.problemas.add(new Conferencia.Problema(Conferencia.Nivel.ERRO, rel.descricao(el), "A tabela cruzada não diz de onde vêm os dados (crosstabDataset).", el));
+            for (Object[] c : celulasDaCruzada(el)) {
+                Element cc = (Element) c[0];
+                int livreW = (Integer) c[3] - padding(cc, "left") - padding(cc, "right"), livreH = (Integer) c[4] - padding(cc, "top") - padding(cc, "bottom");
+                List<Element> filhos = elementos(cc);
+                for (Element f : filhos) {
+                    Element rf = reportElement(f);
+                    int x = num(rf, "x", 0), y = num(rf, "y", 0), w = num(rf, "width", 0), h = num(rf, "height", 0);
+                    if (x + w > livreW)
+                        r.problemas.add(new Conferencia.Problema(Conferencia.Nivel.ERRO, rel.descricao(f), "Passa da largura da célula da tabela cruzada (" + c[5] + ": vai até "
+                            + (x + w) + " pt; a célula tem " + livreW + " pt livres). O JasperReports recusa ao compilar.", f));
+                    if (y + h > livreH)
+                        r.problemas.add(new Conferencia.Problema(Conferencia.Nivel.ERRO, rel.descricao(f), "Passa da altura da célula da tabela cruzada (" + c[5] + ": vai até "
+                            + (y + h) + " pt; a célula tem " + livreH + " pt livres). O JasperReports recusa ao compilar.", f));
+                    String t = tipo(f);
+                    if (t.matches("chart|crosstab"))
+                        r.problemas.add(new Conferencia.Problema(Conferencia.Nivel.ERRO, rel.descricao(f), "Gráficos e tabelas cruzadas não podem ficar dentro de uma célula de tabela cruzada.", f));
+                    String quando = f.getAttribute("evaluationTime");
+                    if (!quando.isEmpty() && !quando.equals("Now"))
+                        r.problemas.add(new Conferencia.Problema(Conferencia.Nivel.ERRO, rel.descricao(f), "Dentro de tabela cruzada, os campos são avaliados na hora: tire o \"avaliar no fim\".", f));
+                    verificarElemento(rel, f, r, medidor, fontesAvisadas);
+                }
+                sobrepostos(rel, filhos, r);
+            }
+        }
         if (tipo(el).equals("list")) {
             Element in = interior(el);
             boolean horizontal = "Horizontal".equals(componente(el).getAttribute("printOrder"));

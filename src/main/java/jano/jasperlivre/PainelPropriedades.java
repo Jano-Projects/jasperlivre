@@ -322,6 +322,7 @@ public class PainelPropriedades extends JPanel {
             case "list": lista(rel, el); break;
             case "table": tabela(rel, el); break;
             case "chart": grafico(rel, el); break;
+            case "crosstab": cruzada(rel, el); break;
             default: break;
         }
         if (tipo.equals("subreport")) subrelatorio(rel, el);
@@ -466,6 +467,24 @@ public class PainelPropriedades extends JPanel {
         nome.setFont(nome.getFont().deriveFont(Font.BOLD, 13f));
         nome.setIcon(Icones.de("pagina", 16));
         campo("Arquivo usado", nome, "Arquivo .jasper que o sistema carrega na hora de imprimir");
+        Relatorio filho = rel.subrelatorio(el);
+        java.nio.file.Path jrxml = rel.jrxmlDoSubrelatorio(el);
+        if (jrxml != null) dica("Desenho lido de " + jrxml.getFileName() + " (na mesma pasta). Ele aparece dentro da caixa; para mudar, abra o sub-relatório.");
+        else if (arq != null && rel.pasta() != null) {
+            dica("Não encontrei " + arq.replaceAll("(?i)\\.jasper$", "") + ".jrxml na pasta do relatório.");
+            JButton criar = new JButton("Criar o .jrxml…", Icones.de("novo", 16));
+            criar.setToolTipText("Cria o sub-relatório na mesma pasta, na largura da caixa e com os parâmetros que ela já passa");
+            criar.addActionListener(e -> {
+                try {
+                    java.nio.file.Path p = rel.criarArquivoDoSubrelatorio(el);
+                    rel.alterado();
+                    if (JOptionPane.showConfirmDialog(this, "Criado: " + p.getFileName() + "\n\nAbrir agora numa janela nova?", "Sub-relatório",
+                        JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) d.aoAbrirSubrelatorio.accept(el);
+                } catch (Exception ex) { JOptionPane.showMessageDialog(this, ex.getMessage(), "Sub-relatório", JOptionPane.WARNING_MESSAGE); }
+                atualizar();
+            });
+            largo(criar);
+        } else if (rel.pasta() == null) dica("Salve o relatório para o JasperLivre achar o sub-relatório na mesma pasta.");
         JButton abrir = new JButton("Abrir sub-relatório…", Icones.de("abrir", 16));
         abrir.setToolTipText("Abre o .jrxml do sub-relatório numa janela nova (dois cliques na caixa fazem o mesmo)");
         abrir.addActionListener(e -> d.aoAbrirSubrelatorio.accept(el));
@@ -483,18 +502,38 @@ public class PainelPropriedades extends JPanel {
                 : "O sub-relatório recebe os dados prontos desta expressão");
         }
         java.util.List<String[]> params = parametrosSubrelatorio(el);
+        java.util.Set<String> declarados = new java.util.LinkedHashSet<>();
+        if (filho != null) for (Element p : filho.parametros()) declarados.add(p.getAttribute("name"));
         StringBuilder sb = new StringBuilder("<html><div style='width:190px'>");
         if (params.isEmpty()) sb.append("<i>nenhum</i>");
-        for (String[] p : params) sb.append("<b>").append(html(p[0])).append("</b> = <code>").append(html(p[1])).append("</code><br>");
+        java.util.Set<String> passados = new java.util.HashSet<>();
+        for (String[] p : params) {
+            passados.add(p[0]);
+            boolean falta = filho != null && !declarados.contains(p[0]);
+            sb.append(falta ? "<font color='#B9770E'>⚠ " : "").append("<b>").append(html(p[0])).append("</b> = <code>").append(html(p[1])).append("</code>")
+              .append(falta ? " (o sub-relatório não tem)</font>" : "").append("<br>");
+        }
+        java.util.List<String> semValor = new java.util.ArrayList<>();
+        if (filho != null) for (Element p : filho.parametros())
+            if (!passados.contains(p.getAttribute("name")) && !p.getAttribute("name").equals("SUBREPORT_DIR")) semValor.add(p.getAttribute("name"));
+        if (!semValor.isEmpty()) sb.append("<font color='").append(Tema.hex(Tema.textoSecundario())).append("'>Não recebem: ").append(html(String.join(", ", semValor))).append("</font>");
         campo("Parâmetros passados (" + params.size() + ")", new JLabel(sb.append("</div></html>").toString()),
             "Valores que o relatório principal envia ao sub-relatório.");
         JPanel bp = new JPanel(new GridLayout(1, 2, 6, 0));
         JButton mais = new JButton("+ Parâmetro"), menos = new JButton("Remover…");
         mais.addActionListener(e -> {
-            String nomeP = JOptionPane.showInputDialog(this, "Nome do parâmetro no sub-relatório:");
-            if (nomeP == null || !nomeP.trim().matches("[A-Za-z_][A-Za-z0-9_]*")) return;
-            String expr = DialogoExpressao.editar(this, rel, "Valor do parâmetro " + nomeP.trim(), "");
-            if (expr != null) aplicar(() -> rel.novoParametroSubrelatorio(el, nomeP.trim(), expr));
+            Object escolhido;
+            if (!semValor.isEmpty()) {
+                java.util.List<String> ops = new java.util.ArrayList<>(semValor);
+                ops.add("(outro nome…)");
+                escolhido = JOptionPane.showInputDialog(this, "Parâmetro do sub-relatório:", "Passar parâmetro", JOptionPane.PLAIN_MESSAGE, null, ops.toArray(), ops.get(0));
+                if (escolhido != null && escolhido.toString().startsWith("(")) escolhido = JOptionPane.showInputDialog(this, "Nome do parâmetro no sub-relatório:");
+            } else escolhido = JOptionPane.showInputDialog(this, "Nome do parâmetro no sub-relatório:");
+            if (escolhido == null || !escolhido.toString().trim().matches("[A-Za-z_][A-Za-z0-9_]*")) return;
+            String nomeP = escolhido.toString().trim();
+            String sugestao = existe(datasetDe(el), "field", nomeP) ? "$F{" + nomeP + "}" : existe(datasetDe(el), "parameter", nomeP) ? "$P{" + nomeP + "}" : "";
+            String expr = DialogoExpressao.editar(this, rel, datasetDe(el), "Valor do parâmetro " + nomeP, sugestao, null);
+            if (expr != null) aplicar(() -> rel.novoParametroSubrelatorio(el, nomeP, expr));
             atualizar();
         });
         menos.setEnabled(!params.isEmpty());
@@ -506,6 +545,58 @@ public class PainelPropriedades extends JPanel {
         });
         bp.add(mais); bp.add(menos);
         largo(bp);
+        if (filho != null && !semValor.isEmpty()) {
+            JButton iguais = new JButton("Passar os de mesmo nome");
+            iguais.setToolTipText("Para cada parâmetro do sub-relatório que também é campo ou parâmetro deste relatório, passa o valor daqui");
+            iguais.addActionListener(e -> {
+                java.util.List<String> feitos = new java.util.ArrayList<>();
+                aplicar(() -> feitos.addAll(rel.passarParametrosIguais(el, filho)));
+                JOptionPane.showMessageDialog(this, feitos.isEmpty() ? "Nenhum parâmetro do sub-relatório tem o mesmo nome de um campo ou parâmetro daqui."
+                    : "Passados: " + String.join(", ", feitos) + ".", "Parâmetros", JOptionPane.INFORMATION_MESSAGE);
+                atualizar();
+            });
+            largo(iguais);
+        }
+
+        java.util.List<String[]> rets = retornosDoSubrelatorio(el);
+        StringBuilder sr = new StringBuilder("<html><div style='width:190px'>");
+        if (rets.isEmpty()) sr.append("<i>nenhum</i>");
+        for (String[] r : rets) sr.append(html(r[0])).append(" → <b>").append(html(r[1])).append("</b><br>");
+        campo("Valores devolvidos (" + rets.size() + ")", new JLabel(sr.append("</div></html>").toString()),
+            "Copia, no fim do sub-relatório, uma variável dele para uma variável daqui (ex.: total dos itens para o rodapé).");
+        JPanel br = new JPanel(new GridLayout(1, 2, 6, 0));
+        JButton maisR = new JButton("+ Devolver"), menosR = new JButton("Remover…");
+        maisR.addActionListener(e -> {
+            java.util.List<String> de = new java.util.ArrayList<>(), para = new java.util.ArrayList<>();
+            if (filho != null) for (Element v : filho.variaveis()) de.add(v.getAttribute("name"));
+            de.add("REPORT_COUNT");
+            for (Element v : filhos(datasetDe(el), "variable")) if ("System".equals(v.getAttribute("calculation"))) para.add(v.getAttribute("name"));
+            if (para.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Crie antes, na aba Dados, uma variável com cálculo \"Sistema\" (valor recebido de fora) para receber o valor.",
+                    "Devolver valor", JOptionPane.INFORMATION_MESSAGE);
+                return;
+            }
+            JComboBox<String> cDe = new JComboBox<>(de.toArray(new String[0])), cPara = new JComboBox<>(para.toArray(new String[0]));
+            cDe.setEditable(filho == null);
+            JPanel f = new JPanel(new GridLayout(0, 1, 0, 4));
+            f.add(new JLabel("Variável do sub-relatório:")); f.add(cDe);
+            f.add(new JLabel("Variável deste relatório que recebe:")); f.add(cPara);
+            if (JOptionPane.showConfirmDialog(this, f, "Devolver valor", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
+            aplicar(() -> rel.adicionarRetornoDoSubrelatorio(el, String.valueOf(cDe.getSelectedItem()).trim(), (String) cPara.getSelectedItem()));
+            atualizar();
+        });
+        menosR.setEnabled(!rets.isEmpty());
+        menosR.addActionListener(e -> {
+            Object[] ops = new Object[rets.size()];
+            for (int i = 0; i < ops.length; i++) ops[i] = (i + 1) + ". " + rets.get(i)[0] + " → " + rets.get(i)[1];
+            Object escolhido = JOptionPane.showInputDialog(this, "Valor a deixar de devolver:", "Remover", JOptionPane.PLAIN_MESSAGE, null, ops, null);
+            if (escolhido == null) return;
+            int i = java.util.Arrays.asList(ops).indexOf(escolhido);
+            aplicar(() -> rel.removerRetornoDoSubrelatorio(el, i));
+            atualizar();
+        });
+        br.add(maisR); br.add(menosR);
+        largo(br);
     }
 
     /** Lista: conjunto de dados, origem das linhas, parâmetros, valores devolvidos e o tamanho do item. */
@@ -752,6 +843,54 @@ public class PainelPropriedades extends JPanel {
         }
     }
 
+    /** Tabela cruzada: dados, grupo das linhas e das colunas (com total), valor e cálculo, tamanho das células. */
+    private void cruzada(Relatorio rel, Element el) {
+        secao("Tabela cruzada");
+        dica("Cruza dois campos: uma linha para cada valor do primeiro, uma coluna para cada valor do segundo e, em cada célula, o valor somado (ou contado). "
+            + "Fica bem no Resumo. Clique num texto de célula para mudar fonte e formato.");
+        conjuntoDeDados(rel, el, true);
+        Element salvo = contexto;
+        java.util.List<Element> linhas = gruposDaCruzada(el, "rowGroup"), colunas = gruposDaCruzada(el, "columnGroup");
+        java.util.List<Element> meds = medidas(el);
+        if (linhas.isEmpty() || colunas.isEmpty() || meds.isEmpty()) { dica("Esta tabela cruzada está incompleta: edite na aba XML."); return; }
+        for (Object[] g : new Object[][]{{"Linhas", linhas.get(0), linhas.size()}, {"Colunas", colunas.get(0), colunas.size()}}) {
+            Element grupo = (Element) g[1];
+            secao((String) g[0]);
+            contexto = filho(grupo, "bucket");
+            expressaoComAssistente("Agrupar por", expressao(filho(grupo, "bucket"), "bucketExpression"), v -> rel.definirGrupoDaCruzada(grupo, v),
+                "Grupo " + grupo.getAttribute("name"), "Uma " + (g[0].equals("Linhas") ? "linha" : "coluna") + " para cada valor diferente (ex.: $F{CLIENTE}).", "java.lang.Comparable");
+            boolean temTotal = !grupo.getAttribute("totalPosition").isEmpty() && !"None".equals(grupo.getAttribute("totalPosition"));
+            largo(caixa("Total " + (g[0].equals("Linhas") ? "embaixo" : "à direita"), temTotal, v -> rel.definirTotalDaCruzada(grupo, v)));
+            if ((Integer) g[2] > 1) dica("Há " + g[2] + " grupos de " + ((String) g[0]).toLowerCase() + ": aqui aparece o primeiro; os outros, na aba XML.");
+        }
+        Element m = meds.get(0);
+        secao("Valor");
+        contexto = m;
+        expressaoComAssistente("Valor", expressao(m, "measureExpression"), v -> rel.definirMedida(m, v, null), "Valor da tabela cruzada",
+            "O que é somado (ou contado) em cada célula (ex.: $F{VALOR}).", null);
+        contexto = salvo;
+        campo("Cálculo", combo(CALCULOS_CRUZADA, m.getAttribute("calculation").isEmpty() ? "Nothing" : m.getAttribute("calculation"),
+            v -> rel.definirMedida(m, null, v)), "Contagem conta as linhas; Média, Maior e Menor usam o valor.");
+        if (meds.size() > 1) dica("Há " + meds.size() + " valores: aqui aparece o primeiro; os outros, na aba XML.");
+
+        secao("Tamanho das células (mm)");
+        Element base = null;
+        for (Element c : filhos(el, "crosstabCell")) if (c.getAttribute("rowTotalGroup").isEmpty() && c.getAttribute("columnTotalGroup").isEmpty()) base = c;
+        int w0 = num(base, "width", 70), h0 = num(base, "height", 20), wc = num(linhas.get(0), "width", 90), hc = num(colunas.get(0), "height", 20);
+        JPanel t = new JPanel(new GridLayout(4, 1, 0, 4));
+        Object[][] campos = {{"Largura", w0, 0}, {"Altura", h0, 1}, {"Cab. linhas", wc, 2}, {"Cab. colunas", hc, 3}};
+        for (Object[] c : campos) {
+            JPanel cel = new JPanel(new BorderLayout(6, 0));
+            JLabel rl = rotuloPequeno((String) c[0]); rl.setPreferredSize(new Dimension(70, 10));
+            cel.add(rl, BorderLayout.WEST);
+            int qual = (Integer) c[2];
+            cel.add(mm((Integer) c[1], 1, 2000, v -> aplicar(() -> rel.definirTamanhoDaCruzada(el, qual == 0 ? pt(v) : 0, qual == 1 ? pt(v) : 0,
+                qual == 2 ? pt(v) : 0, qual == 3 ? pt(v) : 0))));
+            t.add(cel);
+        }
+        campo("Células de valor e cabeçalhos", t, "Largura e altura de cada célula de valor; largura da coluna dos nomes das linhas; altura da linha dos nomes das colunas.");
+    }
+
     /** Gráfico: tipo, título, dados (conjunto ou relatório), categoria, série, valor, legenda e quando é desenhado. */
     private void grafico(Relatorio rel, Element el) {
         secao("Gráfico");
@@ -974,6 +1113,7 @@ public class PainelPropriedades extends JPanel {
             case "qrcode": return "qrcode";
             case "list": return "lista";
             case "table": return "tabela";
+            case "crosstab": return "cruzada";
             case "chart": return "grafico";
             default: return "retangulo";
         }

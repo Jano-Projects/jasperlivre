@@ -96,7 +96,7 @@ public class PainelEstrutura extends JPanel {
         for (Element el : elementos(container)) {
             DefaultMutableTreeNode n = new DefaultMutableTreeNode(new No(el, rotulo(el), icone(el), false));
             if (ehContainer(el)) adicionar(n, interior(el), filtro);
-            if (tipo(el).equals("table")) for (Object[] c : celulas(el)) adicionar(n, (Element) c[0], filtro);
+            for (Object[] c : celulasDe(el)) adicionar(n, (Element) c[0], filtro);
             if (filtro.isEmpty() || n.getChildCount() > 0 || textoDe(el).toLowerCase().contains(filtro)) pai.add(n);
         }
     }
@@ -128,6 +128,7 @@ public class PainelEstrutura extends JPanel {
             case "frame": return "moldura";
             case "list": return "lista";
             case "table": return "tabela";
+            case "crosstab": return "cruzada";
             case "chart": return "grafico";
             case "subreport": return "subrelatorio";
             case "break": return "quebra";

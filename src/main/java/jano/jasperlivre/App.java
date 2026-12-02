@@ -70,6 +70,7 @@ public final class App {
     private static void conferirArquivo(String[] args) {
         try {
             Relatorio r = new Relatorio(Files.readString(Paths.get(args[1])));
+            r.definirPasta(Paths.get(args[1]).toAbsolutePath().getParent());
             Compilador.Versao v = args.length < 3 ? null : Compilador.versoes().stream().filter(x -> x.nome.equals(args[2])).findFirst().orElse(null);
             if (args.length == 3 && v == null) { System.out.println("ERRO: versão do JasperReports não encontrada: " + args[2]); System.exit(2); }
             Conferencia.Resultado res = Conferencia.conferir(r, Conferencia.classpath(v));

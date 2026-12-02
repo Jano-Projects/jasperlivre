@@ -174,10 +174,34 @@ public class FumacaInterface {
             }
             return ok;
         });
+        passo("tabela cruzada: criar, propriedades e desenhar", () -> {
+            jano.jasperlivre.Designer dz = (jano.jasperlivre.Designer) designer;
+            org.w3c.dom.Element cz = rel.novoElemento(rel.bandaDaSecao("summary"), "crosstab", 0, 200, 250, 60, null);
+            dz.selecionar(cz);
+            JComponent props = (JComponent) campo(janela, "propriedades");
+            boolean secao = false;
+            for (Component c : ((Container) campo(props, "corpo")).getComponents())
+                if (c instanceof JLabel && "VALOR".equals(((JLabel) c).getText())) secao = true;
+            if (!desenhar(dz) || !desenhar(props)) return false;
+            org.w3c.dom.Element cc = (org.w3c.dom.Element) jano.jasperlivre.Relatorio.celulasDaCruzada(cz).get(0)[0];
+            dz.selecionar(jano.jasperlivre.Relatorio.elementos(cc).get(0));
+            return secao && desenhar(dz) && desenhar(props);
+        });
         passo("abrir relatório com sub-relatório", () -> {
             Method m = janela.getClass().getMethod("abrir", Path.class);
             m.invoke(janela, Path.of("testes/relatorios/pedido-com-itens.jrxml").toAbsolutePath());
             return ((jano.jasperlivre.Relatorio) campo(janela, "rel")).subrelatorios().size() == 1;
+        });
+        passo("sub-relatório: desenho dele na caixa e propriedades com parâmetros e valores devolvidos", () -> {
+            jano.jasperlivre.Relatorio r = (jano.jasperlivre.Relatorio) campo(janela, "rel");
+            jano.jasperlivre.Designer dz = (jano.jasperlivre.Designer) campo(janela, "designer");
+            org.w3c.dom.Element sub = r.subrelatorios().get(0);
+            dz.selecionar(sub);
+            JComponent props = (JComponent) campo(janela, "propriedades");
+            boolean devolvidos = false;
+            for (Component c : ((Container) campo(props, "corpo")).getComponents())
+                if (c instanceof JLabel && ((JLabel) c).getText().startsWith("Valores devolvidos")) devolvidos = true;
+            return r.subrelatorio(sub) != null && devolvidos && desenhar(dz) && desenhar(props);
         });
         passo("abrir o sub-relatório numa janela nova", () -> {
             jano.jasperlivre.Relatorio r = (jano.jasperlivre.Relatorio) campo(janela, "rel");

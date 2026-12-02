@@ -95,14 +95,26 @@ Os gráficos guardam o `reportElement` dentro de `<chart>` (`Relatorio.reportEle
 `categoryDataset`/`pieDataset` (com um `dataset` que pode ter `datasetRun`) e numa série (`categorySeries`/`pieSeries`); `datasetDe` reconhece esse
 `datasetRun`, então a conferência e o assistente usam o conjunto certo. Trocar o tipo recria o elemento com o mesmo `chart`, os mesmos dados e um plot novo.
 
+## Tabela cruzada e sub-relatórios
+
+A tabela cruzada (`crosstab`) tem `crosstabDataset` (com o `datasetRun` opcional), grupos de linhas e colunas (`bucket` com a expressão e a classe),
+medidas e as células de valor (`crosstabCell`, com `rowTotalGroup`/`columnTotalGroup` nas de total). `Relatorio.celulasDaCruzada` calcula a posição
+de cada célula e cabeçalho. Para a conferência, `datasetDe` devolve a própria tabela cruzada quando a expressão está numa célula (`cellContents`),
+e `Conferencia.escopo` monta um conjunto só com as variáveis dela (grupos, medidas, `MEDIDA_GRUPO_ALL`) e os `crosstabParameter`.
+
+O relatório sabe a pasta do próprio arquivo (`definirPasta`) e lê o `.jrxml` de cada sub-relatório pelo nome do `.jasper` na expressão
+(`subrelatorio(el)`, guardado enquanto o arquivo não muda). O designer desenha o sub-relatório dentro da caixa; a conferência compara os
+parâmetros e os valores devolvidos com o que ele declara.
+
 ## A prévia real: `Previa`
 
 Como a compilação, roda numa **JVM separada** com a versão escolhida no classpath (modo `--prever`), com o diretório de trabalho na pasta do relatório
 (caminhos relativos de imagens e sub-relatórios). Tudo por reflexão: o JasperLivre continua sem depender do JasperReports para compilar.
 
 1. A cópia do `.jrxml` é ajustada só para a prévia: imagens com `onErrorType="Icon"` e expressões de sub-relatório passando por
-   `Previa.subrelatorio(...)`, que devolve `null` (sub-relatório em branco, com aviso) quando o arquivo não existe. Listas, tabelas e gráficos cujo conjunto
-   tem consulta recebem `Previa.linhasDeExemplo(3)` no lugar da conexão.
+   `Previa.subrelatorio(...)`, que devolve `null` (sub-relatório em branco, com aviso) quando o arquivo não existe. Listas, tabelas, gráficos e tabelas cruzadas cujo
+   conjunto tem consulta, e sub-relatórios com conexão, recebem `Previa.linhasDeExemplo(3)` no lugar da conexão. `Previa.subrelatorio` compila na hora
+   o `.jrxml` do sub-relatório que ainda não tem `.jasper` (ou que mudou depois dele).
 2. A fonte de dados é um `JRDataSource` criado com `java.lang.reflect.Proxy`: cada valor do CSV (ou de exemplo) é convertido para a classe do campo.
 3. `JasperFillManager.fillReport`, `JasperExportManager.exportReportToPdfFile` e `JasperPrintManager.printPageToImage` (zoom 2) geram o PDF e um PNG por página.
 4. A janela lê as linhas `PDF:`, `PAGINA:`, `AVISO:` e `ERRO:` da saída do processo.
