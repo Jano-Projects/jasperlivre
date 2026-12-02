@@ -10,6 +10,8 @@
 - Sub-relatório ou imagem que não é encontrado não interrompe a prévia: fica em branco (ou vira um ícone), com um aviso dizendo qual. O arquivo do usuário não muda.
 - Avisa quando uma fonte do relatório não está instalada e explica os erros comuns (`substring` em texto curto, valor nulo, arquivo não encontrado, erro nas fórmulas).
 - Os instaladores passam a trazer as **fontes DejaVu** do JasperReports (`jasperreports-fonts`), para o PDF sair igual em qualquer computador.
+- Os instaladores passam a trazer também o **barcode4j**, que o JasperReports usa ao gerar os componentes `Code128`, `QRCode` e afins (a chave de acesso do DANFE, por exemplo). A compilação não precisava dele; a geração precisa. Na prévia, esses códigos são desenhados como imagem (o padrão do JasperReports, SVG, exigiria também o Batik).
+- Quando falta uma biblioteca na versão do JasperReports, a prévia diz qual.
 
 ### Comparar versões
 - **Arquivo → Comparar com…**: compara o relatório aberto com outra versão (`.jrxml`, ou `.jasper`, recuperado na hora) **pelo conteúdo**: a ordem dos atributos, a indentação e os metadados do Jaspersoft Studio não contam.

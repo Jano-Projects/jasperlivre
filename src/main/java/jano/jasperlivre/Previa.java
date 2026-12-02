@@ -160,6 +160,8 @@ public final class Previa {
             Object ctx = ctxC.getMethod("getInstance").invoke(null);
             // fonte que falta não interrompe a prévia: o JasperReports usa uma parecida (e avisamos)
             ctxC.getMethod("setProperty", String.class, String.class).invoke(ctx, "net.sf.jasperreports.awt.ignore.missing.font", "true");
+            // códigos de barras barcode4j (Code128, QR Code…) desenhados como imagem: o padrão (SVG) exige o Batik
+            ctxC.getMethod("setProperty", String.class, String.class).invoke(ctx, "net.sf.jasperreports.components.barcode4j.image.producer", "image");
             avisarFontes(jrxml, ctx);
 
             Object relatorio;
@@ -247,6 +249,13 @@ public final class Previa {
         if (m.contains("Errors were encountered when compiling report expressions")) {
             java.util.regex.Matcher e = java.util.regex.Pattern.compile("(?m)^\\s*1\\.\\s*(.+)$").matcher(m);
             return "erro nas fórmulas" + (e.find() ? " (" + e.group(1).trim() + ")" : "") + ". Use Conferir fórmulas (F8) para ir direto ao elemento.";
+        }
+        if (classe.endsWith("NoClassDefFoundError") || classe.endsWith("ClassNotFoundException")) {
+            String falta = m.replace('/', '.');
+            String lib = falta.contains("krysalis.barcode4j") ? "barcode4j (códigos de barras Code128, QR Code…)"
+                : falta.contains("google.zxing") ? "ZXing (QR Code)" : falta.contains("sourceforge.barbecue") ? "Barbecue (códigos de barras)"
+                : falta.contains("functions") ? "jasperreports-functions (TRIM, IF…)" : falta;
+            return "falta a biblioteca " + lib + " nesta versão do JasperReports. Reinstale o JasperLivre ou importe a versão com todos os jars.";
         }
         if (m.startsWith("Byte data not found at"))
             return "imagem não encontrada: " + m.replace("Byte data not found at:", "").trim() + " (caminho relativo à pasta do relatório).";

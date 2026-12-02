@@ -29,6 +29,19 @@
             <artifactId>core</artifactId>
             <version>3.5.3</version>
         </dependency>
+        <!-- componentes de código de barras "barcode4j" (Code128, QR Code…): o JasperReports só precisa
+             deles ao gerar o relatório, não ao compilar. O DANFE usa jr:Code128 para a chave de acesso. -->
+        <dependency>
+            <groupId>net.sf.barcode4j</groupId>
+            <artifactId>barcode4j</artifactId>
+            <version>2.1</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.apache.ant</groupId>
+                    <artifactId>ant</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
         <!-- fontes DejaVu (Sans, Serif, Mono) como extensão do JasperReports: o PDF sai igual em qualquer computador -->
         <dependency>
             <groupId>net.sf.jasperreports</groupId>
