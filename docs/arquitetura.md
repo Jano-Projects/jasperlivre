@@ -106,6 +106,17 @@ O relatório sabe a pasta do próprio arquivo (`definirPasta`) e lê o `.jrxml` 
 (`subrelatorio(el)`, guardado enquanto o arquivo não muda). O designer desenha o sub-relatório dentro da caixa; a conferência compara os
 parâmetros e os valores devolvidos com o que ele declara.
 
+## Abas, modelos e fontes
+
+A janela tem um editor só (designer, painéis, XML); cada aba é um `Documento` (relatório, arquivo e versão escolhida), e trocar de aba
+troca o relatório do editor (`Janela.ativar`). O XML pendente é aplicado antes de trocar; um ouvinte por documento atualiza a aba (o •) e,
+se for o atual, os painéis.
+
+`Modelos` monta o .jrxml de cada modelo do assistente a partir das escolhas (campos com tipo e total, papel, agrupamento) e guarda os modelos do
+usuário em `~/.jasperlivre/modelos`. `Fontes` lista as fontes usadas, lê as famílias declaradas nas extensões (`jasperreports_extension.properties`
+→ `simple.font.families` → `fontFamily@name`) dos jars da versão e cria a extensão: um .jar com os .ttf e o `fontes-jasperlivre.xml`
+(`pdfEncoding` Identity-H, `pdfEmbedded` true).
+
 ## A prévia real: `Previa`
 
 Como a compilação, roda numa **JVM separada** com a versão escolhida no classpath (modo `--prever`), com o diretório de trabalho na pasta do relatório

@@ -110,7 +110,8 @@ for dir in "$VERSOES_DIR"/*/; do
   for caso in "testes/relatorios/pedidos.jrxml exemplo:5" "testes/relatorios/pedidos.jrxml $PWD/testes/dados/pedidos.csv" \
               "build/testes/elementos.jrxml exemplo:2" "build/testes/recursos.jrxml exemplo:4" "testes/relatorios/subconjunto.jrxml exemplo:1" \
               "build/testes/lista.jrxml exemplo:3" "build/testes/tabela-grafico.jrxml exemplo:3" \
-              "build/testes/cruzada.jrxml exemplo:5" "testes/relatorios/pedido-com-itens.jrxml exemplo:2"; do
+              "build/testes/cruzada.jrxml exemplo:5" "testes/relatorios/pedido-com-itens.jrxml exemplo:2" \
+              "build/testes/modelo-grupo.jrxml exemplo:4" "build/testes/modelo-etiquetas.jrxml exemplo:6" "build/testes/modelo-ficha.jrxml exemplo:2"; do
     set -- $caso
     saida="build/testes/previa-$v-$(basename "$1" .jrxml)-$(basename "$2" | tr ':' '-')"
     rm -rf "$saida"; mkdir -p "$saida"
@@ -122,4 +123,16 @@ for dir in "$VERSOES_DIR"/*/; do
     fi
   done
 done
+if [ -f build/testes/fontes-liberation.jar ] && [ -f build/testes/fonte-extensao.jrxml ]; then
+  for dir in "$VERSOES_DIR"/*/; do
+    v="$(basename "$dir")"
+    saida="build/testes/previa-$v-fonte"
+    rm -rf "$saida"; mkdir -p "$saida"
+    (cd build/testes && java -Djava.awt.headless=true -cp "$PWD_ABS/$dir*:$PWD_ABS/build/testes/fontes-liberation.jar:$PWD_ABS/build/entrada/jasperlivre.jar" jano.jasperlivre.App \
+      --prever fonte-extensao.jrxml exemplo:2 "$PWD_ABS/$saida" "$PWD_ABS/build/testes/vazio.properties" >/dev/null 2>&1 || true)
+    [ -f "$saida/previa.pdf" ] || { echo "  ✘ prévia com a extensão de fonte falhou ($v)"; exit 1; }
+    if grep -qa "LiberationSans" "$saida/previa.pdf"; then ok "extensão de fonte criada pelo JasperLivre: Liberation Sans embutida no PDF ($v)"
+    else echo "  ✘ a fonte da extensão não foi embutida no PDF ($v)"; exit 1; fi
+  done
+fi
 

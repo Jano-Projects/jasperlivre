@@ -51,6 +51,9 @@ funcionou e anote o que não funcionou.
 - [ ] Comparar com… uma versão anterior do mesmo relatório (`.jrxml` e `.jasper`) e salvar o relatório HTML.
 - [ ] Criar um grupo com subtotal e uma variável de total; compilar e imprimir pelo sistema.
 - [ ] Criar uma lista com um conjunto de dados (consulta com um parâmetro passado pela lista), campos dentro dela e um valor devolvido; conferir (F8), compilar e imprimir pelo sistema.
+- [ ] Arquivo → Novo…: criar uma lista com grupos a partir de um SELECT real, ver na prévia real, ajustar e salvar como modelo.
+- [ ] Abrir o principal e um sub-relatório (dois cliques na caixa): os dois em abas; alterar o sub-relatório, salvar, voltar ao principal e compilar tudo.
+- [ ] Relatório → Fontes…: criar a extensão da fonte usada pela empresa, conferir o PDF da prévia e levar o .jar para a pasta do JasperReports do sistema.
 - [ ] Criar uma tabela cruzada (cliente × mês) no resumo, conferir (F8) e ver na prévia real.
 - [ ] Num relatório com sub-relatório: conferir os parâmetros na caixa, devolver um total para o rodapé, prévia real (o sub-relatório compila sozinho) e "Compilar tudo" (Ctrl+F9).
 - [ ] Criar uma tabela de itens com total numa coluna e um gráfico (pizza e barras) no resumo; ver na prévia real (F6), compilar e imprimir pelo sistema.

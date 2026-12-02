@@ -29,6 +29,19 @@ public class Janela extends JFrame {
     private Relatorio rel;
     private Path arquivo;
 
+    /** Um relatório aberto numa aba: o modelo, o arquivo e a versão do JasperReports escolhida para ele. */
+    private static final class Documento {
+        Relatorio rel;
+        Path arquivo;
+        Compilador.Versao versao;
+        boolean ouvindo;
+    }
+    private final List<Documento> documentos = new ArrayList<>();
+    private Documento atual;
+    /** Abas dos relatórios abertos (só a faixa das abas: o editor é um só, trocado ao mudar de aba). */
+    private final JTabbedPane abasDocumentos = new JTabbedPane(JTabbedPane.TOP, JTabbedPane.SCROLL_TAB_LAYOUT);
+    private boolean trocandoDocumento;
+
     private final Designer designer = new Designer();
     private final PainelPropriedades propriedades = new PainelPropriedades(designer, this::configurarPagina);
     private final PainelDados dados = new PainelDados(designer, this::status);
@@ -135,7 +148,16 @@ public class Janela extends JFrame {
         esquerda.addTab("Estrutura", Icones.de("design", 14), estrutura, "Todas as seções e elementos, para achar e selecionar");
         esquerda.setMinimumSize(new Dimension(190, 100));
         abas.setMinimumSize(new Dimension(300, 100));
-        JSplitPane direita = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, abas, propriedades);
+        abasDocumentos.addChangeListener(e -> {
+            int i = abasDocumentos.getSelectedIndex();
+            if (!trocandoDocumento && i >= 0 && i < documentos.size() && documentos.get(i) != atual) ativar(documentos.get(i));
+        });
+        abasDocumentos.setFocusable(false);
+        JPanel editor = new JPanel(new BorderLayout());
+        editor.add(abasDocumentos, BorderLayout.NORTH);
+        editor.add(abas);
+        editor.setMinimumSize(new Dimension(300, 100));
+        JSplitPane direita = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, editor, propriedades);
         direita.setResizeWeight(1);
         direita.setOneTouchExpandable(true);
         direita.setBorder(null);
@@ -190,7 +212,7 @@ public class Janela extends JFrame {
 
     private static KeyStroke tecla(int codigo, int mod) { return KeyStroke.getKeyStroke(codigo, mod); }
 
-    private final Action aNovo = acao("Novo", "novo", tecla(KeyEvent.VK_N, MENU), "Novo relatório (Ctrl+N)", this::novoComConfirmacao);
+    private final Action aNovo = acao("Novo…", "novo", tecla(KeyEvent.VK_N, MENU), "Novo relatório a partir de um modelo (Ctrl+N)", this::novoComAssistente);
     private final Action aAbrir = acao("Abrir…", "abrir", tecla(KeyEvent.VK_O, MENU), "Abrir um .jrxml (Ctrl+O)", this::abrir);
     private final Action aSalvar = acao("Salvar", "salvar", tecla(KeyEvent.VK_S, MENU), "Salvar (Ctrl+S)", () -> salvar(false));
     private final Action aSalvarComo = acao("Salvar como…", null, tecla(KeyEvent.VK_S, MENU | InputEvent.SHIFT_DOWN_MASK), null, () -> salvar(true));
@@ -290,6 +312,10 @@ public class Janela extends JFrame {
         arq.add(aNovo); arq.add(aAbrir); arq.add(menuRecentes); arq.add(aRecuperar); arq.add(aComparar);
         arq.addSeparator();
         arq.add(aSalvar); arq.add(aSalvarComo);
+        arq.add(item("Salvar como modelo…", null, null, this::salvarComoModelo));
+        arq.add(item("Fechar aba", null, tecla(KeyEvent.VK_W, MENU), () -> { if (atual != null) fecharDocumento(atual); }));
+        arq.add(item("Próxima aba", null, tecla(KeyEvent.VK_PAGE_DOWN, MENU), () -> trocarDocumento(1)));
+        arq.add(item("Aba anterior", null, tecla(KeyEvent.VK_PAGE_UP, MENU), () -> trocarDocumento(-1)));
         arq.addSeparator();
         arq.add(item("Sair", null, null, this::sair));
         mb.add(arq);
@@ -355,6 +381,10 @@ public class Janela extends JFrame {
         r.setMnemonic('R');
         r.add(item("Configurar página…", "pagina", null, this::configurarPagina));
         r.add(menuSecoes);
+        r.add(item("Fontes…", "texto", null, () -> {
+            if (rel == null) return;
+            new DialogoFontes(this, rel, (Compilador.Versao) versao.getSelectedItem()).setVisible(true);
+        }));
         menuSecoes.addMenuListener(new javax.swing.event.MenuListener() {
             public void menuSelected(javax.swing.event.MenuEvent e) { montarMenuSecoes(); }
             public void menuDeselected(javax.swing.event.MenuEvent e) { }
@@ -425,7 +455,7 @@ public class Janela extends JFrame {
             @Override @SuppressWarnings("unchecked") public boolean importData(TransferSupport s) {
                 try {
                     List<File> f = (List<File>) s.getTransferable().getTransferData(DataFlavor.javaFileListFlavor);
-                    if (!f.isEmpty() && confirmarDescarte()) abrir(f.get(0).toPath());
+                    for (File arq : f) abrir(arq.toPath());
                     return true;
                 } catch (Exception e) { return false; }
             }
@@ -434,29 +464,138 @@ public class Janela extends JFrame {
 
     // ------------------------------------------------------------------ relatório atual
 
+    /**
+     * Abre o conteúdo numa aba nova (ou no lugar do "Novo relatório" vazio e sem alterações, se for a aba atual)
+     * e passa a editá-lo.
+     */
     private void carregar(String conteudo, Path origem) throws Exception {
         Relatorio novo = new Relatorio(conteudo);
-        rel = novo;
-        arquivo = origem;
-        rel.definirPasta(origem == null ? null : origem.getParent());
-        rel.aoAlterar(() -> {
-            designer.atualizar();
-            propriedades.atualizar();
-            dados.atualizar();
-            estrutura.atualizar();
-            atualizarTitulo();
-            atualizarAcoes();
-        });
+        novo.definirPasta(origem == null ? null : origem.getParent());
+        if (atual != null && !aplicarXmlPendente()) throw new IllegalStateException("O XML da aba atual tem um erro: corrija ou desfaça antes.");
+        Documento d;
+        boolean reaproveitar = atual != null && atual.arquivo == null && !atual.rel.isModificado() && !xmlSujo && origem != null;
+        if (reaproveitar) d = atual;
+        else {
+            d = new Documento();
+            documentos.add(d);
+            trocandoDocumento = true;
+            JPanel vazio = new JPanel();
+            vazio.setPreferredSize(new Dimension(0, 0));
+            abasDocumentos.addTab("", vazio);
+            abasDocumentos.setTabComponentAt(documentos.size() - 1, cabecalhoDaAba(d));
+            trocandoDocumento = false;
+        }
+        d.rel = novo;
+        d.arquivo = origem;
+        d.ouvindo = false;
+        d.versao = null;
+        atual = null;
+        ativar(d);
+        selecionarVersaoDeclarada(Relatorio.versaoDeclarada(conteudo));
+        d.versao = (Compilador.Versao) versao.getSelectedItem();
+        if (rel.formato7()) status("Relatório no formato do JasperReports 7: edite pela aba XML.");
+    }
+
+    /** Passa a editar o relatório de uma aba: designer, painéis, XML e versão escolhida. */
+    private void ativar(Documento d) {
+        if (d == atual) return;
+        if (atual != null) {
+            if (!aplicarXmlPendente()) { trocandoDocumento = true; abasDocumentos.setSelectedIndex(documentos.indexOf(atual)); trocandoDocumento = false; return; }
+            atual.versao = (Compilador.Versao) versao.getSelectedItem();
+            if (dialogoPrevia != null) { dialogoPrevia.dispose(); dialogoPrevia = null; }
+        }
+        atual = d;
+        rel = d.rel;
+        arquivo = d.arquivo;
+        if (!d.ouvindo) {
+            d.ouvindo = true;
+            Relatorio esse = d.rel;
+            esse.aoAlterar(() -> {
+                atualizarAba(d);
+                if (rel != esse) return;
+                designer.atualizar();
+                propriedades.atualizar();
+                dados.atualizar();
+                estrutura.atualizar();
+                atualizarTitulo();
+                atualizarAcoes();
+            });
+        }
         designer.setRelatorio(rel);
-        designer.setPastaBase(origem == null ? null : origem.getParent());
+        designer.setPastaBase(arquivo == null ? null : arquivo.getParent());
         propriedades.atualizar();
         dados.atualizar();
         estrutura.atualizar();
         if (abas.getSelectedIndex() == 1) mostrarXml();
-        selecionarVersaoDeclarada(Relatorio.versaoDeclarada(conteudo));
+        if (d.versao != null) versao.setSelectedItem(d.versao);
+        trocandoDocumento = true;
+        abasDocumentos.setSelectedIndex(documentos.indexOf(d));
+        trocandoDocumento = false;
+        atualizarAba(d);
         atualizarTitulo();
         atualizarAcoes();
-        if (rel.formato7()) status("Relatório no formato do JasperReports 7: edite pela aba XML.");
+    }
+
+    /** Cabeçalho da aba: nome do arquivo (• quando alterado) e o × para fechar. */
+    private JComponent cabecalhoDaAba(Documento d) {
+        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+        p.setOpaque(false);
+        JLabel nome = new JLabel();
+        nome.setIcon(Icones.de("pagina", 14));
+        JButton fechar = new JButton("×");
+        fechar.setMargin(new Insets(0, 3, 0, 3));
+        fechar.setBorderPainted(false);
+        fechar.setContentAreaFilled(false);
+        fechar.setFocusable(false);
+        fechar.setToolTipText("Fechar (Ctrl+W)");
+        fechar.addActionListener(e -> fecharDocumento(d));
+        p.add(nome);
+        p.add(fechar);
+        p.putClientProperty("nome", nome);
+        // clicar no rótulo também troca de aba (o JLabel não repassa o clique)
+        nome.addMouseListener(new MouseAdapter() {
+            @Override public void mousePressed(MouseEvent e) {
+                if (SwingUtilities.isMiddleMouseButton(e)) { fecharDocumento(d); return; }
+                ativar(d);
+            }
+        });
+        return p;
+    }
+
+    private void atualizarAba(Documento d) {
+        int i = documentos.indexOf(d);
+        if (i < 0 || i >= abasDocumentos.getTabCount()) return;
+        Component c = abasDocumentos.getTabComponentAt(i);
+        if (!(c instanceof JComponent)) return;
+        JLabel nome = (JLabel) ((JComponent) c).getClientProperty("nome");
+        String n = d.arquivo == null ? "Novo relatório" : d.arquivo.getFileName().toString();
+        nome.setText((d.rel.isModificado() || (d == atual && xmlSujo) ? "• " : "") + n);
+        nome.setToolTipText(d.arquivo == null ? "Ainda não salvo" : d.arquivo.toString());
+    }
+
+    /** Fecha a aba (perguntando se há alterações). A última aba fechada vira um relatório novo. */
+    private void fecharDocumento(Documento d) {
+        if (d != atual) ativar(d);
+        if (atual != d || !confirmarDescarte()) return;
+        int i = documentos.indexOf(d);
+        documentos.remove(i);
+        trocandoDocumento = true;
+        abasDocumentos.removeTabAt(i);
+        trocandoDocumento = false;
+        atual = null;
+        if (documentos.isEmpty()) novo();
+        else ativar(documentos.get(Math.min(i, documentos.size() - 1)));
+    }
+
+    private Documento documentoDe(Path p) {
+        for (Documento d : documentos) if (d.arquivo != null && d.arquivo.equals(p.toAbsolutePath())) return d;
+        return null;
+    }
+
+    private void trocarDocumento(int delta) {
+        if (documentos.size() < 2) return;
+        int i = (documentos.indexOf(atual) + delta + documentos.size()) % documentos.size();
+        ativar(documentos.get(i));
     }
 
     private void novo() {
@@ -464,10 +603,26 @@ public class Janela extends JFrame {
         catch (Exception e) { throw new IllegalStateException(e); }
     }
 
-    private void novoComConfirmacao() { if (confirmarDescarte()) novo(); }
+    /** Assistente: lista, lista com grupos, etiquetas, ficha, em branco ou um modelo guardado. */
+    private void novoComAssistente() {
+        String xml = DialogoNovo.mostrar(this);
+        if (xml == null) return;
+        try { carregar(xml, null); rel.alterado(); status("Relatório novo criado. Salve (Ctrl+S) para escolher o nome do arquivo."); }
+        catch (Exception e) { erro("Não foi possível criar o relatório", e); }
+    }
+
+    /** Guarda o relatório atual como modelo (aparece no assistente de relatório novo). */
+    private void salvarComoModelo() {
+        if (rel == null || !aplicarXmlPendente()) return;
+        String n = JOptionPane.showInputDialog(this, "Nome do modelo (aparece em Arquivo → Novo…):", arquivo == null ? rel.nome() : arquivo.getFileName().toString().replaceAll("(?i)\\.jrxml$", ""));
+        if (n == null || n.isBlank()) return;
+        try {
+            Path p = Modelos.guardar(n.trim(), rel.xml());
+            status("Modelo guardado: " + p.getFileName() + " (em " + p.getParent() + ").");
+        } catch (Exception e) { erro("Não foi possível guardar o modelo", e); }
+    }
 
     private void abrir() {
-        if (!confirmarDescarte()) return;
         JFileChooser fc = new JFileChooser(PREFS.get("pasta", System.getProperty("user.home")));
         fc.addChoosableFileFilter(new FileNameExtensionFilter("Relatórios compilados (*.jasper) — recupera o .jrxml", "jasper"));
         fc.setFileFilter(new FileNameExtensionFilter("Relatórios JasperReports (*.jrxml, *.jasper)", "jrxml", "jasper"));
@@ -476,6 +631,8 @@ public class Janela extends JFrame {
 
     public void abrir(Path p) {
         if (p.toString().toLowerCase().endsWith(".jasper")) { recuperar(p); return; }
+        Documento ja = documentoDe(p);
+        if (ja != null) { ativar(ja); status("Já estava aberto: " + p.getFileName()); return; }
         try {
             String conteudo = Files.readString(p, StandardCharsets.UTF_8);
             carregar(conteudo, p.toAbsolutePath());
@@ -502,6 +659,7 @@ public class Janela extends JFrame {
             if (Files.exists(p) && !p.equals(arquivo) && JOptionPane.showConfirmDialog(this, p.getFileName() + " já existe. Substituir?",
                 "Salvar", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return false;
             arquivo = p;
+            atual.arquivo = p;
             rel.definirPasta(p.getParent());
             designer.setPastaBase(p.getParent());
             PREFS.put("pasta", p.getParent().toString());
@@ -511,6 +669,7 @@ public class Janela extends JFrame {
             rel.marcarVersao(App.VERSAO, v == null ? null : v.nome);
             Files.writeString(arquivo, rel.xml(), StandardCharsets.UTF_8);
             rel.marcarSalvo();
+            atualizarAba(atual);
             lembrarRecente(arquivo);
             atualizarTitulo();
             if (abas.getSelectedIndex() == 1) mostrarXml();
@@ -531,7 +690,11 @@ public class Janela extends JFrame {
     }
 
     private void sair() {
-        if (!confirmarDescarte()) return;
+        for (Documento d : new ArrayList<>(documentos)) {
+            if (!d.rel.isModificado() && !(d == atual && xmlSujo)) continue;
+            ativar(d);
+            if (!confirmarDescarte()) return;
+        }
         PREFS.putBoolean("maximizada", (getExtendedState() & MAXIMIZED_BOTH) != 0);
         if ((getExtendedState() & MAXIMIZED_BOTH) == 0) { PREFS.putInt("largura", getWidth()); PREFS.putInt("altura", getHeight()); }
         PREFS.putDouble("zoom", designer.zoom());
@@ -555,13 +718,8 @@ public class Janela extends JFrame {
         }
         if (achado == null && base != null && Files.exists(pasta.resolve(base + ".jasper"))) {
             if (JOptionPane.showConfirmDialog(this, "Não encontrei " + base + ".jrxml, mas existe o " + base + ".jasper (compilado) na pasta.\n\n"
-                + "Recuperar o .jrxml a partir dele e abrir numa janela nova?", "Abrir sub-relatório", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) {
-                Janela j = new Janela();
-                j.setExtendedState(NORMAL);
-                j.setLocation(getX() + 40, getY() + 40);
-                j.setVisible(true);
-                j.recuperar(pasta.resolve(base + ".jasper"));
-            }
+                + "Recuperar o .jrxml a partir dele e abrir numa aba nova?", "Abrir sub-relatório", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION)
+                recuperar(pasta.resolve(base + ".jasper"));
             return;
         }
         if (achado == null) {
@@ -579,14 +737,10 @@ public class Janela extends JFrame {
             if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
             achado = fc.getSelectedFile().toPath().toAbsolutePath();
         }
-        for (Frame f : Frame.getFrames())
-            if (f instanceof Janela && f.isDisplayable() && achado.equals(((Janela) f).arquivo)) { f.toFront(); return; }
-        Janela j = new Janela();
-        j.setExtendedState(NORMAL);
-        j.setLocation(getX() + 40, getY() + 40);
-        j.setVisible(true);
-        j.abrir(achado);
-        status("Sub-relatório aberto numa janela nova: " + achado.getFileName());
+        Compilador.Versao v = (Compilador.Versao) versao.getSelectedItem();
+        abrir(achado);
+        if (v != null && atual != null && achado.equals(atual.arquivo) && atual.versao != v) { versao.setSelectedItem(v); atual.versao = v; }
+        status("Sub-relatório aberto numa aba: " + achado.getFileName() + ". Salve lá e compile tudo (Ctrl+F9) daqui.");
     }
 
     private String nomeArquivo() { return arquivo == null ? "Novo relatório" : arquivo.getFileName().toString(); }
@@ -618,7 +772,7 @@ public class Janela extends JFrame {
             if (s.isBlank()) continue;
             JMenuItem i = new JMenuItem(Paths.get(s).getFileName().toString());
             i.setToolTipText(s);
-            i.addActionListener(e -> { if (confirmarDescarte()) abrir(Paths.get(s)); });
+            i.addActionListener(e -> abrir(Paths.get(s)));
             menuRecentes.add(i);
         }
         menuRecentes.setEnabled(menuRecentes.getItemCount() > 0);
@@ -759,7 +913,6 @@ public class Janela extends JFrame {
     // ------------------------------------------------------------------ recuperar .jrxml de .jasper
 
     private void recuperarEscolhendo() {
-        if (!confirmarDescarte()) return;
         JFileChooser fc = new JFileChooser(PREFS.get("pasta", System.getProperty("user.home")));
         fc.setDialogTitle("Relatório compilado (.jasper) a recuperar");
         fc.setFileFilter(new FileNameExtensionFilter("Relatórios compilados (*.jasper)", "jasper"));

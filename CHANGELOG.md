@@ -1,5 +1,29 @@
 # Histórico de versões
 
+## 0.10.0 — 2026-12-02
+
+### Vários relatórios em abas
+- Cada relatório aberto ganha uma **aba** acima do designer. O **sub-relatório abre numa aba da mesma janela** (antes, numa janela nova).
+- Abrir um arquivo que já está aberto volta para a aba dele; **•** marca alterações não salvas; **×**, **Ctrl+W** ou o botão do meio fecham a aba, perguntando antes de descartar; **Ctrl+PageDown/PageUp** trocam de aba; arrastar vários arquivos abre todos.
+- Cada aba lembra a versão do JasperReports escolhida; ao sair, o programa pergunta por cada aba com alterações.
+
+### Relatório novo: modelos e assistente
+- **Arquivo → Novo…** (Ctrl+N) abre o assistente: **lista**, **lista com grupos** (subtotal por grupo e total geral), **etiquetas** (várias por linha), **ficha** (um registro por página) ou **em branco**; papel (A4, Carta, Ofício, A5), retrato ou paisagem e título.
+- **Ler campos do SELECT**: os campos vêm com título legível e tipo deduzido pelo nome (valor/total → Decimal, data → Data, qtd/número → Inteiro); escolha quais usar e quais têm total.
+- O relatório gerado usa DejaVu Sans (funciona no PDF em qualquer computador), formatos de número e data, "Emitido em" e "Página X de Y".
+- **Arquivo → Salvar como modelo…**: guarda o relatório como modelo seu (★ no assistente), em `.jasperlivre/modelos`.
+
+### Fontes no PDF
+- **Relatório → Fontes…**: as fontes que o relatório usa, quantos textos usam cada uma e como ela sai no PDF (sempre funciona, extensão instalada nesta versão, só na tela ou não instalada).
+- **Trocar por…**: troca uma fonte por outra no relatório inteiro, inclusive nos estilos e nos textos sem fonte definida.
+- **Criar extensão de fonte…**: a partir dos arquivos .ttf/.otf (normal, negrito, itálico), gera o .jar que o JasperReports usa, com a fonte embutida no PDF (Identity-H), e instala nas versões do JasperReports do JasperLivre. Basta copiar o .jar para a pasta do JasperReports do sistema.
+- A conferência deixa de avisar sobre fontes que têm extensão na versão escolhida.
+
+### Testes
+- Os cinco modelos são gerados a partir de um SELECT, conferidos, compilados com o JasperReports e gerados na prévia real.
+- Trocar fonte; extensão de fonte criada, reconhecida e usada (fonte embutida no PDF).
+- Teste da interface: sub-relatório numa aba, voltar ao principal, abrir de novo sem duplicar, fechar a aba, assistente de relatório novo e diálogo de fontes.
+
 ## 0.9.0 — 2026-12-02
 
 ### Tabela cruzada (crosstab)

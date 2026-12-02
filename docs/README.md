@@ -24,6 +24,9 @@ Por onde começar, conforme o que você quer fazer.
 | Prévia da página em retrato | [previa-retrato.png](capturas/previa-retrato.png) |
 | Aba XML | [xml.png](capturas/xml.png) |
 | Guia de uso (F1) | [ajuda.png](capturas/ajuda.png) |
+| Vários relatórios em abas (o principal e os sub-relatórios) | [abas.png](capturas/abas.png) |
+| Assistente de relatório novo | [novo-relatorio.png](capturas/novo-relatorio.png) |
+| Fontes do relatório e extensão de fonte | [fontes.png](capturas/fontes.png) |
 | Tabela com total e gráfico de pizza, com as propriedades do gráfico | [tabela-grafico.png](capturas/tabela-grafico.png) |
 | Tabela cruzada com totais e as propriedades dela | [tabela-cruzada.png](capturas/tabela-cruzada.png) |
 | Sub-relatório com o desenho dele na caixa | [subrelatorio.png](capturas/subrelatorio.png) |

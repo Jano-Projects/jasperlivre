@@ -25,7 +25,7 @@ final class Layout {
 
     static void regras(Relatorio rel, Conferencia.Resultado r, List<Path> cp) {
         Medidor medidor = new Medidor(cp);
-        Set<String> fontesAvisadas = new HashSet<>();
+        Set<String> fontesAvisadas = new HashSet<>(Fontes.nasExtensoes(cp).keySet());   // com extensão na versão escolhida: sem aviso
         int util = rel.larguraPagina() - rel.margem("left") - rel.margem("right");
         for (Relatorio.Faixa f : rel.faixas()) {
             int altura = num(f.banda, "height", 0);

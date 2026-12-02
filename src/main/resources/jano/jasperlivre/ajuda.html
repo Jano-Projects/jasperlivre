@@ -34,6 +34,9 @@ th { background-color: #F1F3F5; text-align: left; }
 <li><a href="#tabelas">Tabelas</a></li>
 <li><a href="#graficos">Gráficos</a></li>
 <li><a href="#cruzada">Tabela cruzada</a></li>
+<li><a href="#modelos">Relatório novo: modelos e assistente</a></li>
+<li><a href="#abas">Vários relatórios em abas</a></li>
+<li><a href="#fontes">Fontes no PDF</a></li>
 <li><a href="#pagina">Página, orientação e prévia de impressão</a></li>
 <li><a href="#compilar">Compilar e versões do JasperReports</a></li>
 <li><a href="#previa-real">Prévia real (PDF)</a></li>
@@ -52,7 +55,7 @@ th { background-color: #F1F3F5; text-align: left; }
 </table>
 <p>O caminho de sempre é:</p>
 <ol>
-<li><b>Abrir</b> o .jrxml (Ctrl+O) ou criar um novo (Ctrl+N).</li>
+<li><b>Abrir</b> o .jrxml (Ctrl+O) ou criar um novo com o <a href="#modelos">assistente</a> (Ctrl+N). Cada relatório abre numa <a href="#abas">aba</a>.</li>
 <li><b>Editar</b> no designer, arrastando e ajustando os elementos.</li>
 <li><b>Salvar</b> (Ctrl+S). Com a opção <i>Compilar ao salvar</i> ligada, o .jasper é gerado ao lado do .jrxml.</li>
 <li>Copiar o .jasper para o sistema que usa o relatório.</li>
@@ -209,7 +212,7 @@ caixa do sub-relatório e o caminho do <b>.jasper</b> dele, por exemplo <code>$P
 <li>Sub-relatório novo: escreva o nome na expressão (ex.: <code>$P{SUBREPORT_DIR} + "itens.jasper"</code>) e use <b>Criar o .jrxml…</b>.</li>
 <li>Na <a href="#previa-real">prévia real</a>, o sub-relatório que ainda não foi compilado (ou mudou depois do .jasper) é compilado na hora, só para a prévia.</li>
 <li>Selecionando a caixa, o painel Propriedades mostra o arquivo, a expressão, de onde vêm os dados e os parâmetros que o principal envia.</li>
-<li><b>Dois cliques</b> na caixa (ou na lista) abrem o .jrxml do sub-relatório <b>numa janela nova</b>. O JasperLivre procura o arquivo na pasta do principal, com o mesmo nome do .jasper, e pergunta onde ele está se não achar.</li>
+<li><b>Dois cliques</b> na caixa (ou na lista) abrem o .jrxml do sub-relatório <b>numa aba nova</b>, na mesma janela. O JasperLivre procura o arquivo na pasta do principal, com o mesmo nome do .jasper, e pergunta onde ele está se não achar.</li>
 </ul>
 <p class="cuidado">Cada sub-relatório é <b>compilado separadamente</b>: depois de alterá-lo, salve e compile na janela dele, e copie o .jasper novo
 para a mesma pasta do sistema onde está o original. Use a mesma versão do JasperReports do relatório principal.</p>
@@ -274,6 +277,38 @@ com o total de cada linha, de cada coluna e o geral. As linhas e as colunas são
 <p>Dentro das células só existem as variáveis da própria tabela cruzada: <code>$V{CLIENTE}</code> (o grupo), <code>$V{VALOR_SOMA}</code> (o valor;
 nas células de total, ele já é o total). Campos (<code>$F{...}</code>) não funcionam ali, e a conferência avisa.</p>
 
+<h2><a name="modelos"></a>Relatório novo: modelos e assistente</h2>
+<p><i>Arquivo → Novo…</i> (Ctrl+N) abre o assistente:</p>
+<table border="0">
+<tr><th>Lista</th><td>Uma linha por registro, títulos das colunas, totais no fim e "Página X de Y".</td></tr>
+<tr><th>Lista com grupos</th><td>Os registros separados por um campo (ex.: cliente), com subtotal por grupo e total geral.</td></tr>
+<tr><th>Etiquetas</th><td>Vários registros lado a lado (etiquetas, crachás): escolha quantas por linha e a altura.</td></tr>
+<tr><th>Ficha</th><td>Um registro por página, com rótulo e valor de cada campo.</td></tr>
+<tr><th>Em branco</th><td>Só a página e as seções básicas.</td></tr>
+</table>
+<p>Cole o <b>SELECT</b> e clique em <b>Ler campos do SELECT</b>: os campos aparecem com um título legível e o tipo deduzido pelo nome
+(valor, total, preço → Decimal; data → Data; qtd, número → Inteiro). Ajuste título, tipo e quais têm <b>Total</b>. O relatório sai com a fonte
+DejaVu Sans (que sempre funciona no PDF), formatos de número e data e o "Emitido em".</p>
+<p><i>Arquivo → Salvar como modelo…</i> guarda o relatório aberto como modelo seu (★ no assistente), por exemplo um cabeçalho padrão da empresa.
+Os modelos ficam em <code>.jasperlivre/modelos</code>, na pasta do usuário.</p>
+
+<h2><a name="abas"></a>Vários relatórios em abas</h2>
+<p>Cada relatório aberto ganha uma aba acima do designer: o principal e os sub-relatórios ficam na mesma janela. Abrir um arquivo que já está aberto
+só volta para a aba dele. O <b>•</b> no nome mostra alterações não salvas; o <b>×</b> (ou Ctrl+W, ou o botão do meio do mouse) fecha a aba,
+perguntando antes de descartar. Arrastar vários arquivos para a janela abre todos. Cada aba lembra a versão do JasperReports escolhida para ela.</p>
+
+<h2><a name="fontes"></a>Fontes no PDF</h2>
+<p>No PDF, o JasperReports só usa a fonte de verdade quando ela vem numa <b>extensão de fonte</b>: um .jar com os arquivos .ttf, junto do sistema que gera o relatório.
+Sem ela, o texto sai em Helvetica, as larguras mudam e textos que cabiam passam a ser cortados. <i>Relatório → Fontes…</i> mostra:</p>
+<ul>
+<li>as fontes que o relatório usa, quantos textos usam cada uma e como ela sai no PDF (sempre funciona, extensão instalada, só na tela, não instalada);</li>
+<li><b>Trocar por…</b>: troca uma fonte por outra no relatório inteiro, inclusive nos estilos. DejaVu Sans é a mais parecida com Arial e sempre funciona;</li>
+<li><b>Criar extensão de fonte…</b>: escolha os arquivos .ttf da fonte (normal, negrito, itálico); o JasperLivre gera o .jar, com a fonte embutida no PDF,
+e instala nas versões do JasperReports dele (compilar, conferir e prévia). Para o sistema, copie o .jar para a pasta onde está o <code>jasperreports-X.Y.Z.jar</code>
+e reinicie o sistema ou o visualizador.</li>
+</ul>
+<p>A conferência (F8) avisa sobre fontes sem extensão na versão escolhida.</p>
+
 <h2><a name="pagina"></a>7. Página, orientação e prévia de impressão</h2>
 <p>Em <i>Relatório → Configurar página</i> você escolhe o papel (A4, Carta, Ofício…), a <b>orientação</b> (retrato ou paisagem) e as margens.
 O designer mostra a folha no tamanho real (zoom 100%), com as margens em cinza e a área útil delimitada em azul.</p>
@@ -320,7 +355,9 @@ já com a versão que conseguiu ler selecionada. Sub-relatórios que só têm o 
 
 <h2><a name="atalhos"></a>9. Atalhos de teclado</h2>
 <table border="0">
-<tr><th>Ctrl+N / Ctrl+O / Ctrl+S</th><td>Novo / Abrir / Salvar</td></tr>
+<tr><th>Ctrl+N / Ctrl+O / Ctrl+S</th><td>Novo (assistente) / Abrir / Salvar</td></tr>
+<tr><th>Ctrl+W</th><td>Fechar a aba</td></tr>
+<tr><th>Ctrl+PageDown / Ctrl+PageUp</th><td>Próxima aba / Aba anterior</td></tr>
 <tr><th>Ctrl+Shift+S</th><td>Salvar como</td></tr>
 <tr><th>Ctrl+Z / Ctrl+Y</th><td>Desfazer / Refazer</td></tr>
 <tr><th>Ctrl+C / Ctrl+X / Ctrl+V</th><td>Copiar / Recortar / Colar elementos (também entre relatórios)</td></tr>

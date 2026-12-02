@@ -559,6 +559,49 @@ public class TestesModelo {
             && lido.parametros().stream().anyMatch(p -> p.getAttribute("name").equals("PEDIDO") && p.getAttribute("class").equals("java.lang.Integer")));
         Files.copy(criado, Path.of("build/testes/resumo-itens.jrxml"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
 
+        // ---------------------------------------------------------------- modelos e fontes (0.10.0)
+        String sqlModelo = "SELECT c.nome AS CLIENTE, p.numero AS NUMERO, p.data_emissao AS DATA_EMISSAO, p.valor_total AS VALOR_TOTAL, p.qtd_itens AS QTD FROM pedidos p";
+        List<String> colsModelo = Relatorio.colunasDoSelect(sqlModelo);
+        conferir("modelo: tipo provável pelo nome da coluna", jano.jasperlivre.Modelos.tipoProvavel("VALOR_TOTAL").equals("java.math.BigDecimal")
+            && jano.jasperlivre.Modelos.tipoProvavel("DATA_EMISSAO").equals("java.util.Date") && jano.jasperlivre.Modelos.tipoProvavel("QTD").equals("java.lang.Integer")
+            && jano.jasperlivre.Modelos.tipoProvavel("CLIENTE").equals("java.lang.String"));
+        for (String[] tipoM : jano.jasperlivre.Modelos.TIPOS) {
+            jano.jasperlivre.Modelos.Opcoes om = new jano.jasperlivre.Modelos.Opcoes();
+            om.modelo = tipoM[0];
+            om.nome = "Modelo_" + tipoM[0];
+            om.titulo = "Pedidos & \"vendas\"";
+            om.sql = sqlModelo;
+            om.paisagem = tipoM[0].equals("grupo");
+            om.agrupar = "CLIENTE";
+            om.colunasEtiqueta = 3;
+            for (String c : colsModelo) om.campos.add(new jano.jasperlivre.Modelos.Campo(c, jano.jasperlivre.Modelos.tipoProvavel(c),
+                jano.jasperlivre.Modelos.rotulo(c), c.equals("VALOR_TOTAL") || c.equals("QTD")));
+            String xmlM = jano.jasperlivre.Modelos.gerar(om);
+            Relatorio rm = new Relatorio(xmlM);
+            jano.jasperlivre.Conferencia.Resultado cm = jano.jasperlivre.Conferencia.conferir(rm, List.of());
+            conferir("modelo " + tipoM[1] + ": abre e confere sem erros", rm.campos().size() == 5 && cm.erros() == 0);
+            if (cm.erros() > 0) cm.problemas.forEach(pp -> System.out.println("      " + pp));
+            Files.writeString(Path.of("build/testes/modelo-" + tipoM[0] + ".jrxml"), xmlM);
+        }
+        Relatorio rf = new Relatorio(Files.readString(Path.of("testes/relatorios/pedidos.jrxml")));
+        int trocas = rf.trocarFonte("SansSerif", "DejaVu Sans");
+        conferir("fontes: trocar a padrão por DejaVu Sans em todos os textos", trocas > 0 && jano.jasperlivre.Fontes.usadas(rf).keySet().equals(java.util.Set.of("DejaVu Sans")));
+        Path ttf = Path.of("/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf");
+        if (Files.exists(ttf)) {
+            List<jano.jasperlivre.Fontes.Arquivo> arqsF = new java.util.ArrayList<>();
+            for (String st : new String[]{"Regular", "Bold"}) arqsF.add(jano.jasperlivre.Fontes.ler(ttf.resolveSibling("LiberationSans-" + st + ".ttf")));
+            Path jarF = Path.of("build/testes/fontes-liberation.jar");
+            jano.jasperlivre.Fontes.criarExtensao(arqsF, jarF);
+            conferir("fontes: extensão criada e reconhecida (família e negrito)", arqsF.get(1).estilo.equals("bold")
+                && jano.jasperlivre.Fontes.nasExtensoes(List.of(jarF)).containsKey("Liberation Sans"));
+            Relatorio rl2 = new Relatorio(Files.readString(Path.of("testes/relatorios/pedidos.jrxml")));
+            rl2.trocarFonte("SansSerif", "Liberation Sans");
+            conferir("fontes: com a extensão no classpath, a conferência não avisa da fonte", jano.jasperlivre.Conferencia.conferir(rl2, List.of(jarF)).problemas.stream()
+                .noneMatch(pp -> pp.onde.equals("Fonte Liberation Sans")) && jano.jasperlivre.Conferencia.conferir(rl2, List.of()).problemas.stream()
+                .anyMatch(pp -> pp.onde.equals("Fonte Liberation Sans")));
+            Files.writeString(Path.of("build/testes/fonte-extensao.jrxml"), rl2.xml());
+        } else System.out.println("  - extensão de fonte: Liberation Sans não instalada aqui (pulado)");
+
         // ---------------------------------------------------------------- XML inválido
         boolean recusou;
         try { new Relatorio("<relatorio/>"); recusou = false; } catch (Exception e) { recusou = true; }

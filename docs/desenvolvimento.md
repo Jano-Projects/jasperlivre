@@ -38,7 +38,7 @@ bash ferramentas/testar.sh
 | 4. Recuperação | Recupera o `.jrxml` de um `.jasper` compilado na etapa 3 e o compila de novo |
 | 5. Conferência × compilação | Todo relatório compilado na etapa 3 passa pela conferência das fórmulas (`--conferir`) sem nenhum erro |
 | 5b. Erros de layout | O JasperReports recusa os relatórios de `build/testes/com-erros/` com os mesmos erros que a conferência aponta (seção, moldura, item da lista, célula da tabela e da tabela cruzada, parâmetro da consulta) |
-| 6. Prévia real | Gera PDF e páginas (`--prever`) com cada versão: dados de exemplo, CSV (`testes/dados/pedidos.csv`), código de barras, QR Code, grupos, subDataset, lista, tabela, gráficos, tabela cruzada e sub-relatório compilado na hora |
+| 6. Prévia real | Gera PDF e páginas (`--prever`) com cada versão: dados de exemplo, CSV (`testes/dados/pedidos.csv`), código de barras, QR Code, grupos, subDataset, lista, tabela, gráficos, tabela cruzada, sub-relatório compilado na hora, os modelos do assistente e uma fonte com extensão (se a Liberation Sans estiver instalada) |
 
 Ao achar um relatório que o editor não trata bem, coloque uma cópia **sem dados sensíveis** em `testes/relatorios/`. Ele passa a ser compilado em todos os testes.
 

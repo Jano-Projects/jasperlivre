@@ -187,6 +187,31 @@ public class FumacaInterface {
             dz.selecionar(jano.jasperlivre.Relatorio.elementos(cc).get(0));
             return secao && desenhar(dz) && desenhar(props);
         });
+        passo("assistente de relatório novo: lista com grupos a partir de um SELECT", () -> {
+            java.lang.reflect.Constructor<jano.jasperlivre.DialogoNovo> k = jano.jasperlivre.DialogoNovo.class.getDeclaredConstructor(Window.class);
+            k.setAccessible(true);
+            jano.jasperlivre.DialogoNovo dn = k.newInstance(janela);
+            ((JTextArea) campo(dn, "sql")).setText("SELECT c.nome AS CLIENTE, p.valor_total AS VALOR_TOTAL, p.data AS DATA FROM pedidos p");
+            Method ler = dn.getClass().getDeclaredMethod("lerCampos"); ler.setAccessible(true); ler.invoke(dn);
+            ((JList<?>) campo(dn, "modelos")).setSelectedIndex(1);
+            boolean desenhou = desenhar((JComponent) dn.getContentPane());
+            Method criar = dn.getClass().getDeclaredMethod("criar"); criar.setAccessible(true); criar.invoke(dn);
+            String xmlNovo = (String) campo(dn, "resultado");
+            if (xmlNovo == null) return false;
+            Method carregar = janela.getClass().getDeclaredMethod("carregar", String.class, Path.class);
+            carregar.setAccessible(true);
+            carregar.invoke(janela, xmlNovo, null);
+            jano.jasperlivre.Relatorio r = (jano.jasperlivre.Relatorio) campo(janela, "rel");
+            return desenhou && r.grupos().size() == 1 && r.campos().size() == 3 && desenhar((JComponent) designer);
+        });
+        passo("fontes do relatório: lista e situação no PDF", () -> {
+            jano.jasperlivre.Relatorio r = (jano.jasperlivre.Relatorio) campo(janela, "rel");
+            jano.jasperlivre.DialogoFontes df = new jano.jasperlivre.DialogoFontes(janela, r, null);
+            JTable t = (JTable) campo(df, "tabela");
+            boolean ok = t.getRowCount() >= 1 && desenhar((JComponent) df.getContentPane());
+            df.dispose();
+            return ok;
+        });
         passo("abrir relatório com sub-relatório", () -> {
             Method m = janela.getClass().getMethod("abrir", Path.class);
             m.invoke(janela, Path.of("testes/relatorios/pedido-com-itens.jrxml").toAbsolutePath());
@@ -203,14 +228,29 @@ public class FumacaInterface {
                 if (c instanceof JLabel && ((JLabel) c).getText().startsWith("Valores devolvidos")) devolvidos = true;
             return r.subrelatorio(sub) != null && devolvidos && desenhar(dz) && desenhar(props);
         });
-        passo("abrir o sub-relatório numa janela nova", () -> {
+        passo("abrir o sub-relatório numa aba da mesma janela", () -> {
             jano.jasperlivre.Relatorio r = (jano.jasperlivre.Relatorio) campo(janela, "rel");
+            JTabbedPane docs = (JTabbedPane) campo(janela, "abasDocumentos");
+            int antes = docs.getTabCount();
             Method m = janela.getClass().getDeclaredMethod("abrirSubrelatorio", org.w3c.dom.Element.class);
             m.setAccessible(true);
             m.invoke(janela, r.subrelatorios().get(0));
-            long janelas = java.util.Arrays.stream(Frame.getFrames())
-                .filter(f -> f instanceof jano.jasperlivre.Janela && f.isShowing()).count();
-            return janelas == 2;
+            jano.jasperlivre.Relatorio agora = (jano.jasperlivre.Relatorio) campo(janela, "rel");
+            return docs.getTabCount() == antes + 1 && agora != r && agora.nome().toLowerCase().contains("itens") && desenhar((JComponent) designer);
+        });
+        passo("abas: voltar ao relatório principal, abrir de novo não duplica, fechar a aba", () -> {
+            JTabbedPane docs = (JTabbedPane) campo(janela, "abasDocumentos");
+            int n = docs.getTabCount();
+            docs.setSelectedIndex(n - 2);
+            jano.jasperlivre.Relatorio principal = (jano.jasperlivre.Relatorio) campo(janela, "rel");
+            boolean voltou = principal.subrelatorios().size() == 1;
+            ((jano.jasperlivre.Janela) janela).abrir(Path.of("testes/relatorios/pedido-com-itens.jrxml").toAbsolutePath());
+            boolean semDuplicar = docs.getTabCount() == n;
+            docs.setSelectedIndex(n - 1);
+            Method f = janela.getClass().getDeclaredMethod("fecharDocumento", Class.forName("jano.jasperlivre.Janela$Documento"));
+            f.setAccessible(true);
+            f.invoke(janela, campo(janela, "atual"));
+            return voltou && semDuplicar && docs.getTabCount() == n - 1 && desenhar((JComponent) designer);
         });
 
         Thread.sleep(1500);

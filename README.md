@@ -63,7 +63,10 @@ ele abra sem surpresas. Tudo com software livre, rodando no seu computador.
 - **Tabelas**: colunas com título, conteúdo, largura e total no rodapé, editadas nas propriedades; as células também são editáveis na folha.
 - **Gráficos**: pizza, barras, barras empilhadas, linhas e área, com os dados do relatório ou de um conjunto, desenhados na folha com o tipo escolhido.
 - **Tabela cruzada**: totais por linha e coluna (cliente × mês), com soma, contagem ou média, conferida com as variáveis próprias dela.
-- **Sub-relatórios**: a caixa mostra o desenho do sub-relatório e o arquivo usado, as propriedades mostram os parâmetros e a origem dos dados, e dois cliques abrem o `.jrxml` dele numa janela nova.
+- **Sub-relatórios**: a caixa mostra o desenho do sub-relatório e o arquivo usado, as propriedades mostram os parâmetros e a origem dos dados, e dois cliques abrem o `.jrxml` dele numa aba da mesma janela.
+- **Relatório novo com assistente**: lista, lista com grupos e subtotais, etiquetas, ficha ou em branco, com os campos lidos do `SELECT`; e modelos seus (*Salvar como modelo*).
+- **Vários relatórios em abas**, com o sub-relatório aberto na mesma janela.
+- **Fontes no PDF**: quais fontes o relatório usa e como saem no PDF, trocar uma fonte por outra e **criar a extensão de fonte** (.jar) a partir dos arquivos .ttf.
 - **Aba Estrutura** com todas as seções e elementos, guias de alinhamento ao arrastar e frente/fundo.
 - **Aba XML** sempre sincronizada com o designer, com busca e substituição (Ctrl+F).
 - **Recuperar o `.jrxml` de um `.jasper`**: abra o `.jasper` e o programa tenta cada versão instalada até conseguir ler.
@@ -79,6 +82,10 @@ ele abra sem surpresas. Tudo com software livre, rodando no seu computador.
 <tr>
 <td><img src="docs/capturas/previa-real.png" alt="Prévia real: o relatório gerado pelo JasperReports com dados de exemplo"></td>
 <td><img src="docs/capturas/comparar.png" alt="Comparar versões: as mudanças entre duas versões do DANFE, com antes e depois"></td>
+</tr>
+<tr>
+<td><img src="docs/capturas/novo-relatorio.png" alt="O assistente de relatório novo: modelo lista com grupos, campos lidos do SELECT com título, tipo e total"></td>
+<td><img src="docs/capturas/fontes.png" alt="Fontes do relatório: cada fonte, quantos textos a usam e como sai no PDF, com Trocar por e Criar extensão de fonte"></td>
 </tr>
 <tr>
 <td colspan="2"><img src="docs/capturas/tabela-grafico.png" alt="Uma tabela de itens com total no rodapé e um gráfico de pizza no resumo, com as propriedades do gráfico: tipo, título, conjunto de dados, categoria e valor"></td>

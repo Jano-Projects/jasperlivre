@@ -2637,6 +2637,34 @@ public class Relatorio {
         }
     }
 
+    /** Troca uma fonte por outra em todo o relatório (elementos e estilos). Devolve quantos lugares mudaram. */
+    public int trocarFonte(String de, String para) {
+        antesDeAlterar(null);
+        int n = 0;
+        NodeList todos = doc.getElementsByTagName("*");
+        for (int i = 0; i < todos.getLength(); i++) {
+            Element e = (Element) todos.item(i);
+            if ((e.getTagName().equals("font") || e.getTagName().equals("style")) && de.equalsIgnoreCase(e.getAttribute("fontName"))) {
+                if (para == null || para.isEmpty()) e.removeAttribute("fontName"); else e.setAttribute("fontName", para);
+                n++;
+            }
+        }
+        // a fonte padrão (sem nome) é SansSerif: trocar "SansSerif" vale também para os textos sem fonte
+        if ("SansSerif".equalsIgnoreCase(de) && para != null && !para.isEmpty())
+            for (int i = 0; i < todos.getLength(); i++) {
+                Element e = (Element) todos.item(i);
+                if (!ehTexto(e) || !efetivo(e, "fontName").isEmpty()) continue;
+                Element te = filho(e, "textElement");
+                if (te == null) { te = criar("textElement"); e.insertBefore(te, filhos(e, null).stream().filter(f -> f.getTagName().matches("text|textFieldExpression")).findFirst().orElse(null)); }
+                Element f = filho(te, "font");
+                if (f == null) { f = criar("font"); te.appendChild(f); }
+                f.setAttribute("fontName", para);
+                n++;
+            }
+        alterado();
+        return n;
+    }
+
     // ------------------------------------------------------------------ ordem (frente e fundo)
 
     /** Traz para a frente (último no container) ou manda para o fundo (primeiro). */
