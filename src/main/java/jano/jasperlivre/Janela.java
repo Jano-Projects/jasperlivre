@@ -685,6 +685,8 @@ public class Janela extends JFrame {
             {"imagem", "Imagem (logotipo, figura)"}, {"codigobarras", "Código de barras (ex.: chave da NF-e)"}, {"qrcode", "QR Code"}, null,
             {"moldura", "Moldura: agrupa elementos que se movem juntos"},
             {"lista", "Lista: repete o seu conteúdo para cada linha de um conjunto de dados (ex.: duplicatas da nota)"},
+            {"tabela", "Tabela: colunas com cabeçalho, linhas de um conjunto de dados e totais no rodapé"},
+            {"grafico", "Gráfico: pizza, barras, linhas ou área (troque o tipo nas propriedades)"},
             {"subrelatorio", "Sub-relatório"}, {"quebra", "Quebra de página"}};
         for (String[] f : itens) {
             if (f == null) { p.addSeparator(); continue; }

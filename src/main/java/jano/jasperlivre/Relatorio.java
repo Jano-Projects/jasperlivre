@@ -271,7 +271,11 @@ public class Relatorio {
 
     // ------------------------------------------------------------------ elementos
 
-    public static Element reportElement(Element el) { return filho(el, "reportElement"); }
+    public static Element reportElement(Element el) {
+        Element re = filho(el, "reportElement");
+        if (re == null && el != null && el.getTagName().endsWith("Chart")) re = filho(filho(el, "chart"), "reportElement");   // gráficos: <chart><reportElement/>
+        return re;
+    }
 
     /** Elementos gráficos diretos de uma banda ou frame. */
     public static List<Element> elementos(Element container) {
@@ -302,6 +306,7 @@ public class Relatorio {
             case "qrcode": return "QR Code";
             case "table": return "Tabela";
             case "list": return "Lista";
+            case "chart": return nomeGrafico(el.getTagName());
             case "component": return "Componente";
             default: return el.getTagName();
         }
@@ -374,13 +379,19 @@ public class Relatorio {
      */
     public Element novoElemento(Element container, String tipo, int x, int y, int w, int h, String conteudo) {
         antesDeAlterar(null);
-        boolean componente = tipo.equals("barcode") || tipo.equals("qrcode") || tipo.equals("list");
+        boolean componente = tipo.equals("barcode") || tipo.equals("qrcode") || tipo.equals("list") || tipo.equals("table");
+        boolean grafico = tipo.endsWith("Chart");
         container = interior(container);
         Element el = criar(componente ? "componentElement" : tipo), re = criar("reportElement");
         re.setAttribute("uuid", java.util.UUID.randomUUID().toString());   // identidade estável (comparar versões, Studio)
         re.setAttribute("x", "" + x); re.setAttribute("y", "" + y);
         re.setAttribute("width", "" + w); re.setAttribute("height", "" + h);
-        el.appendChild(re);
+        if (grafico) {
+            Element ch = criar("chart");
+            ch.appendChild(re);
+            el.appendChild(ch);
+            montarGrafico(el, container, conteudo);
+        } else el.appendChild(re);
         switch (tipo) {
             case "staticText": case "textField": {
                 Element te = criar("textElement");
@@ -430,22 +441,32 @@ public class Relatorio {
                 el.appendChild(qr);
                 break;
             }
+            case "table": {
+                String ds = conjuntoParaComponente(conteudo);
+                Element t = criar("jr:table");
+                t.setAttribute("xmlns:jr", NS_COMPONENTES);
+                t.setAttribute("xsi:schemaLocation", NS_COMPONENTES + " http://jasperreports.sourceforge.net/xsd/components.xsd");
+                Element run = criar("datasetRun");
+                run.setAttribute("subDataset", ds);
+                run.setAttribute("uuid", java.util.UUID.randomUUID().toString());
+                run.appendChild(expressaoNova("connectionExpression", "$P{REPORT_CONNECTION}"));
+                t.appendChild(run);
+                el.appendChild(t);
+                // uma coluna por campo do conjunto (até caber), ou uma coluna vazia
+                List<Element> campos = filhos(conjunto(ds), "field");
+                int n = Math.max(1, Math.min(campos.size(), Math.max(1, w / 60)));
+                for (int i = 0; i < n; i++) {
+                    String nome = campos.isEmpty() ? null : campos.get(i).getAttribute("name");
+                    int lw = i == n - 1 ? w - (w / n) * (n - 1) : w / n;
+                    String cls = campos.isEmpty() ? "" : campos.get(i).getAttribute("class");
+                    t.appendChild(colunaNova("jr:", nome == null ? "Coluna " + (i + 1) : nome, nome == null ? "\"\"" : "$F{" + nome + "}", lw, true, cls));
+                }
+                re.setAttribute("height", "" + Math.max(h, ALTURA_CABECALHO + ALTURA_DETALHE));
+                break;
+            }
             case "list": {
                 // a lista repete o seu conteúdo para cada linha de um conjunto de dados (subDataset)
-                String ds = conteudo != null && !conteudo.isBlank() ? conteudo
-                    : conjuntos().isEmpty() ? null : conjuntos().get(0).getAttribute("name");
-                if (ds == null) {
-                    ds = "Conjunto1";
-                    Element d = criar("subDataset");
-                    d.setAttribute("name", ds);
-                    d.setAttribute("uuid", java.util.UUID.randomUUID().toString());
-                    inserirOrdenado(raiz(), d, ORDEM_RAIZ);
-                } else if (conjunto(ds) == null) {
-                    Element d = criar("subDataset");
-                    d.setAttribute("name", ds);
-                    d.setAttribute("uuid", java.util.UUID.randomUUID().toString());
-                    inserirOrdenado(raiz(), d, ORDEM_RAIZ);
-                }
+                String ds = conjuntoParaComponente(conteudo);
                 Element l = criar("jr:list");
                 l.setAttribute("xmlns:jr", NS_COMPONENTES);
                 l.setAttribute("xsi:schemaLocation", NS_COMPONENTES + " http://jasperreports.sourceforge.net/xsd/components.xsd");
@@ -478,6 +499,7 @@ public class Relatorio {
 
     /** Tipo lógico do elemento (o componente de código de barras e o QR Code são componentElement no XML). */
     public static String tipo(Element el) {
+        if (el.getTagName().endsWith("Chart")) return "chart";
         if (!el.getTagName().equals("componentElement")) return el.getTagName();
         Element c = componente(el);
         if (c == null) return "component";
@@ -713,6 +735,7 @@ public class Relatorio {
         for (Node n = container; n instanceof Element; n = n.getParentNode()) {
             Element c = (Element) n;
             if (c.getTagName().equals("band")) { garantirAltura(c); return; }
+            if (ehCelula(c)) { ajustarTabela(tabelaDaCelula(c)); continue; }
             if (c.getTagName().endsWith("listContents")) {   // o item da lista cresce para caber o conteúdo; a lista, para caber o item
                 int w = num(c, "width", 0), h = num(c, "height", 0);
                 for (Element f : elementos(c)) {
@@ -1013,6 +1036,7 @@ public class Relatorio {
      * acompanha (altura; e largura, se a lista é vertical), sem ficar menor que o seu conteúdo.
      */
     public static void sincronizarLista(Element lista) {
+        if (tipo(lista).equals("table")) { redimensionarTabela(lista); return; }
         if (!tipo(lista).equals("list")) return;
         Element in = interior(lista), re = reportElement(lista);
         int w = 0, h = 0;
@@ -1113,6 +1137,8 @@ public class Relatorio {
 
     /** O datasetRun de uma lista. */
     public static Element execucao(Element lista) {
+        if (lista == null) return null;
+        if (tipo(lista).equals("chart")) return filho(filho(dadosDoGrafico(lista), "dataset"), "datasetRun");
         for (Element c : filhos(componente(lista), null)) if (c.getTagName().endsWith("datasetRun")) return c;
         return null;
     }
@@ -1121,7 +1147,18 @@ public class Relatorio {
     public void definirConjuntoDaLista(Element lista, String conjunto) {
         antesDeAlterar(null);
         Element run = execucao(lista);
-        if (run == null) {
+        if (tipo(lista).equals("chart")) {
+            // gráfico: sem conjunto = dados do relatório principal (sem datasetRun)
+            Element dados = dadosDoGrafico(lista), d = filho(dados, "dataset");
+            if (conjunto == null || conjunto.isEmpty()) { if (run != null) d.removeChild(run); alterado(); return; }
+            if (d == null) { d = criar("dataset"); dados.insertBefore(d, dados.getFirstChild()); }
+            if (run == null) {
+                run = criar("datasetRun");
+                run.setAttribute("uuid", java.util.UUID.randomUUID().toString());
+                run.appendChild(expressaoNova("connectionExpression", "$P{REPORT_CONNECTION}"));
+                d.appendChild(run);
+            }
+        } else if (run == null) {
             run = criar("datasetRun");
             componente(lista).insertBefore(run, componente(lista).getFirstChild());
         }
@@ -1196,6 +1233,555 @@ public class Relatorio {
         if (indice < 0 || indice >= rs.size()) return;
         antesDeAlterar(null);
         execucao(lista).removeChild(rs.get(indice));
+        alterado();
+    }
+
+    /** Conjunto pedido (criado se não existe), o primeiro existente, ou um novo "Conjunto1". */
+    private String conjuntoParaComponente(String pedido) {
+        String ds = pedido != null && !pedido.isBlank() ? pedido : conjuntos().isEmpty() ? null : conjuntos().get(0).getAttribute("name");
+        if (ds == null) ds = "Conjunto1";
+        if (conjunto(ds) == null) {
+            Element d = criar("subDataset");
+            d.setAttribute("name", ds);
+            d.setAttribute("uuid", java.util.UUID.randomUUID().toString());
+            inserirOrdenado(raiz(), d, ORDEM_RAIZ);
+        }
+        return ds;
+    }
+
+    // ------------------------------------------------------------------ tabelas
+
+    static final int ALTURA_CABECALHO = 20, ALTURA_DETALHE = 18;
+    /** Linhas de uma tabela, na ordem em que são impressas (nome da célula, rótulo). */
+    public static final String[][] LINHAS_TABELA = {{"tableHeader", "Cabeçalho da tabela"}, {"columnHeader", "Cabeçalho das colunas"},
+        {"detailCell", "Detalhe (uma por linha)"}, {"columnFooter", "Rodapé das colunas"}, {"tableFooter", "Rodapé da tabela"}};
+    private static final List<String> ORDEM_COLUNA = List.of("property", "propertyExpression", "printWhenExpression",
+        "tableHeader", "tableFooter", "groupHeader", "groupFooter", "columnHeader", "columnFooter", "detailCell");
+
+    private static String local(Element e) { return e.getTagName().substring(e.getTagName().indexOf(':') + 1); }
+
+    /** Colunas (jr:column) de uma tabela, da esquerda para a direita; vazio se houver grupos de colunas. */
+    public static List<Element> colunas(Element tabela) {
+        List<Element> l = new ArrayList<>();
+        for (Element c : filhos(componente(tabela), null)) {
+            if (local(c).equals("columnGroup")) return new ArrayList<>();
+            if (local(c).equals("column")) l.add(c);
+        }
+        return l;
+    }
+
+    /** A tabela usa recursos que o designer não edita (grupos de colunas, linhas de grupo): só pelo XML. */
+    public static boolean tabelaAvancada(Element tabela) {
+        for (Element c : filhos(componente(tabela), null)) {
+            if (local(c).equals("columnGroup")) return true;
+            if (local(c).equals("column")) for (Element f : filhos(c, null)) if (local(f).matches("groupHeader|groupFooter")) return true;
+        }
+        return false;
+    }
+
+    public static Element celula(Element coluna, String linha) {
+        for (Element f : filhos(coluna, null)) if (local(f).equals(linha)) return f;
+        return null;
+    }
+
+    /** Célula de tabela (o container dos elementos dela). */
+    public static boolean ehCelula(Element el) {
+        return el != null && el.getParentNode() instanceof Element && local((Element) el.getParentNode()).equals("column")
+            && local(el).matches("tableHeader|tableFooter|columnHeader|columnFooter|detailCell|groupHeader|groupFooter");
+    }
+
+    /** A tabela (componentElement) de uma célula. */
+    public static Element tabelaDaCelula(Element celula) {
+        for (Node n = celula; n instanceof Element; n = n.getParentNode())
+            if (((Element) n).getTagName().equals("componentElement")) return (Element) n;
+        return null;
+    }
+
+    /** Linhas presentes (alguma coluna tem a célula) e a altura de cada uma. */
+    public static List<Object[]> linhasDaTabela(Element tabela) {
+        List<Object[]> l = new ArrayList<>();
+        for (String[] lt : LINHAS_TABELA) {
+            int h = -1;
+            for (Element c : colunas(tabela)) { Element cel = celula(c, lt[0]); if (cel != null) h = Math.max(h, num(cel, "height", 0)); }
+            if (h >= 0) l.add(new Object[]{lt[0], h});
+        }
+        return l;
+    }
+
+    /** Células com a posição relativa à tabela: {célula, x, y, largura, altura}. */
+    public static List<Object[]> celulas(Element tabela) {
+        List<Object[]> l = new ArrayList<>();
+        if (tabelaAvancada(tabela)) return l;
+        int y = 0;
+        for (Object[] linha : linhasDaTabela(tabela)) {
+            int x = 0, h = (Integer) linha[1];
+            for (Element c : colunas(tabela)) {
+                int w = num(c, "width", 0);
+                Element cel = celula(c, (String) linha[0]);
+                if (cel != null) l.add(new Object[]{cel, x, y, w, h});
+                x += w;
+            }
+            y += h;
+        }
+        return l;
+    }
+
+    /** Posição da célula dentro da tabela {x, y}. */
+    public static int[] posicaoDaCelula(Element celula) {
+        Element t = tabelaDaCelula(celula);
+        if (t != null) for (Object[] c : celulas(t)) if (c[0] == celula) return new int[]{(Integer) c[1], (Integer) c[2]};
+        return new int[]{0, 0};
+    }
+
+    /** Prefixo do namespace dos componentes usado pela tabela (jr:, c:…), para as partes novas usarem o mesmo. */
+    private static String prefixo(Element tabela) {
+        String t = componente(tabela).getTagName();
+        return t.contains(":") ? t.substring(0, t.indexOf(':') + 1) : "";
+    }
+
+    /** Como inserirOrdenado, comparando os nomes sem prefixo. */
+    private static void inserirOrdenadoLocal(Element pai, Element novo, List<String> ordem) {
+        int idx = ordem.indexOf(local(novo));
+        for (Element f : filhos(pai, null)) if (ordem.indexOf(local(f)) > idx) { pai.insertBefore(novo, f); return; }
+        pai.appendChild(novo);
+    }
+
+    private Element celulaNova(String px, String linha, int altura, Element conteudo) {
+        Element cel = criar(px + linha);
+        cel.setAttribute("height", "" + altura);
+        if (!linha.equals("detailCell")) cel.setAttribute("rowSpan", "1");
+        Element box = criar("box"), pen = criar("pen");
+        pen.setAttribute("lineWidth", "0.5");
+        pen.setAttribute("lineColor", "#BFBFBF");
+        box.appendChild(pen);
+        cel.appendChild(box);
+        if (conteudo != null) cel.appendChild(conteudo);
+        return cel;
+    }
+
+    private Element textoNaCelula(String tag, int w, int h, String texto, boolean negrito, boolean direita) {
+        Element t = criar(tag), re = criar("reportElement");
+        re.setAttribute("uuid", java.util.UUID.randomUUID().toString());
+        re.setAttribute("x", "0"); re.setAttribute("y", "0");
+        re.setAttribute("width", "" + w); re.setAttribute("height", "" + h);
+        t.appendChild(re);
+        Element box = criar("box");
+        box.setAttribute("leftPadding", "3"); box.setAttribute("rightPadding", "3");
+        t.appendChild(box);
+        Element te = criar("textElement");
+        te.setAttribute("verticalAlignment", "Middle");
+        if (direita) te.setAttribute("textAlignment", "Right");
+        if (negrito) { Element f = criar("font"); f.setAttribute("isBold", "true"); te.appendChild(f); }
+        t.appendChild(te);
+        if (tag.equals("textField")) {
+            t.setAttribute("textAdjust", "StretchHeight");
+            t.appendChild(expressaoNova("textFieldExpression", texto));
+        } else {
+            Element c = criar("text");
+            c.appendChild(doc.createCDATASection(texto));
+            t.appendChild(c);
+        }
+        return t;
+    }
+
+    private Element colunaNova(String px, String titulo, String expressao, int largura, boolean cabecalho, String classe) {
+        boolean numerica = classe != null && classe.matches(".*(BigDecimal|Double|Float|Integer|Long|Short|Number)");
+        Element c = criar(px + "column");
+        c.setAttribute("width", "" + largura);
+        c.setAttribute("uuid", java.util.UUID.randomUUID().toString());
+        if (cabecalho) c.appendChild(celulaNova(px, "columnHeader", ALTURA_CABECALHO, textoNaCelula("staticText", largura, ALTURA_CABECALHO, titulo, true, numerica)));
+        Element det = textoNaCelula("textField", largura, ALTURA_DETALHE, expressao, false, numerica);
+        if (classe != null && classe.matches(".*(BigDecimal|Double|Float)")) det.setAttribute("pattern", "#,##0.00");
+        c.appendChild(celulaNova(px, "detailCell", ALTURA_DETALHE, det));
+        return c;
+    }
+
+    /** Título (texto fixo do cabeçalho das colunas) e conteúdo (campo do detalhe) de uma coluna. */
+    public static String tituloDaColuna(Element coluna) {
+        for (Element e : elementos(celula(coluna, "columnHeader"))) if (ehTexto(e)) return conteudo(e);
+        return "";
+    }
+
+    public static String conteudoDaColuna(Element coluna) {
+        for (Element e : elementos(celula(coluna, "detailCell"))) if (e.getTagName().equals("textField")) return conteudo(e);
+        return "";
+    }
+
+    /** Nova coluna no fim (ou na posição indicada), com as mesmas linhas das outras. */
+    public Element novaColuna(Element tabela, String titulo, String expressao, int largura, String classe) {
+        antesDeAlterar(null);
+        String px = prefixo(tabela);
+        Element c = colunaNova(px, titulo, expressao, largura, celulaDaLinha(tabela, "columnHeader"), classe);
+        for (Object[] l : linhasDaTabela(tabela)) {
+            String linha = (String) l[0];
+            if (celula(c, linha) == null) inserirOrdenadoLocal(c, celulaNova(px, linha, (Integer) l[1], null), ORDEM_COLUNA);
+            else celula(c, linha).setAttribute("height", "" + l[1]);
+        }
+        componente(tabela).appendChild(c);
+        ajustarTabela(tabela);
+        alterado();
+        return c;
+    }
+
+    private static boolean celulaDaLinha(Element tabela, String linha) {
+        for (Element c : colunas(tabela)) if (celula(c, linha) != null) return true;
+        return colunas(tabela).isEmpty() && linha.equals("columnHeader");
+    }
+
+    public void removerColuna(Element tabela, Element coluna) {
+        antesDeAlterar(null);
+        componente(tabela).removeChild(coluna);
+        ajustarTabela(tabela);
+        alterado();
+    }
+
+    public void moverColuna(Element tabela, Element coluna, int delta) {
+        List<Element> cs = colunas(tabela);
+        int i = cs.indexOf(coluna), j = i + delta;
+        if (i < 0 || j < 0 || j >= cs.size()) return;
+        antesDeAlterar(null);
+        Element t = componente(tabela);
+        if (delta < 0) t.insertBefore(coluna, cs.get(j));
+        else t.insertBefore(coluna, cs.get(j).getNextSibling());
+        alterado();
+    }
+
+    /** Largura da coluna: os elementos de dentro acompanham (os que ocupavam a largura toda continuam ocupando). */
+    public void definirLarguraColuna(Element tabela, Element coluna, int largura) {
+        antesDeAlterar("larguraColuna" + System.identityHashCode(coluna));
+        int velha = num(coluna, "width", 0);
+        largura = Math.max(1, largura);
+        coluna.setAttribute("width", "" + largura);
+        for (Element cel : filhos(coluna, null))
+            for (Element e : elementos(cel)) {
+                Element re = reportElement(e);
+                int x = num(re, "x", 0), w = num(re, "width", 0);
+                if (x + w >= velha || x + w > largura) re.setAttribute("width", "" + Math.max(1, largura - x));
+            }
+        ajustarTabela(tabela);
+        alterado();
+    }
+
+    public void definirTituloColuna(Element coluna, String titulo) {
+        antesDeAlterar("tituloColuna" + System.identityHashCode(coluna));
+        Element cel = celula(coluna, "columnHeader");
+        Element alvo = null;
+        for (Element e : elementos(cel)) if (ehTexto(e)) alvo = e;
+        if (alvo != null) {
+            Element c = filho(alvo, alvo.getTagName().equals("staticText") ? "text" : "textFieldExpression");
+            while (c.getFirstChild() != null) c.removeChild(c.getFirstChild());
+            c.appendChild(doc.createCDATASection(alvo.getTagName().equals("staticText") ? titulo : "\"" + titulo.replace("\"", "\\\"") + "\""));
+        } else if (cel != null) cel.appendChild(textoNaCelula("staticText", num(coluna, "width", 60), num(cel, "height", ALTURA_CABECALHO), titulo, true, false));
+        alterado();
+    }
+
+    public void definirConteudoColuna(Element coluna, String expressao) {
+        antesDeAlterar("conteudoColuna" + System.identityHashCode(coluna));
+        Element cel = celula(coluna, "detailCell");
+        Element alvo = null;
+        for (Element e : elementos(cel)) if (e.getTagName().equals("textField")) alvo = e;
+        if (alvo != null) {
+            Element c = filho(alvo, "textFieldExpression");
+            while (c.getFirstChild() != null) c.removeChild(c.getFirstChild());
+            c.appendChild(doc.createCDATASection(expressao));
+        } else if (cel != null) cel.appendChild(textoNaCelula("textField", num(coluna, "width", 60), num(cel, "height", ALTURA_DETALHE), expressao, false, false));
+        alterado();
+    }
+
+    /** Liga ou desliga uma linha da tabela em todas as colunas. */
+    public void definirLinhaDaTabela(Element tabela, String linha, boolean ligada) {
+        antesDeAlterar(null);
+        for (Element c : colunas(tabela)) {
+            Element cel = celula(c, linha);
+            if (!ligada && cel != null) c.removeChild(cel);
+            if (ligada && cel == null) inserirOrdenadoLocal(c, celulaNova(prefixo(tabela), linha, linha.equals("detailCell") ? ALTURA_DETALHE : ALTURA_CABECALHO, null), ORDEM_COLUNA);
+        }
+        ajustarTabela(tabela);
+        alterado();
+    }
+
+    public void definirAlturaLinha(Element tabela, String linha, int altura) {
+        antesDeAlterar("alturaLinha" + linha + System.identityHashCode(tabela));
+        for (Element c : colunas(tabela)) {
+            Element cel = celula(c, linha);
+            if (cel == null) continue;
+            cel.setAttribute("height", "" + Math.max(0, altura));
+            for (Element e : elementos(cel)) {   // quem ocupava a altura toda acompanha
+                Element re = reportElement(e);
+                if (num(re, "y", 0) == 0) re.setAttribute("height", "" + Math.max(1, altura));
+            }
+        }
+        ajustarTabela(tabela);
+        alterado();
+    }
+
+    /** Total da coluna no rodapé das colunas: uma variável de soma no conjunto da tabela. */
+    public void definirTotalColuna(Element tabela, Element coluna, boolean total) {
+        antesDeAlterar(null);
+        Element ds = conjunto(execucao(tabela) == null ? "" : execucao(tabela).getAttribute("subDataset"));
+        Element cel = celula(coluna, "columnFooter");
+        if (!total) {
+            if (cel != null) for (Element e : elementos(cel)) cel.removeChild(e);
+            alterado();
+            return;
+        }
+        if (ds == null) return;
+        if (cel == null) {
+            for (Element c : colunas(tabela)) if (celula(c, "columnFooter") == null) inserirOrdenadoLocal(c, celulaNova(prefixo(tabela), "columnFooter", ALTURA_DETALHE, null), ORDEM_COLUNA);
+            cel = celula(coluna, "columnFooter");
+        }
+        String expr = conteudoDaColuna(coluna);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\$F\\{([^}]*)\\}").matcher(expr);
+        String base = m.find() ? m.group(1) : "COLUNA" + (colunas(tabela).indexOf(coluna) + 1);
+        String nome = "TOTAL_" + base;
+        for (int i = 2; existe(ds, "variable", nome); i++) nome = "TOTAL_" + base + "_" + i;
+        String classe = "java.math.BigDecimal";
+        Element campo = null;
+        for (Element f : filhos(ds, "field")) if (f.getAttribute("name").equals(base)) campo = f;
+        if (campo != null && campo.getAttribute("class").matches(".*(Integer|Long|Double|Float|Short)")) classe = campo.getAttribute("class");
+        Element v = criar("variable");
+        v.setAttribute("name", nome);
+        v.setAttribute("class", classe);
+        v.setAttribute("calculation", "Sum");
+        v.appendChild(expressaoNova("variableExpression", expr));
+        inserirOrdenado(ds, v, ORDEM_CONJUNTO);
+        Element t = textoNaCelula("textField", num(coluna, "width", 60), num(cel, "height", ALTURA_DETALHE), "$V{" + nome + "}", true, true);
+        t.setAttribute("pattern", "#,##0.00");
+        cel.appendChild(t);
+        ajustarTabela(tabela);
+        alterado();
+    }
+
+    /** Depois de redimensionar a caixa da tabela: as colunas são esticadas ou encolhidas na mesma proporção. */
+    public static void redimensionarTabela(Element tabela) {
+        List<Element> cs = colunas(tabela);
+        int soma = 0;
+        for (Element c : cs) soma += num(c, "width", 0);
+        int alvo = num(reportElement(tabela), "width", soma);
+        if (cs.isEmpty() || soma <= 0 || alvo == soma) { ajustarTabela(tabela); return; }
+        int usado = 0;
+        for (int i = 0; i < cs.size(); i++) {
+            Element c = cs.get(i);
+            int velha = num(c, "width", 0), nova = i == cs.size() - 1 ? Math.max(1, alvo - usado) : Math.max(1, (int) Math.round(velha * (double) alvo / soma));
+            usado += nova;
+            c.setAttribute("width", "" + nova);
+            for (Element cel : filhos(c, null))
+                for (Element e : elementos(cel)) {
+                    Element re = reportElement(e);
+                    int x = num(re, "x", 0), w = num(re, "width", 0);
+                    if (x + w >= velha || x + w > nova) re.setAttribute("width", "" + Math.max(1, nova - Math.min(x, nova - 1)));
+                    if (x >= nova) re.setAttribute("x", "" + Math.max(0, nova - 1));
+                }
+        }
+        ajustarTabela(tabela);
+    }
+
+    /** Total já existe no rodapé da coluna? */
+    public static boolean temTotal(Element coluna) {
+        Element cel = celula(coluna, "columnFooter");
+        for (Element e : elementos(cel)) if (e.getTagName().equals("textField") && conteudo(e).startsWith("$V{")) return true;
+        return false;
+    }
+
+    /**
+     * Depois de mexer numa tabela: cada célula cresce para caber o conteúdo; todas as células de uma linha ficam
+     * com a mesma altura (o JasperReports exige); a caixa da tabela acompanha a soma das colunas e das linhas.
+     */
+    public static void ajustarTabela(Element tabela) {
+        if (tabela == null || tabelaAvancada(tabela)) return;
+        for (String[] lt : LINHAS_TABELA) {
+            int h = -1;
+            for (Element c : colunas(tabela)) {
+                Element cel = celula(c, lt[0]);
+                if (cel == null) continue;
+                h = Math.max(h, num(cel, "height", 0));
+                for (Element e : elementos(cel)) { Element re = reportElement(e); h = Math.max(h, num(re, "y", 0) + num(re, "height", 0)); }
+                for (Element e : elementos(cel)) {
+                    Element re = reportElement(e);
+                    if (num(re, "x", 0) + num(re, "width", 0) > num(c, "width", 0)) c.setAttribute("width", "" + (num(re, "x", 0) + num(re, "width", 0)));
+                }
+            }
+            if (h < 0) continue;
+            for (Element c : colunas(tabela)) { Element cel = celula(c, lt[0]); if (cel != null) cel.setAttribute("height", "" + h); }
+        }
+        int w = 0, h = 0;
+        for (Element c : colunas(tabela)) w += num(c, "width", 0);
+        for (Object[] l : linhasDaTabela(tabela)) h += (Integer) l[1];
+        Element re = reportElement(tabela);
+        if (w > 0) re.setAttribute("width", "" + w);
+        if (num(re, "height", 0) < h) re.setAttribute("height", "" + h);
+    }
+
+    // ------------------------------------------------------------------ gráficos
+
+    /** Tipos de gráfico editáveis: tag, nome. */
+    public static final String[][] GRAFICOS = {{"pieChart", "Pizza"}, {"barChart", "Barras"}, {"stackedBarChart", "Barras empilhadas"},
+        {"lineChart", "Linhas"}, {"areaChart", "Área"}};
+
+    public static String nomeGrafico(String tag) {
+        for (String[] g : GRAFICOS) if (g[0].equals(tag)) return "Gráfico de " + g[1].toLowerCase();
+        return "Gráfico";
+    }
+
+    /** O elemento de dados do gráfico (categoryDataset, pieDataset…). */
+    public static Element dadosDoGrafico(Element g) {
+        for (Element c : filhos(g, null)) if (c.getTagName().endsWith("Dataset")) return c;
+        return null;
+    }
+
+    /** A série (categorySeries ou pieSeries); no pieDataset antigo, o próprio pieDataset. */
+    public static Element serieDoGrafico(Element g) {
+        Element d = dadosDoGrafico(g);
+        if (d == null) return null;
+        for (Element c : filhos(d, null)) if (c.getTagName().endsWith("Series")) return c;
+        return d.getTagName().equals("pieDataset") && filho(d, "keyExpression") != null ? d : null;
+    }
+
+    /** Quantas séries o gráfico tem (o painel edita a primeira). */
+    public static int seriesDoGrafico(Element g) {
+        int n = 0;
+        for (Element c : filhos(dadosDoGrafico(g), null)) if (c.getTagName().endsWith("Series")) n++;
+        return n;
+    }
+
+    /** Expressão do gráfico: "titulo", "serie", "categoria" (ou chave, na pizza) e "valor". */
+    public static String expressaoDoGrafico(Element g, String qual) {
+        if (qual.equals("titulo")) return expressao(filho(filho(g, "chart"), "chartTitle"), "titleExpression");
+        Element s = serieDoGrafico(g);
+        return s == null ? "" : expressao(s, tagDoGrafico(g, qual));
+    }
+
+    private static String tagDoGrafico(Element g, String qual) {
+        switch (qual) {
+            case "serie": return "seriesExpression";
+            case "categoria": return g.getTagName().equals("pieChart") ? "keyExpression" : "categoryExpression";
+            default: return "valueExpression";
+        }
+    }
+
+    private static final List<String> ORDEM_SERIE = List.of("seriesExpression", "categoryExpression", "keyExpression", "valueExpression",
+        "labelExpression", "itemHyperlink", "sectionHyperlink");
+
+    public void definirExpressaoDoGrafico(Element g, String qual, String valor) {
+        antesDeAlterar("grafico" + qual + System.identityHashCode(g));
+        if (qual.equals("titulo")) {
+            Element ch = filho(g, "chart"), t = filho(ch, "chartTitle");
+            if (t == null) { t = criar("chartTitle"); inserirOrdenado(ch, t, List.of("reportElement", "box", "chartTitle", "chartSubtitle", "chartLegend")); }
+            textoFilho(t, "titleExpression", valor, List.of("font", "titleExpression"));
+        } else {
+            Element s = serieDoGrafico(g);
+            if (s == null) {
+                Element d = dadosDoGrafico(g);
+                s = criar(g.getTagName().equals("pieChart") ? "pieSeries" : "categorySeries");
+                d.appendChild(s);
+            }
+            if (qual.equals("serie") && g.getTagName().equals("pieChart")) return;
+            textoFilho(s, tagDoGrafico(g, qual), valor, ORDEM_SERIE);
+        }
+        alterado();
+    }
+
+    /** Preenche o gráfico novo: título, dados (série, categoria e valor) e o plot; momento de avaliar conforme a seção. */
+    private void montarGrafico(Element g, Element container, String conjunto) {
+        Element ch = filho(g, "chart");
+        Element t = criar("chartTitle");
+        t.appendChild(expressaoNova("titleExpression", "\"" + nomeGrafico(g.getTagName()) + "\""));
+        ch.appendChild(t);
+        ch.appendChild(criar("chartSubtitle"));
+        ch.appendChild(criar("chartLegend"));
+        Element ds = conjunto == null ? null : conjunto(conjunto);
+        Element dados = criar(g.getTagName().equals("pieChart") ? "pieDataset" : "categoryDataset");
+        Element d = criar("dataset");
+        // seção do gráfico: no título e nos cabeçalhos, só no fim do relatório os dados estão completos
+        String secao = secaoDe(container);
+        Element grupo = null;
+        for (Node n = container; n instanceof Element; n = n.getParentNode())
+            if (((Element) n).getTagName().equals("group")) grupo = (Element) n;
+        if (grupo != null && secao.equals("groupFooter")) {
+            d.setAttribute("resetType", "Group"); d.setAttribute("resetGroup", grupo.getAttribute("name"));
+            ch.setAttribute("evaluationTime", "Group"); ch.setAttribute("evaluationGroup", grupo.getAttribute("name"));
+        } else if (!secao.matches("summary|detail") && ds == null) ch.setAttribute("evaluationTime", "Report");
+        dados.appendChild(d);
+        if (ds != null) {
+            Element run = criar("datasetRun");
+            run.setAttribute("subDataset", ds.getAttribute("name"));
+            run.setAttribute("uuid", java.util.UUID.randomUUID().toString());
+            run.appendChild(expressaoNova("connectionExpression", "$P{REPORT_CONNECTION}"));
+            d.appendChild(run);
+        }
+        List<Element> campos = filhos(ds == null ? raiz() : ds, "field");
+        String cat = null, val = null;
+        for (Element f : campos) {
+            String c = f.getAttribute("class").isEmpty() ? "java.lang.String" : f.getAttribute("class");
+            if (cat == null && c.equals("java.lang.String")) cat = "$F{" + f.getAttribute("name") + "}";
+            if (val == null && c.matches(".*(BigDecimal|Double|Float)")) val = "$F{" + f.getAttribute("name") + "}";
+        }
+        // valor: de preferência um campo com decimais (valor, preço); senão, um inteiro (quantidade)
+        if (val == null) for (Element f : campos) if (val == null && f.getAttribute("class").matches(".*(Integer|Long|Short)")) val = "$F{" + f.getAttribute("name") + "}";
+        if (cat == null) cat = "\"Categoria\"";
+        if (val == null) val = "1";
+        Element s = criar(g.getTagName().equals("pieChart") ? "pieSeries" : "categorySeries");
+        if (!g.getTagName().equals("pieChart")) s.appendChild(expressaoNova("seriesExpression", "\"Total\""));
+        s.appendChild(expressaoNova(g.getTagName().equals("pieChart") ? "keyExpression" : "categoryExpression", cat));
+        s.appendChild(expressaoNova("valueExpression", val));
+        dados.appendChild(s);
+        g.appendChild(dados);
+        g.appendChild(plotNovo(g.getTagName()));
+    }
+
+    private Element plotNovo(String tag) {
+        String nome = tag.equals("pieChart") ? "piePlot" : tag.endsWith("BarChart") || tag.equals("barChart") ? "barPlot"
+            : tag.equals("lineChart") ? "linePlot" : "areaPlot";
+        Element p = criar(nome);
+        p.appendChild(criar("plot"));
+        if (nome.equals("barPlot") || nome.equals("piePlot")) p.appendChild(criar("itemLabel"));
+        return p;
+    }
+
+    /** Troca o tipo do gráfico mantendo título, posição, dados e expressões. Devolve o elemento novo. */
+    public Element mudarTipoGrafico(Element g, String tag) {
+        if (g.getTagName().equals(tag)) return g;
+        antesDeAlterar(null);
+        String cat = expressaoDoGrafico(g, "categoria"), val = expressaoDoGrafico(g, "valor"), ser = expressaoDoGrafico(g, "serie");
+        Element novo = criar(tag);
+        Element ch = filho(g, "chart");
+        novo.appendChild(ch);
+        Element dadosVelhos = dadosDoGrafico(g);
+        Element dados = criar(tag.equals("pieChart") ? "pieDataset" : "categoryDataset");
+        Element d = filho(dadosVelhos, "dataset");
+        if (d != null) dados.appendChild(d);
+        if (tag.equals("pieChart") || dadosVelhos.getTagName().equals("pieDataset") || !dadosVelhos.getTagName().equals("categoryDataset")) {
+            Element s = criar(tag.equals("pieChart") ? "pieSeries" : "categorySeries");
+            if (!tag.equals("pieChart")) s.appendChild(expressaoNova("seriesExpression", ser.isEmpty() ? "\"Total\"" : ser));
+            s.appendChild(expressaoNova(tag.equals("pieChart") ? "keyExpression" : "categoryExpression", cat.isEmpty() ? "\"Categoria\"" : cat));
+            s.appendChild(expressaoNova("valueExpression", val.isEmpty() ? "1" : val));
+            dados.appendChild(s);
+        } else {
+            // de categorias para categorias: as séries vão como estão
+            for (Element c : filhos(dadosVelhos, null)) if (!c.getTagName().equals("dataset")) dados.appendChild(c);
+        }
+        novo.appendChild(dados);
+        novo.appendChild(plotNovo(tag));
+        g.getParentNode().replaceChild(novo, g);
+        alterado();
+        return novo;
+    }
+
+    public static boolean legendaDoGrafico(Element g) { return !"false".equals(filho(g, "chart").getAttribute("isShowLegend")); }
+
+    public void definirLegendaDoGrafico(Element g, boolean mostrar) {
+        antesDeAlterar(null);
+        Element ch = filho(g, "chart");
+        if (mostrar) ch.removeAttribute("isShowLegend"); else ch.setAttribute("isShowLegend", "false");
+        alterado();
+    }
+
+    /** Momento de avaliar o gráfico (Now, Report, Page, Group), com o grupo quando for o caso. */
+    public void definirAvaliacaoDoGrafico(Element g, String quando, String grupo) {
+        antesDeAlterar(null);
+        Element ch = filho(g, "chart");
+        if (quando == null || quando.equals("Now")) ch.removeAttribute("evaluationTime"); else ch.setAttribute("evaluationTime", quando);
+        if ("Group".equals(quando) && grupo != null) ch.setAttribute("evaluationGroup", grupo); else ch.removeAttribute("evaluationGroup");
         alterado();
     }
 
@@ -1677,6 +2263,13 @@ public class Relatorio {
                     for (Element sd : filhos(raiz, "subDataset")) if (sd.getAttribute("name").equals(nome)) return sd;
                 }
             }
+            if (local.endsWith("Dataset")) {   // gráfico: <categoryDataset><dataset><datasetRun subDataset=…/></dataset> <categorySeries>…
+                Element d = filho(e, "dataset"), run = filho(d, "datasetRun");
+                if (run != null && filhoAnterior != d) {
+                    String nome = run.getAttribute("subDataset");
+                    for (Element sd : filhos(raiz, "subDataset")) if (sd.getAttribute("name").equals(nome)) return sd;
+                }
+            }
         }
         return raiz;
     }
@@ -1715,6 +2308,22 @@ public class Relatorio {
                 case "codeExpression": tipo = "java.lang.String"; onde = descricao((Element) pai.getParentNode()) + " · conteúdo"; pai = (Element) pai.getParentNode(); break;
                 case "imageExpression": onde = descricao(pai) + " · arquivo"; break;
                 case "subreportExpression": onde = descricao(pai) + " · arquivo"; break;
+                case "categoryExpression": case "seriesExpression": case "keyExpression":
+                case "valueExpression": case "labelExpression": case "titleExpression": case "subtitleExpression": {
+                    Element g = pai;
+                    while (g != null && reportElement(g) == null && g.getParentNode() instanceof Element) g = (Element) g.getParentNode();
+                    if (g != null && tipo(g).equals("chart")) {
+                        tipo = local.equals("valueExpression") ? "java.lang.Number" : local.matches("labelExpression|titleExpression|subtitleExpression")
+                            ? "java.lang.String" : "java.lang.Comparable";
+                        String[][] nomes = {{"categoryExpression", "categoria"}, {"seriesExpression", "série"}, {"keyExpression", "fatia"},
+                            {"valueExpression", "valor"}, {"labelExpression", "rótulo"}, {"titleExpression", "título"}, {"subtitleExpression", "subtítulo"}};
+                        String nome = local;
+                        for (String[] n : nomes) if (n[0].equals(local)) nome = n[1];
+                        l.add(new Expressao(e, g, descricao(g) + " · " + nome, tipo));
+                        continue;
+                    }
+                    onde = descricao(pai) + " · " + local; break;
+                }
                 default: onde = descricao(pai) + " · " + local;
             }
             if (local.equals("filterExpression")) tipo = "java.lang.Boolean";

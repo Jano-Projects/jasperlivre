@@ -83,13 +83,25 @@ A lista é um `componentElement` com `jr:list`: um `datasetRun` (conjunto, parâ
 Renomear um item de um conjunto troca só os textos cujo conjunto (`datasetDe`) é o mesmo, e atualiza `datasetParameter@name`,
 `returnValue@fromVariable`/`toVariable` e `datasetRun@subDataset`.
 
+## Tabelas e gráficos
+
+A tabela é um `componentElement` com `jr:table`: um `datasetRun` (como a lista) e colunas (`jr:column`, com `width`) cujas células
+(`tableHeader`, `columnHeader`, `detailCell`, `columnFooter`, `tableFooter`) têm altura e elementos. `Relatorio.celulas` calcula a posição de cada célula
+(linhas na ordem de impressão, colunas da esquerda para a direita); o designer usa isso para desenhar, achar o container num clique e
+coletar os elementos das células. `ajustarTabela` mantém a regra do JasperReports: todas as células de uma linha com a mesma altura.
+Tabelas com `columnGroup` ou linhas de grupo não são reorganizadas pelo editor.
+
+Os gráficos guardam o `reportElement` dentro de `<chart>` (`Relatorio.reportElement` procura nos dois lugares). Os dados ficam em
+`categoryDataset`/`pieDataset` (com um `dataset` que pode ter `datasetRun`) e numa série (`categorySeries`/`pieSeries`); `datasetDe` reconhece esse
+`datasetRun`, então a conferência e o assistente usam o conjunto certo. Trocar o tipo recria o elemento com o mesmo `chart`, os mesmos dados e um plot novo.
+
 ## A prévia real: `Previa`
 
 Como a compilação, roda numa **JVM separada** com a versão escolhida no classpath (modo `--prever`), com o diretório de trabalho na pasta do relatório
 (caminhos relativos de imagens e sub-relatórios). Tudo por reflexão: o JasperLivre continua sem depender do JasperReports para compilar.
 
 1. A cópia do `.jrxml` é ajustada só para a prévia: imagens com `onErrorType="Icon"` e expressões de sub-relatório passando por
-   `Previa.subrelatorio(...)`, que devolve `null` (sub-relatório em branco, com aviso) quando o arquivo não existe. Listas cujo conjunto
+   `Previa.subrelatorio(...)`, que devolve `null` (sub-relatório em branco, com aviso) quando o arquivo não existe. Listas, tabelas e gráficos cujo conjunto
    tem consulta recebem `Previa.linhasDeExemplo(3)` no lugar da conexão.
 2. A fonte de dados é um `JRDataSource` criado com `java.lang.reflect.Proxy`: cada valor do CSV (ou de exemplo) é convertido para a classe do campo.
 3. `JasperFillManager.fillReport`, `JasperExportManager.exportReportToPdfFile` e `JasperPrintManager.printPageToImage` (zoom 2) geram o PDF e um PNG por página.

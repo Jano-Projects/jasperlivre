@@ -1,5 +1,33 @@
 # Histórico de versões
 
+## 0.8.0 — 2026-12-02
+
+### Tabelas
+- Nova ferramenta **Tabela** na paleta: colunas com título, linhas vindas de um conjunto de dados e totais no rodapé. Ao criar, já vem uma coluna por campo do conjunto (números alinhados à direita, valores com `#,##0.00`).
+- Propriedades da tabela: conjunto de dados, de onde vêm as linhas, parâmetros passados e valores devolvidos (como na lista); para cada coluna, **título, conteúdo (com o assistente *fx*), largura, total, mover e remover**; **+ Coluna** a partir de um campo ou de uma expressão.
+- **Linhas da tabela**: ligar ou desligar o cabeçalho da tabela, o cabeçalho das colunas, o rodapé das colunas e o rodapé da tabela, e a altura de cada uma.
+- **Total da coluna**: cria a variável de soma no conjunto e o campo no rodapé das colunas.
+- As células são editáveis na folha: clique no texto de uma célula para mudar fonte, formato e alinhamento; crie ou arraste elementos para dentro delas. A célula cresce para caber o conteúdo e **a linha inteira acompanha** (o JasperReports exige a mesma altura em todas as células de uma linha). Redimensionar a caixa da tabela redistribui as colunas.
+- Tabelas com grupos de colunas aparecem na folha e são conferidas, mas a estrutura delas é editada na aba XML.
+
+### Gráficos
+- Nova ferramenta **Gráfico**: **pizza, barras, barras empilhadas, linhas e área**, desenhados na folha com o tipo escolhido. Antes, gráficos existentes nem apareciam no designer.
+- Propriedades: **tipo** (a troca mantém título, posição e dados), **título**, **categoria** (ou fatias), **série**, **valor**, **legenda** e **quando desenhar** (na hora, no fim do relatório, da página ou de um grupo).
+- **Dados do gráfico**: os do relatório ou um conjunto de dados, com parâmetros passados.
+- O gráfico novo já vem com um campo de texto como categoria e um valor numérico; num rodapé de grupo, soma o grupo; no título ou num cabeçalho, é desenhado no fim do relatório.
+
+### Conferência
+- Expressões de gráficos conferidas com o tipo certo: valor precisa ser número, categoria e série precisam ser comparáveis; o erro aponta o gráfico.
+- Regras de tabela do JasperReports: elemento que passa da altura da célula ou da largura da coluna, células de uma linha com alturas diferentes, tabela sem colunas.
+
+### Prévia real
+- Tabelas e gráficos com conjunto de dados próprio recebem 3 linhas de exemplo; gráficos com os dados do relatório usam os dados da prévia (exemplo ou CSV).
+
+### Testes
+- Testes do modelo para tabelas (colunas, linhas, totais, alturas, redimensionar) e gráficos (criar, trocar o tipo, conjunto de dados, conferência); o relatório com tabela e gráficos é compilado, conferido e gerado na prévia real.
+- O JasperReports recusa o elemento fora da célula da tabela, como a conferência.
+- Teste da interface com a tabela e os cinco tipos de gráfico.
+
 ## 0.7.0 — 2026-12-02
 
 ### Listas e conjuntos de dados

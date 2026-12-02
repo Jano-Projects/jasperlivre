@@ -320,6 +320,8 @@ public class PainelPropriedades extends JPanel {
                 dica("Arraste elementos para dentro da moldura para movê-los juntos. A moldura cresce para caber o que está dentro.");
                 break;
             case "list": lista(rel, el); break;
+            case "table": tabela(rel, el); break;
+            case "chart": grafico(rel, el); break;
             default: break;
         }
         if (tipo.equals("subreport")) subrelatorio(rel, el);
@@ -510,15 +512,28 @@ public class PainelPropriedades extends JPanel {
     private void lista(Relatorio rel, Element el) {
         secao("Lista");
         dica("Repete o que está dentro dela para cada linha de um conjunto de dados. Os campos de dentro usam os campos desse conjunto.");
+        conjuntoDeDados(rel, el, false);
+        itemDaLista(rel, el);
+    }
+
+    private static final String PRINCIPAL = "(dados do relatório)";
+
+    /**
+     * Conjunto de dados de lista, tabela ou gráfico: qual conjunto, de onde vêm as linhas, parâmetros passados e
+     * valores devolvidos. No gráfico, "dados do relatório" usa a consulta principal.
+     */
+    private void conjuntoDeDados(Relatorio rel, Element el, boolean permitePrincipal) {
         Element run = execucao(el);
-        String atual = run == null ? "" : run.getAttribute("subDataset");
+        String atual = run == null ? (permitePrincipal ? PRINCIPAL : "") : run.getAttribute("subDataset");
         JComboBox<String> ds = new JComboBox<>();
+        if (permitePrincipal) ds.addItem(PRINCIPAL);
         for (Element c : rel.conjuntos()) ds.addItem(c.getAttribute("name"));
         ds.addItem("+ Novo conjunto…");
         ds.setSelectedItem(atual);
         ds.addActionListener(e -> {
             String v = (String) ds.getSelectedItem();
             if (v == null || v.equals(atual)) return;
+            if (v.equals(PRINCIPAL)) { aplicar(() -> rel.definirConjuntoDaLista(el, null)); atualizar(); return; }
             if (v.startsWith("+ ")) {
                 String nome = JOptionPane.showInputDialog(this, "Nome do novo conjunto de dados:", "Conjunto" + (rel.conjuntos().size() + 1));
                 if (nome == null || !nome.trim().matches("[A-Za-z_][A-Za-z0-9_]*") || rel.conjunto(nome.trim()) != null) { atualizar(); return; }
@@ -527,6 +542,7 @@ public class PainelPropriedades extends JPanel {
             atualizar();
         });
         campo("Conjunto de dados", ds, "Os conjuntos ficam na aba Dados, em \"Conjuntos de dados\": lá você define a consulta e os campos.");
+        if (run == null) return;
 
         String[][] origens = {{"conexao", "Consulta do conjunto (conexão do relatório)"}, {"expressao", "Expressão (fonte de dados pronta)"}, {"nenhum", "Nenhuma"}};
         String origem = origemDaLista(el);
@@ -616,6 +632,9 @@ public class PainelPropriedades extends JPanel {
         br.add(maisR); br.add(menosR);
         largo(br);
 
+    }
+
+    private void itemDaLista(Relatorio rel, Element el) {
         Element in = interior(el);
         boolean horizontal = "Horizontal".equals(componente(el).getAttribute("printOrder"));
         JCheckBox hz = new JCheckBox("Repetir na horizontal (lado a lado)", horizontal);
@@ -631,6 +650,159 @@ public class PainelPropriedades extends JPanel {
         campo("Tamanho de cada item (mm)", item, "Cada linha do conjunto imprime um item deste tamanho. Na horizontal, os itens ficam lado a lado até a largura da lista.");
         hz.addActionListener(e -> aplicar(() -> rel.definirItemDaLista(el, num(interior(el), "height", 1), num(interior(el), "width", 0), hz.isSelected())));
         largo(hz);
+    }
+
+    /** Tabela: conjunto de dados, colunas (título, conteúdo, largura, total) e as linhas (cabeçalho, rodapé…). */
+    private void tabela(Relatorio rel, Element el) {
+        secao("Tabela");
+        if (tabelaAvancada(el)) { dica("Esta tabela tem grupos de colunas ou linhas de grupo: edite a estrutura na aba XML. Os elementos das células continuam editáveis na folha."); }
+        else dica("Cada linha do conjunto de dados vira uma linha da tabela. Clique numa célula da folha para editar o texto dela; crie elementos dentro das células com a paleta.");
+        conjuntoDeDados(rel, el, false);
+        if (tabelaAvancada(el)) return;
+
+        secao("Colunas");
+        java.util.List<Element> cols = colunas(el);
+        Element conj = rel.conjunto(execucao(el) == null ? "" : execucao(el).getAttribute("subDataset"));
+        for (int i = 0; i < cols.size(); i++) {
+            Element c = cols.get(i);
+            JPanel p = new JPanel(new GridBagLayout());
+            p.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Tema.linha()), new EmptyBorder(4, 0, 6, 0)));
+            GridBagConstraints g = new GridBagConstraints();
+            g.gridx = 0; g.gridy = 0; g.weightx = 1; g.fill = GridBagConstraints.HORIZONTAL; g.insets = new Insets(1, 0, 1, 0);
+            JTextField titulo = new JTextField(tituloDaColuna(c));
+            titulo.setToolTipText("Título da coluna (no cabeçalho das colunas)");
+            aoConfirmar(titulo, () -> aplicar(() -> rel.definirTituloColuna(c, titulo.getText())));
+            JLabel n = rotuloPequeno((i + 1) + ".");
+            JPanel l1 = new JPanel(new BorderLayout(4, 0)); l1.add(n, BorderLayout.WEST); l1.add(titulo);
+            p.add(l1, g);
+            JTextField expr = new JTextField(conteudoDaColuna(c));
+            expr.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
+            expr.setToolTipText("Conteúdo da coluna (expressão do campo no detalhe)");
+            aoConfirmar(expr, () -> aplicar(() -> rel.definirConteudoColuna(c, expr.getText().trim())));
+            JButton fx = new JButton(Icones.de("expressao", 14));
+            fx.setToolTipText("Assistente de expressões");
+            fx.addActionListener(e -> {
+                String novo = DialogoExpressao.editar(this, rel, conj, "Conteúdo da coluna " + tituloDaColuna(c), expr.getText(), null);
+                if (novo != null) aplicar(() -> rel.definirConteudoColuna(c, novo));
+                atualizar();
+            });
+            JPanel l2 = new JPanel(new BorderLayout(4, 0)); l2.add(expr); l2.add(fx, BorderLayout.EAST);
+            g.gridy = 1; p.add(l2, g);
+            JPanel l3 = new JPanel(new BorderLayout(4, 0));
+            JSpinner larg = mm(num(c, "width", 1), 1, 3000, v -> aplicar(() -> rel.definirLarguraColuna(el, c, pt(v))));
+            larg.setToolTipText("Largura da coluna (mm)");
+            JPanel bts = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
+            JCheckBox tot = new JCheckBox("Total", temTotal(c));
+            tot.setToolTipText("Soma da coluna no rodapé das colunas");
+            tot.addActionListener(e -> { aplicar(() -> rel.definirTotalColuna(el, c, tot.isSelected())); atualizar(); });
+            JButton esq = new JButton("◀"), dir = new JButton("▶"), rem = new JButton("✕");
+            esq.setToolTipText("Mover para a esquerda"); dir.setToolTipText("Mover para a direita"); rem.setToolTipText("Remover a coluna");
+            esq.setEnabled(i > 0); dir.setEnabled(i < cols.size() - 1); rem.setEnabled(cols.size() > 1);
+            for (JButton b : new JButton[]{esq, dir, rem}) b.setMargin(new Insets(1, 4, 1, 4));
+            esq.addActionListener(e -> { aplicar(() -> rel.moverColuna(el, c, -1)); atualizar(); });
+            dir.addActionListener(e -> { aplicar(() -> rel.moverColuna(el, c, 1)); atualizar(); });
+            rem.addActionListener(e -> {
+                if (JOptionPane.showConfirmDialog(this, "Remover a coluna " + tituloDaColuna(c) + "?", "Remover coluna", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
+                aplicar(() -> rel.removerColuna(el, c)); atualizar();
+            });
+            bts.add(tot); bts.add(esq); bts.add(dir); bts.add(rem);
+            l3.add(larg); l3.add(bts, BorderLayout.EAST);
+            g.gridy = 2; p.add(l3, g);
+            largo(p);
+        }
+        JButton mais = new JButton("+ Coluna…");
+        mais.addActionListener(e -> {
+            java.util.List<String> opcoes = new java.util.ArrayList<>();
+            if (conj != null) for (Element f : filhos(conj, "field")) opcoes.add(f.getAttribute("name"));
+            opcoes.add("(expressão…)");
+            Object esc = JOptionPane.showInputDialog(this, "Campo da coluna nova:", "Nova coluna", JOptionPane.PLAIN_MESSAGE, null, opcoes.toArray(), opcoes.get(0));
+            if (esc == null) return;
+            String nome = esc.toString(), expr, classe = null;
+            if (nome.startsWith("(")) {
+                expr = DialogoExpressao.editar(this, rel, conj, "Conteúdo da coluna nova", "", null);
+                if (expr == null) return;
+                nome = "Coluna " + (cols.size() + 1);
+            } else {
+                expr = "$F{" + nome + "}";
+                for (Element f : filhos(conj, "field")) if (f.getAttribute("name").equals(esc.toString())) classe = f.getAttribute("class");
+            }
+            String t = nome, x = expr, cl = classe;
+            aplicar(() -> rel.novaColuna(el, t, x, 80, cl));
+            atualizar();
+        });
+        largo(mais);
+
+        secao("Linhas da tabela");
+        java.util.Map<String, Integer> alturas = new java.util.HashMap<>();
+        for (Object[] l : linhasDaTabela(el)) alturas.put((String) l[0], (Integer) l[1]);
+        for (String[] lt : LINHAS_TABELA) {
+            boolean tem = alturas.containsKey(lt[0]);
+            JPanel p = new JPanel(new BorderLayout(6, 0));
+            JCheckBox cb = new JCheckBox(lt[1], tem);
+            cb.setEnabled(!lt[0].equals("detailCell"));
+            cb.addActionListener(e -> { aplicar(() -> rel.definirLinhaDaTabela(el, lt[0], cb.isSelected())); atualizar(); });
+            p.add(cb);
+            if (tem) {
+                JSpinner h = mm(alturas.get(lt[0]), 0, 2000, v -> aplicar(() -> rel.definirAlturaLinha(el, lt[0], pt(v))));
+                h.setPreferredSize(new Dimension(72, h.getPreferredSize().height));
+                h.setToolTipText("Altura da linha (mm)");
+                p.add(h, BorderLayout.EAST);
+            }
+            largo(p);
+        }
+    }
+
+    /** Gráfico: tipo, título, dados (conjunto ou relatório), categoria, série, valor, legenda e quando é desenhado. */
+    private void grafico(Relatorio rel, Element el) {
+        secao("Gráfico");
+        JComboBox<String> tipoG = new JComboBox<>();
+        for (String[] g : GRAFICOS) tipoG.addItem(g[1]);
+        String tag = el.getTagName();
+        boolean conhecido = false;
+        for (int i = 0; i < GRAFICOS.length; i++) if (GRAFICOS[i][0].equals(tag)) { tipoG.setSelectedIndex(i); conhecido = true; }
+        if (!conhecido) { tipoG.addItem("Outro (" + tag + ")"); tipoG.setSelectedIndex(GRAFICOS.length); tipoG.setEnabled(false); }
+        tipoG.addActionListener(e -> {
+            int i = tipoG.getSelectedIndex();
+            if (i < 0 || i >= GRAFICOS.length || GRAFICOS[i][0].equals(el.getTagName())) return;
+            Element[] novo = new Element[1];
+            aplicar(() -> novo[0] = rel.mudarTipoGrafico(el, GRAFICOS[i][0]));
+            d.selecionar(novo[0]);
+        });
+        campo("Tipo", tipoG, "Pizza mostra a parte de cada categoria no total; barras, linhas e área comparam valores por categoria.");
+        if (!conhecido) { dica("Este tipo de gráfico é editado na aba XML."); return; }
+        expressaoComAssistente("Título", expressaoDoGrafico(el, "titulo"), v -> rel.definirExpressaoDoGrafico(el, "titulo", v),
+            "Título do gráfico", "Texto entre aspas, ou uma expressão (ex.: \"Vendas de \" + $P{ANO}).", "java.lang.String");
+
+        secao("Dados do gráfico");
+        conjuntoDeDados(rel, el, true);
+        boolean pizza = tag.equals("pieChart");
+        Element salvo = contexto;
+        contexto = filho(filho(dadosDoGrafico(el), "dataset"), "datasetRun") != null ? serieDoGrafico(el) : el;
+        if (contexto == null) contexto = el;
+        expressaoComAssistente(pizza ? "Fatias (categoria)" : "Categoria (eixo horizontal)", expressaoDoGrafico(el, "categoria"),
+            v -> rel.definirExpressaoDoGrafico(el, "categoria", v), "Categoria do gráfico",
+            "Agrupa os valores: uma " + (pizza ? "fatia" : "barra ou ponto") + " para cada valor diferente (ex.: $F{CLIENTE}).", "java.lang.Comparable");
+        if (!pizza) expressaoComAssistente("Série (legenda)", expressaoDoGrafico(el, "serie"), v -> rel.definirExpressaoDoGrafico(el, "serie", v),
+            "Série do gráfico", "Nome da série na legenda (ex.: \"Total\"), ou um campo para uma série por valor (ex.: $F{ANO}).", "java.lang.Comparable");
+        expressaoComAssistente("Valor", expressaoDoGrafico(el, "valor"), v -> rel.definirExpressaoDoGrafico(el, "valor", v),
+            "Valor do gráfico", "Número somado em cada categoria (ex.: $F{VALOR}).", "java.lang.Number");
+        contexto = salvo;
+        if (seriesDoGrafico(el) > 1) dica("O gráfico tem " + seriesDoGrafico(el) + " séries: aqui aparece a primeira; as outras, na aba XML.");
+
+        secao("Exibição");
+        largo(caixa("Mostrar a legenda", legendaDoGrafico(el), v -> rel.definirLegendaDoGrafico(el, v)));
+        Element ch = filho(el, "chart");
+        String quando = ch.getAttribute("evaluationTime").isEmpty() ? "Now" : ch.getAttribute("evaluationTime");
+        java.util.List<String[]> ops = new java.util.ArrayList<>();
+        ops.add(new String[]{"Now|", "Na hora (detalhe, resumo)"});
+        ops.add(new String[]{"Report|", "No fim do relatório (título, cabeçalhos)"});
+        ops.add(new String[]{"Page|", "No fim da página"});
+        for (Element g : rel.grupos()) ops.add(new String[]{"Group|" + g.getAttribute("name"), "No fim do grupo " + g.getAttribute("name")});
+        String atualQ = quando + "|" + (quando.equals("Group") ? ch.getAttribute("evaluationGroup") : "");
+        campo("Desenhar", combo(ops.toArray(new String[0][]), atualQ, v -> {
+            String[] p = v.split("\\|", -1);
+            rel.definirAvaliacaoDoGrafico(el, p[0], p[1].isEmpty() ? null : p[1]);
+        }), "Gráfico no título ou num cabeçalho precisa ser desenhado no fim, quando todos os dados já foram lidos.");
     }
 
     private static String html(String s) { return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"); }
@@ -801,6 +973,8 @@ public class PainelPropriedades extends JPanel {
             case "barcode": return "codigobarras";
             case "qrcode": return "qrcode";
             case "list": return "lista";
+            case "table": return "tabela";
+            case "chart": return "grafico";
             default: return "retangulo";
         }
     }

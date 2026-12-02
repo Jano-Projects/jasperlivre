@@ -51,6 +51,7 @@ funcionou e anote o que não funcionou.
 - [ ] Comparar com… uma versão anterior do mesmo relatório (`.jrxml` e `.jasper`) e salvar o relatório HTML.
 - [ ] Criar um grupo com subtotal e uma variável de total; compilar e imprimir pelo sistema.
 - [ ] Criar uma lista com um conjunto de dados (consulta com um parâmetro passado pela lista), campos dentro dela e um valor devolvido; conferir (F8), compilar e imprimir pelo sistema.
+- [ ] Criar uma tabela de itens com total numa coluna e um gráfico (pizza e barras) no resumo; ver na prévia real (F6), compilar e imprimir pelo sistema.
 - [ ] Abrir um `.jasper` e conferir o `.jrxml` recuperado.
 - [ ] Trocar para paisagem em *Relatório › Configurar página* e conferir a prévia (F5).
 - [ ] Salvar (Ctrl+S): o `.jasper` é gerado ao lado do `.jrxml`.

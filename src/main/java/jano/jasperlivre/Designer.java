@@ -214,6 +214,11 @@ public class Designer extends JComponent {
     private void coletar(Element container, int ox, int oy, List<Object[]> l) {
         for (Element el : elementos(container)) {
             l.add(new Object[]{el, ox, oy});
+            if (tipo(el).equals("table")) {
+                Element re = reportElement(el);
+                for (Object[] c : celulas(el))
+                    coletar((Element) c[0], ox + num(re, "x", 0) + (Integer) c[1], oy + num(re, "y", 0) + (Integer) c[2], l);
+            }
             if (ehContainer(el)) {
                 Element re = reportElement(el);
                 coletar(interior(el), ox + num(re, "x", 0), oy + num(re, "y", 0), l);
@@ -234,6 +239,12 @@ public class Designer extends JComponent {
 
     /** Origem absoluta do interior de um container (banda ou moldura). */
     private int[] origemDoContainer(Element c) {
+        if (ehCelula(c)) {
+            Element t = tabelaDaCelula(c);
+            int[] o = origem(t), p = posicaoDaCelula(c);
+            Element re = reportElement(t);
+            return new int[]{o[0] + num(re, "x", 0) + p[0], o[1] + num(re, "y", 0) + p[1]};
+        }
         c = donoDoInterior(c);
         if (c.getTagName().equals("band")) return new int[]{rel.margem("left"), topoDaBanda(c)};
         int[] o = origem(c);
@@ -249,6 +260,14 @@ public class Designer extends JComponent {
         List<Object[]> al = alvos();
         for (int i = al.size() - 1; i >= 0; i--) {
             Element el = (Element) al.get(i)[0];
+            if (tipo(el).equals("table") && el != ignorar && (ignorar == null || !contem(ignorar, el))) {
+                Element re = reportElement(el);
+                double tx = (Integer) al.get(i)[1] + num(re, "x", 0), ty = (Integer) al.get(i)[2] + num(re, "y", 0);
+                for (Object[] c : celulas(el))
+                    if (px >= tx + (Integer) c[1] && px < tx + (Integer) c[1] + (Integer) c[3] && py >= ty + (Integer) c[2] && py < ty + (Integer) c[2] + (Integer) c[4])
+                        return (Element) c[0];
+                continue;
+            }
             if (!ehContainer(el) || el == ignorar || (ignorar != null && contem(ignorar, el))) continue;
             Element re = reportElement(el);
             double x = (Integer) al.get(i)[1] + num(re, "x", 0), y = (Integer) al.get(i)[2] + num(re, "y", 0);
@@ -581,6 +600,8 @@ public class Designer extends JComponent {
             case "imagem": return new Object[]{"image", 100, 60, "\"logo.png\""};
             case "moldura": return new Object[]{"frame", 220, 60, null};
             case "lista": return new Object[]{"list", 300, 20, null};
+            case "tabela": return new Object[]{"table", 400, 38, null};
+            case "grafico": return new Object[]{"barChart", 260, 160, null};
             case "subrelatorio": return new Object[]{"subreport", 300, 50, "\"subrelatorio.jasper\""};
             case "quebra": return new Object[]{"break", 0, 1, null};
             case "codigobarras": return new Object[]{"barcode", 220, 40, "\"35261100000000000000550010000000011000000010\""};
@@ -596,7 +617,8 @@ public class Designer extends JComponent {
         if (m == null || container == null || px < 0 || px > rel.larguraPagina()) { Toolkit.getDefaultToolkit().beep(); return; }
         int[] o = origemDoContainer(container);
         boolean naBanda = container.getTagName().equals("band");
-        int largura = naBanda ? rel.larguraColuna() : num(reportElement(container), "width", 100);
+        int largura = naBanda ? rel.larguraColuna() : ehCelula(container) ? num((Element) container.getParentNode(), "width", 100)
+            : num(reportElement(container), "width", 100);
         int x = quebra ? 0 : Math.max(0, Math.min(encaixe(px - o[0]), largura - 10));
         int y = Math.max(0, encaixe(py - o[1]));
         int w = quebra ? rel.larguraColuna() : Math.max(10, Math.min((Integer) m[1], largura - x));
@@ -878,6 +900,8 @@ public class Designer extends JComponent {
         Rectangle r = new Rectangle(telaX(x), telaY(y), telaX(x + num(re, "width", 0)) - telaX(x), telaY(y + num(re, "height", 0)) - telaY(y));
         desenharElemento(g, el, r, true, linha);
         if (ehContainer(el)) for (Element c : elementosDentro(el)) desenharRecursivo(g, c, x, y, linha);
+        if (tipo(el).equals("table")) for (Object[] c : celulas(el))
+            for (Element f : elementos((Element) c[0])) desenharRecursivo(g, f, x + (Integer) c[1], y + (Integer) c[2], linha);
     }
 
     private static Color cor(String s, Color padrao) {
@@ -955,6 +979,8 @@ public class Designer extends JComponent {
                     }
                 }
                 break;
+            case "table": desenharTabela(g, el, r, modoPrevia); break;
+            case "chart": desenharGrafico(g, el, r); break;
             case "image": desenharImagem(g, el, r, modoPrevia); break;
             case "break": {
                 g.setColor(ERRO);
@@ -982,11 +1008,99 @@ public class Designer extends JComponent {
             }
         }
         if (temBorda(el)) { g.setColor(frente); g.draw(r); }
-        else if (!modoPrevia && !tipo.equals("line") && !tipo.equals("break") && !tipo.equals("frame") && !tipo.equals("list")) {
+        else if (!modoPrevia && !tipo.equals("line") && !tipo.equals("break") && !tipo.equals("frame") && !tipo.equals("list") && !tipo.equals("table")) {
             g.setColor(CONTORNO);
             g.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 1, new float[]{1, 2}, 0));
             g.draw(r); g.setStroke(new BasicStroke(1f));
         }
+    }
+
+    /** Tabela: as células (com a borda da célula), o cabeçalho sombreado e, no designer, o nome do conjunto. */
+    private void desenharTabela(Graphics2D g, Element el, Rectangle r, boolean modoPrevia) {
+        double esc = escala();
+        if (tabelaAvancada(el)) {
+            g.setColor(new Color(0xF1F4F8)); g.fill(r);
+            g.setColor(new Color(0x8FA3B8)); g.draw(r);
+            rotulo(g, r, "Tabela com grupos de colunas (edite na aba XML)", new Color(0x4A6078));
+            return;
+        }
+        for (Object[] c : celulas(el)) {
+            Element cel = (Element) c[0];
+            Rectangle rc = new Rectangle(r.x + (int) Math.round((Integer) c[1] * esc), r.y + (int) Math.round((Integer) c[2] * esc),
+                (int) Math.round((Integer) c[3] * esc), (int) Math.round((Integer) c[4] * esc));
+            String linha = cel.getTagName().substring(cel.getTagName().indexOf(':') + 1);
+            if (!modoPrevia && !linha.equals("detailCell")) { g.setColor(new Color(0xEEF2F7)); g.fill(rc); }
+            if (!modoPrevia && linha.equals("detailCell")) { g.setColor(new Color(0xF7FAF5)); g.fill(rc); }
+            Element box = filho(cel, "box");
+            boolean borda = box != null && (filho(box, "pen") != null || filho(box, "topPen") != null);
+            g.setColor(borda ? cor(filho(box, "pen") == null ? "" : filho(box, "pen").getAttribute("lineColor"), new Color(0xBFBFBF)) : new Color(0xD5DCE4));
+            g.draw(rc);
+        }
+        if (!modoPrevia) {
+            Element run = execucao(el);
+            g.setColor(new Color(0x4A6078));
+            g.setFont(getFont().deriveFont(Math.max(7f, 8.5f * (float) zoom)));
+            String t = "Tabela · " + (run == null ? "?" : run.getAttribute("subDataset"));
+            g.drawString(t, r.x + r.width - g.getFontMetrics().stringWidth(t) - 3, r.y - 3);
+            if (colunas(el).isEmpty()) rotulo(g, r, "Tabela sem colunas: use + Coluna nas propriedades", new Color(0x4A6078));
+        }
+    }
+
+    private static final Color[] CORES_GRAFICO = {new Color(0x4E79A7), new Color(0xF28E2B), new Color(0x59A14F), new Color(0xE15759), new Color(0x76B7B2)};
+
+    /** Gráfico: um desenho de exemplo do tipo escolhido, com o título. */
+    private void desenharGrafico(Graphics2D g, Element el, Rectangle r) {
+        g.setColor(Color.WHITE); g.fill(r);
+        Shape clip = g.getClip(); g.clip(r);
+        String titulo = expressaoDoGrafico(el, "titulo");
+        if (titulo.matches("\"[^\"]*\"")) titulo = titulo.substring(1, titulo.length() - 1);
+        g.setFont(getFont().deriveFont(Math.max(7f, 10f * (float) zoom)));
+        FontMetrics fm = g.getFontMetrics();
+        int topo = r.y + 4;
+        if (!titulo.isEmpty()) { g.setColor(Color.DARK_GRAY); g.drawString(titulo, r.x + (r.width - fm.stringWidth(titulo)) / 2, topo + fm.getAscent()); topo += fm.getHeight() + 2; }
+        Rectangle a = new Rectangle(r.x + 8, topo + 2, r.width - 16, r.y + r.height - topo - 8);
+        if (a.width > 6 && a.height > 6) {
+            Object aa = g.getRenderingHint(RenderingHints.KEY_ANTIALIASING);
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            double[] v = {0.45, 0.8, 0.6, 0.95};
+            switch (el.getTagName()) {
+                case "pieChart": {
+                    int d = Math.min(a.width, a.height);
+                    int ang = 90, x = a.x + (a.width - d) / 2;
+                    int[] fatias = {130, 90, 80, 60};
+                    for (int i = 0; i < fatias.length; i++) { g.setColor(CORES_GRAFICO[i]); g.fillArc(x, a.y, d, d, ang, fatias[i]); ang += fatias[i]; }
+                    break;
+                }
+                case "lineChart": case "areaChart": {
+                    int n = v.length;
+                    Polygon p = new Polygon();
+                    for (int i = 0; i < n; i++) p.addPoint(a.x + i * a.width / (n - 1), a.y + a.height - (int) (v[i] * a.height));
+                    g.setColor(new Color(0x999999)); g.drawLine(a.x, a.y + a.height, a.x + a.width, a.y + a.height);
+                    if (el.getTagName().equals("areaChart")) {
+                        p.addPoint(a.x + a.width, a.y + a.height); p.addPoint(a.x, a.y + a.height);
+                        g.setColor(new Color(0x4E, 0x79, 0xA7, 170)); g.fillPolygon(p);
+                    } else {
+                        g.setColor(CORES_GRAFICO[0]); g.setStroke(new BasicStroke(Math.max(1f, 2f * (float) zoom)));
+                        g.drawPolyline(p.xpoints, p.ypoints, n); g.setStroke(new BasicStroke(1f));
+                    }
+                    break;
+                }
+                default: {   // barras e barras empilhadas
+                    int n = v.length, bw = Math.max(2, a.width / (n * 2));
+                    g.setColor(new Color(0x999999)); g.drawLine(a.x, a.y + a.height, a.x + a.width, a.y + a.height);
+                    for (int i = 0; i < n; i++) {
+                        int h = (int) (v[i] * a.height), x = a.x + bw / 2 + i * a.width / n;
+                        if (el.getTagName().equals("stackedBarChart")) {
+                            g.setColor(CORES_GRAFICO[0]); g.fillRect(x, a.y + a.height - h * 6 / 10, bw, h * 6 / 10);
+                            g.setColor(CORES_GRAFICO[1]); g.fillRect(x, a.y + a.height - h, bw, h - h * 6 / 10);
+                        } else { g.setColor(CORES_GRAFICO[0]); g.fillRect(x, a.y + a.height - h, bw, h); }
+                    }
+                }
+            }
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, aa);
+        }
+        g.setClip(clip);
+        g.setColor(new Color(0xB5BFCA)); g.draw(r);
     }
 
     private void rotulo(Graphics2D g, Rectangle r, String texto, Color c) {

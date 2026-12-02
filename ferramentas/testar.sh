@@ -95,6 +95,9 @@ for dir in "$VERSOES_DIR"/*/; do
   saida="$(java -Djava.awt.headless=true -cp "$dir*:build/entrada/jasperlivre.jar" jano.jasperlivre.App --compilar build/testes/com-erros/lista.jrxml build/testes/com-erros/lista.jasper 2>&1 || true)"
   echo "$saida" | grep -q "Element reaches outside list contents height" || { echo "  ✘ JasperReports $v não apontou o erro da lista"; echo "$saida" | tail -5; exit 1; }
   ok "JasperReports $v recusa o elemento fora do item da lista, como a conferência"
+  saida="$(java -Djava.awt.headless=true -cp "$dir*:build/entrada/jasperlivre.jar" jano.jasperlivre.App --compilar build/testes/com-erros/tabela.jrxml build/testes/com-erros/tabela.jasper 2>&1 || true)"
+  echo "$saida" | grep -q "Element reaches outside table" || { echo "  ✘ JasperReports $v não apontou o erro da tabela"; echo "$saida" | tail -5; exit 1; }
+  ok "JasperReports $v recusa o elemento fora da célula da tabela, como a conferência"
 done
 
 etapa "6. Prévia real (JasperReports preenchendo e desenhando, sem banco)"
@@ -103,7 +106,7 @@ for dir in "$VERSOES_DIR"/*/; do
   touch build/testes/vazio.properties
   for caso in "testes/relatorios/pedidos.jrxml exemplo:5" "testes/relatorios/pedidos.jrxml $PWD/testes/dados/pedidos.csv" \
               "build/testes/elementos.jrxml exemplo:2" "build/testes/recursos.jrxml exemplo:4" "testes/relatorios/subconjunto.jrxml exemplo:1" \
-              "build/testes/lista.jrxml exemplo:3"; do
+              "build/testes/lista.jrxml exemplo:3" "build/testes/tabela-grafico.jrxml exemplo:3"; do
     set -- $caso
     saida="build/testes/previa-$v-$(basename "$1" .jrxml)-$(basename "$2" | tr ':' '-')"
     rm -rf "$saida"; mkdir -p "$saida"

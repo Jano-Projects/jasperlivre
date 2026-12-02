@@ -118,7 +118,7 @@ public class PainelDados extends JPanel {
                 for (Element c : conjs) {
                     int nl = rel.listasDoConjunto(c.getAttribute("name")).size();
                     g.add(new DefaultMutableTreeNode(new Item("D", c.getAttribute("name"),
-                        filhos(c, "field").size() + " campo(s)" + (nl > 0 ? " · " + nl + " lista(s)" : ""), c)));
+                        filhos(c, "field").size() + " campo(s)" + (nl > 0 ? " · usado em " + nl + " elemento(s)" : ""), c)));
                 }
                 raiz.add(g);
             }
@@ -276,8 +276,8 @@ public class PainelDados extends JPanel {
             case "D": {
                 int listas = rel.listasDoConjunto(i.nome).size();
                 if (listas > 0) {
-                    JOptionPane.showMessageDialog(this, listas + " lista(s) usam o conjunto " + i.nome
-                        + ". Exclua as listas ou ligue-as a outro conjunto antes.", "Excluir conjunto", JOptionPane.INFORMATION_MESSAGE);
+                    JOptionPane.showMessageDialog(this, listas + " elemento(s) (listas, tabelas ou gráficos) usam o conjunto " + i.nome
+                        + ". Exclua-os ou ligue-os a outro conjunto antes.", "Excluir conjunto", JOptionPane.INFORMATION_MESSAGE);
                     break;
                 }
                 if (JOptionPane.showConfirmDialog(this, "Excluir o conjunto de dados " + i.nome + " (consulta, campos e variáveis dele)?",

@@ -48,7 +48,7 @@ ele abra sem surpresas. Tudo com software livre, rodando no seu computador.
 
 - **Página no formato de impressão**: a folha em tamanho real (A4, A3, A5, Carta, Ofício ou personalizado), **retrato ou paisagem**, com margens, réguas em centímetros e as seções empilhadas: título, cabeçalhos, grupos, detalhe, rodapés e resumo.
 - **Prévia da página** (F5): o detalhe repetido até encher a folha e o rodapé no fim, para ver o resultado antes de imprimir.
-- **Elementos**: textos, campos, linhas, retângulos, elipses, **imagens** (mostradas de verdade), **molduras**, **listas**, **código de barras**, **QR Code**, **sub-relatórios** e **quebras de página**, numa paleta ao lado da folha. Dá para mover entre seções e para dentro de molduras, redimensionar pelas alças, e a seção cresce sozinha quando o elemento não cabe.
+- **Elementos**: textos, campos, linhas, retângulos, elipses, **imagens** (mostradas de verdade), **molduras**, **listas**, **tabelas**, **gráficos**, **código de barras**, **QR Code**, **sub-relatórios** e **quebras de página**, numa paleta ao lado da folha. Dá para mover entre seções e para dentro de molduras, redimensionar pelas alças, e a seção cresce sozinha quando o elemento não cabe.
 - **Seleção múltipla**: alinhar, igualar tamanhos e distribuir (menu *Formatar*, Ctrl+Shift+setas), e **copiar e colar entre relatórios**, levando junto os campos e parâmetros usados.
 - **Prévia real** (F6): o relatório gerado pelo próprio JasperReports, com dados de exemplo ou de um **CSV** (sem banco), páginas na tela e PDF.
 - **Comparar versões**: o que mudou entre dois relatórios (`.jrxml` ou `.jasper`), com antes e depois de cada propriedade e relatório em HTML para a homologação.
@@ -60,6 +60,8 @@ ele abra sem surpresas. Tudo com software livre, rodando no seu computador.
 - **Propriedades**: fonte, estilo, alinhamento, cores, borda e formatos prontos de moeda, porcentagem, números e datas, em milímetros.
 - **Dados**: consulta SQL, campos, parâmetros e variáveis. Dois cliques num campo criam a coluna, e os campos podem ser gerados a partir do `SELECT`.
 - **Listas e conjuntos de dados**: repita linhas de outra consulta dentro do relatório (duplicatas, observações) sem sub-relatório. A consulta, os campos e as variáveis do conjunto ficam no painel Dados; os parâmetros passados e os valores devolvidos, nas propriedades da lista.
+- **Tabelas**: colunas com título, conteúdo, largura e total no rodapé, editadas nas propriedades; as células também são editáveis na folha.
+- **Gráficos**: pizza, barras, barras empilhadas, linhas e área, com os dados do relatório ou de um conjunto, desenhados na folha com o tipo escolhido.
 - **Sub-relatórios**: a caixa mostra o arquivo usado, as propriedades mostram os parâmetros e a origem dos dados, e dois cliques abrem o `.jrxml` dele numa janela nova.
 - **Aba Estrutura** com todas as seções e elementos, guias de alinhamento ao arrastar e frente/fundo.
 - **Aba XML** sempre sincronizada com o designer, com busca e substituição (Ctrl+F).
@@ -76,6 +78,9 @@ ele abra sem surpresas. Tudo com software livre, rodando no seu computador.
 <tr>
 <td><img src="docs/capturas/previa-real.png" alt="Prévia real: o relatório gerado pelo JasperReports com dados de exemplo"></td>
 <td><img src="docs/capturas/comparar.png" alt="Comparar versões: as mudanças entre duas versões do DANFE, com antes e depois"></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/capturas/tabela-grafico.png" alt="Uma tabela de itens com total no rodapé e um gráfico de pizza no resumo, com as propriedades do gráfico: tipo, título, conjunto de dados, categoria e valor"></td>
 </tr>
 <tr>
 <td colspan="2"><img src="docs/capturas/lista.png" alt="Uma lista com as duplicatas no detalhe: o conjunto de dados no painel Dados e, nas propriedades, o parâmetro passado, o valor devolvido e o tamanho de cada item"></td>

@@ -153,6 +153,27 @@ public class FumacaInterface {
             for (int i = 0; i < dados.getRowCount(); i++) if (String.valueOf(dados.getPathForRow(i).getLastPathComponent()).startsWith("Conjuntos de dados")) temConjunto = true;
             return secaoLista && temConjunto && est.getSelectionCount() == 1 && desenhar(dz) && desenhar(props);
         });
+        passo("tabela e gráfico: criar, propriedades e desenhar", () -> {
+            jano.jasperlivre.Designer dz = (jano.jasperlivre.Designer) designer;
+            org.w3c.dom.Element sum = rel.bandaDaSecao("summary");
+            org.w3c.dom.Element tab = rel.novoElemento(sum, "table", 0, 60, 300, 38, null);
+            dz.selecionar(tab);
+            JComponent props = (JComponent) campo(janela, "propriedades");
+            boolean secTabela = false;
+            for (Component c : ((Container) campo(props, "corpo")).getComponents())
+                if (c instanceof JLabel && "COLUNAS".equals(((JLabel) c).getText())) secTabela = true;
+            if (!desenhar(dz) || !desenhar(props)) return false;
+            org.w3c.dom.Element cel = jano.jasperlivre.Relatorio.celula(jano.jasperlivre.Relatorio.colunas(tab).get(0), "detailCell");
+            dz.selecionar(jano.jasperlivre.Relatorio.elementos(cel).get(0));
+            if (!desenhar(dz) || !desenhar(props)) return false;
+            boolean ok = secTabela;
+            for (String[] g : jano.jasperlivre.Relatorio.GRAFICOS) {
+                org.w3c.dom.Element gr = rel.novoElemento(sum, g[0], 320, 60, 200, 120, null);
+                dz.selecionar(gr);
+                ok &= desenhar(dz) && desenhar(props);
+            }
+            return ok;
+        });
         passo("abrir relatório com sub-relatório", () -> {
             Method m = janela.getClass().getMethod("abrir", Path.class);
             m.invoke(janela, Path.of("testes/relatorios/pedido-com-itens.jrxml").toAbsolutePath());

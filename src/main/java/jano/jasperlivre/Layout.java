@@ -73,6 +73,41 @@ final class Layout {
             }
             sobrepostos(rel, filhos, r);
         }
+        if (tipo(el).equals("table") && !tabelaAvancada(el)) {
+            if (colunas(el).isEmpty())
+                r.problemas.add(new Conferencia.Problema(Conferencia.Nivel.ERRO, rel.descricao(el), "Tabela sem colunas. O JasperReports recusa ao compilar.", el));
+            java.util.Map<String, Integer> alturas = new java.util.HashMap<>();
+            for (Object[] l : linhasDaTabela(el)) alturas.put((String) l[0], (Integer) l[1]);
+            for (Element col : colunas(el)) {
+                for (Element cel : filhos(col, null)) {
+                    if (!ehCelula(cel)) continue;
+                    String linha = cel.getTagName().substring(cel.getTagName().indexOf(':') + 1);
+                    String nomeLinha = linha;
+                    for (String[] lt : LINHAS_TABELA) if (lt[0].equals(linha)) nomeLinha = lt[1].toLowerCase();
+                    int hCel = num(cel, "height", 0);
+                    if (alturas.containsKey(linha) && hCel != alturas.get(linha))
+                        r.problemas.add(new Conferencia.Problema(Conferencia.Nivel.ERRO, rel.descricao(el), "Na linha \"" + nomeLinha + "\" as células têm alturas diferentes ("
+                            + hCel + " e " + alturas.get(linha) + " pt). O JasperReports recusa ao compilar.", el));
+                    int livreW = num(col, "width", 0) - padding(cel, "left") - padding(cel, "right");
+                    int livreH = hCel - padding(cel, "top") - padding(cel, "bottom");
+                    List<Element> filhos = elementos(cel);
+                    for (Element c : filhos) {
+                        Element rc = reportElement(c);
+                        int x = num(rc, "x", 0), y = num(rc, "y", 0), w = num(rc, "width", 0), h = num(rc, "height", 0);
+                        if (x < 0 || y < 0)
+                            r.problemas.add(new Conferencia.Problema(Conferencia.Nivel.ERRO, rel.descricao(c), "Dentro de tabela, a posição não pode ser negativa. O JasperReports recusa ao compilar.", c));
+                        if (y + h > livreH)
+                            r.problemas.add(new Conferencia.Problema(Conferencia.Nivel.ERRO, rel.descricao(c), "Passa da altura da célula (" + nomeLinha + ": vai até " + (y + h)
+                                + " pt; a célula tem " + livreH + " pt livres). O JasperReports recusa ao compilar.", c));
+                        if (x + w > livreW)
+                            r.problemas.add(new Conferencia.Problema(Conferencia.Nivel.ERRO, rel.descricao(c), "Passa da largura da coluna (vai até " + (x + w)
+                                + " pt; a coluna tem " + livreW + " pt livres). O JasperReports recusa ao compilar.", c));
+                        verificarElemento(rel, c, r, medidor, fontesAvisadas);
+                    }
+                    sobrepostos(rel, filhos, r);
+                }
+            }
+        }
         if (tipo(el).equals("list")) {
             Element in = interior(el);
             boolean horizontal = "Horizontal".equals(componente(el).getAttribute("printOrder"));

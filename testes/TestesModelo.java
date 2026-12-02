@@ -411,6 +411,76 @@ public class TestesModelo {
             .anyMatch(pp -> pp.alvo == fora && pp.nivel == jano.jasperlivre.Conferencia.Nivel.ERRO));
         Files.writeString(Path.of("build/testes/com-erros/lista.jrxml"), lr2.xml());
 
+        // ---------------------------------------------------------------- tabelas e gráficos (0.8.0)
+        Files.createDirectories(Path.of("build/testes/com-erros"));
+        Relatorio tg = new Relatorio(Files.readString(Path.of("testes/relatorios/pedidos.jrxml")));
+        Element dsT = tg.novoConjunto("Itens", "SELECT PRODUTO, QTD, PRECO FROM ITENS WHERE PEDIDO = $P{PEDIDO}");
+        tg.novoDadoEm(dsT, "parameter", "PEDIDO", "java.lang.Integer");
+        tg.novoDadoEm(dsT, "field", "PRODUTO", "java.lang.String");
+        tg.novoDadoEm(dsT, "field", "QTD", "java.lang.Integer");
+        tg.novoDadoEm(dsT, "field", "PRECO", "java.math.BigDecimal");
+        Element sumT = tg.bandaDaSecao("summary");
+        Element tabela = tg.novoElemento(sumT, "table", 0, 40, 300, 40, "Itens");
+        conferir("tabela: uma coluna por campo do conjunto", Relatorio.colunas(tabela).size() == 3
+            && Relatorio.conteudoDaColuna(Relatorio.colunas(tabela).get(2)).equals("$F{PRECO}")
+            && Relatorio.tituloDaColuna(Relatorio.colunas(tabela).get(0)).equals("PRODUTO"));
+        conferir("tabela: largura das colunas soma a da tabela", Relatorio.colunas(tabela).stream().mapToInt(c -> Relatorio.num(c, "width", 0)).sum() == 300);
+        tg.definirParametroDaLista(tabela, "PEDIDO", "$F{NUMERO}");
+        Element colTot = tg.novaColuna(tabela, "Total", "$F{PRECO}.multiply(new java.math.BigDecimal($F{QTD}))", 80, "java.math.BigDecimal");
+        tg.definirLinhaDaTabela(tabela, "columnFooter", true);
+        tg.definirTotalColuna(tabela, colTot, true);
+        conferir("tabela: total da coluna com variável no conjunto", Relatorio.temTotal(colTot) && Relatorio.existe(dsT, "variable", "TOTAL_PRECO"));
+        tg.moverColuna(tabela, colTot, -1);
+        conferir("tabela: mover coluna", Relatorio.colunas(tabela).indexOf(colTot) == 2);
+        tg.definirLarguraColuna(tabela, Relatorio.colunas(tabela).get(0), 120);
+        tg.definirTituloColuna(Relatorio.colunas(tabela).get(0), "Produto");
+        tg.definirAlturaLinha(tabela, "detailCell", 22);
+        java.util.List<Object[]> cels = Relatorio.celulas(tabela);
+        conferir("tabela: células com posição (linhas com a mesma altura)", !cels.isEmpty()
+            && cels.stream().filter(c -> Relatorio.ehCelula((Element) c[0]) && ((Element) c[0]).getTagName().equals("jr:detailCell")).allMatch(c -> (Integer) c[4] == 22));
+        Element celDet = Relatorio.celula(Relatorio.colunas(tabela).get(0), "detailCell");
+        Element extra = tg.novoElemento(celDet, "staticText", 0, 0, 50, 30, "Alto");
+        conferir("tabela: célula cresce e a linha inteira acompanha", Relatorio.colunas(tabela).stream()
+            .allMatch(c -> Relatorio.num(Relatorio.celula(c, "detailCell"), "height", 0) == 30) && Relatorio.datasetDe(extra) == dsT);
+        tg.excluir(extra);
+        tg.definirAlturaLinha(tabela, "detailCell", 22);
+
+        Element pizza = tg.novoElemento(sumT, "pieChart", 320, 40, 200, 140, null);
+        conferir("gráfico: elemento com reportElement dentro de <chart>", Relatorio.reportElement(pizza) != null && Relatorio.tipo(pizza).equals("chart")
+            && Relatorio.expressaoDoGrafico(pizza, "categoria").equals("$F{CLIENTE}") && Relatorio.expressaoDoGrafico(pizza, "valor").equals("$F{VALOR}"));
+        Element barras = tg.mudarTipoGrafico(pizza, "barChart");
+        conferir("gráfico: trocar pizza por barras mantém os dados", Relatorio.expressaoDoGrafico(barras, "categoria").equals("$F{CLIENTE}")
+            && Relatorio.expressaoDoGrafico(barras, "serie").equals("\"Total\"") && Relatorio.reportElement(barras) != null);
+        tg.definirExpressaoDoGrafico(barras, "titulo", "\"Vendas por cliente\"");
+        Element linhas = tg.novoElemento(tg.bandaDaSecao("title"), "lineChart", 400, 0, 150, 40, "Itens");
+        conferir("gráfico no título com conjunto próprio", Relatorio.execucao(linhas) != null
+            && Relatorio.expressaoDoGrafico(linhas, "categoria").equals("$F{PRODUTO}"));
+        tg.definirParametroDaLista(linhas, "PEDIDO", "1");
+        tg.definirConjuntoDaLista(linhas, null);
+        conferir("gráfico: voltar para os dados do relatório", Relatorio.execucao(linhas) == null);
+        tg.definirExpressaoDoGrafico(linhas, "categoria", "$F{CLIENTE}");
+        tg.definirExpressaoDoGrafico(linhas, "valor", "$F{VALOR}");
+        tg.definirAvaliacaoDoGrafico(linhas, "Report", null);
+        jano.jasperlivre.Conferencia.Resultado cTg = jano.jasperlivre.Conferencia.conferir(tg, List.of());
+        conferir("tabela e gráficos: conferência sem erros", cTg.erros() == 0);
+        if (cTg.erros() > 0) cTg.problemas.forEach(pp -> System.out.println("      " + pp));
+        Element barrasMal = tg.novoElemento(sumT, "barChart", 0, 200, 100, 60, null);
+        tg.definirExpressaoDoGrafico(barrasMal, "valor", "$F{CLIENTE}");
+        conferir("gráfico: valor que não é número é erro", jano.jasperlivre.Conferencia.conferir(tg, List.of()).problemas.stream()
+            .anyMatch(pp -> pp.alvo == barrasMal && pp.nivel == jano.jasperlivre.Conferencia.Nivel.ERRO));
+        tg.excluir(barrasMal);
+        Files.writeString(Path.of("build/testes/tabela-grafico.jrxml"), tg.xml());
+        Relatorio tg2 = new Relatorio(tg.xml());
+        Element tab2 = Relatorio.elementos(tg2.bandaDaSecao("summary")).stream().filter(e -> Relatorio.tipo(e).equals("table")).findFirst().get();
+        Element altoT = Relatorio.elementos(Relatorio.celula(Relatorio.colunas(tab2).get(0), "detailCell")).get(0);
+        Relatorio.reportElement(altoT).setAttribute("height", "60");
+        jano.jasperlivre.Conferencia.Resultado cTab = jano.jasperlivre.Conferencia.conferir(tg2, List.of());
+        conferir("tabela: passar da altura da célula é erro", cTab.problemas.stream().anyMatch(pp -> pp.alvo == altoT && pp.nivel == jano.jasperlivre.Conferencia.Nivel.ERRO));
+        Files.writeString(Path.of("build/testes/com-erros/tabela.jrxml"), tg2.xml());
+                Relatorio.reportElement(tabela).setAttribute("width", "200");
+        Relatorio.sincronizarLista(tabela);
+        conferir("tabela: redimensionar a caixa redistribui as colunas", Relatorio.colunas(tabela).stream().mapToInt(c -> Relatorio.num(c, "width", 0)).sum() == 200);
+
         // ---------------------------------------------------------------- XML inválido
         boolean recusou;
         try { new Relatorio("<relatorio/>"); recusou = false; } catch (Exception e) { recusou = true; }

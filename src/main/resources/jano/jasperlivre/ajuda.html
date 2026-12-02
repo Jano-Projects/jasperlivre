@@ -31,6 +31,8 @@ th { background-color: #F1F3F5; text-align: left; }
 <li><a href="#sql">Consulta SQL e banco de dados</a></li>
 <li><a href="#subrelatorios">Sub-relatórios</a></li>
 <li><a href="#listas">Listas e conjuntos de dados</a></li>
+<li><a href="#tabelas">Tabelas</a></li>
+<li><a href="#graficos">Gráficos</a></li>
 <li><a href="#pagina">Página, orientação e prévia de impressão</a></li>
 <li><a href="#compilar">Compilar e versões do JasperReports</a></li>
 <li><a href="#previa-real">Prévia real (PDF)</a></li>
@@ -92,6 +94,8 @@ Para <b>mostrar ou esconder seções</b>, use o menu <i>Relatório → Seções<
 <tr><th>Imagem</th><td>Um logotipo ou figura. A expressão é o caminho do arquivo entre aspas, por exemplo <code>"logo.png"</code> (relativo à pasta do relatório), ou um parâmetro. Quando o arquivo existe, o designer mostra a imagem de verdade. Em Propriedades: escala (manter proporção, preencher, cortar) e alinhamento.</td></tr>
 <tr><th>Moldura</th><td>Uma caixa que agrupa elementos. Elementos soltos dentro dela passam a pertencer à moldura e se movem junto com ela.</td></tr>
 <tr><th>Lista</th><td>Repete o que está dentro dela para cada linha de um <b>conjunto de dados</b> (ex.: as duplicatas de uma nota), sem precisar de sub-relatório. Veja <a href="#listas">Listas e conjuntos de dados</a>.</td></tr>
+<tr><th>Tabela</th><td>Colunas com título, uma linha por registro de um conjunto de dados e totais no rodapé. Veja <a href="#tabelas">Tabelas</a>.</td></tr>
+<tr><th>Gráfico</th><td>Pizza, barras, barras empilhadas, linhas ou área, com os dados do relatório ou de um conjunto. Veja <a href="#graficos">Gráficos</a>.</td></tr>
 <tr><th>Código de barras</th><td>Code128, EAN-13, Code39, Interleaved 2 of 5 e outros. A expressão é o valor codificado, por exemplo <code>$F{CHAVE_NFE}</code>. Opção de mostrar o texto embaixo.</td></tr>
 <tr><th>QR Code</th><td>Um QR Code com o valor da expressão (um link, uma chave). Nível de correção: L, M, Q ou H.</td></tr>
 <tr><th>Sub-relatório</th><td>Um relatório dentro de outro (veja <a href="#subrelatorios">Sub-relatórios</a>).</td></tr>
@@ -220,8 +224,36 @@ use <i>Criar campos a partir do SELECT</i> e ajuste os tipos. Variáveis do conj
 <i>Repetir na horizontal</i>, os itens ficam lado a lado até a largura da lista.</li>
 <li><i>De onde vêm as linhas</i>: a consulta do conjunto, com a conexão do relatório (o normal), ou uma <b>expressão</b> que já devolve os dados prontos.</li>
 <li>Renomear um campo do conjunto só muda as expressões de dentro das listas desse conjunto, mesmo que o relatório tenha um campo com o mesmo nome.</li>
-<li>Na <a href="#previa-real">prévia real</a>, sem banco, as listas com consulta mostram 3 linhas de exemplo.</li>
+<li>Na <a href="#previa-real">prévia real</a>, sem banco, as listas, tabelas e gráficos com consulta própria mostram 3 linhas de exemplo.</li>
 </ul>
+
+<h2><a name="tabelas"></a>Tabelas</h2>
+<p>A <b>tabela</b> mostra as linhas de um <a href="#listas">conjunto de dados</a> em colunas, com título em cima e, se quiser, totais embaixo.
+É o jeito mais rápido de pôr itens, parcelas ou lançamentos dentro de um relatório.</p>
+<ol>
+<li>Prepare o conjunto de dados (painel Dados → <i>Conjuntos de dados</i>): consulta, campos e parâmetros.</li>
+<li>Escolha a ferramenta <b>Tabela</b> e clique na seção. A tabela já vem com uma coluna para cada campo do conjunto (até caber).</li>
+<li>Nas propriedades: <b>Parâmetros passados</b> (ex.: <code>PEDIDO = $F{NUMERO}</code>) e, em <b>Colunas</b>, o título, o conteúdo (botão <i>fx</i>), a largura,
+o <b>Total</b> (soma no rodapé das colunas), ◀ ▶ para mudar a ordem e ✕ para remover. <b>+ Coluna</b> acrescenta um campo ou uma expressão.</li>
+<li>Em <b>Linhas da tabela</b>, ligue o cabeçalho da tabela, o rodapé das colunas ou o rodapé da tabela e ajuste a altura de cada linha.</li>
+</ol>
+<ul>
+<li>Clique no texto de uma célula na folha para mudar fonte, formato (ex.: <code>#,##0.00</code>) e alinhamento. Elementos podem ser criados ou arrastados para dentro das células.</li>
+<li>Todas as células de uma linha têm a mesma altura: quando uma cresce, a linha inteira acompanha. Arrastar a borda da tabela redistribui as colunas.</li>
+<li>Tabelas com grupos de colunas (feitas no Jaspersoft Studio) aparecem e são conferidas, mas a estrutura delas se edita na aba XML.</li>
+</ul>
+
+<h2><a name="graficos"></a>Gráficos</h2>
+<p>Escolha a ferramenta <b>Gráfico</b> e clique na seção. Nas propriedades:</p>
+<table border="0">
+<tr><th>Tipo</th><td><b>Pizza</b> (a parte de cada categoria no total), <b>barras</b>, <b>barras empilhadas</b>, <b>linhas</b> ou <b>área</b>. Trocar o tipo mantém o título e os dados.</td></tr>
+<tr><th>Categoria</th><td>O que agrupa os valores: uma barra, ponto ou fatia para cada valor diferente (ex.: <code>$F{CLIENTE}</code>, <code>$F{MES}</code>).</td></tr>
+<tr><th>Série</th><td>O nome na legenda (ex.: <code>"Total"</code>), ou um campo para ter uma série por valor (ex.: <code>$F{ANO}</code>: uma barra por ano em cada categoria).</td></tr>
+<tr><th>Valor</th><td>O número somado em cada categoria (ex.: <code>$F{VALOR}</code>). Precisa ser número.</td></tr>
+<tr><th>Dados</th><td>Os do relatório (as linhas da consulta principal) ou um conjunto de dados, com parâmetros passados.</td></tr>
+<tr><th>Desenhar</th><td>No <b>resumo</b>, "na hora". No <b>título</b> ou num cabeçalho, "no fim do relatório", porque ali os dados ainda não foram lidos.
+Num <b>rodapé de grupo</b>, o gráfico soma só o grupo.</td></tr>
+</table>
 
 <h2><a name="pagina"></a>7. Página, orientação e prévia de impressão</h2>
 <p>Em <i>Relatório → Configurar página</i> você escolhe o papel (A4, Carta, Ofício…), a <b>orientação</b> (retrato ou paisagem) e as margens.
