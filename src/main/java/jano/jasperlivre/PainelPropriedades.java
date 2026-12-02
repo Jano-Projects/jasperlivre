@@ -15,6 +15,8 @@ public class PainelPropriedades extends JPanel {
     private final Runnable configurarPagina;
     private final JPanel corpo = new JPanel(new GridBagLayout());
     private int linha;
+    /** Elemento em edição: as expressões do painel são avaliadas no conjunto de dados dele. */
+    private Element contexto;
     private boolean aplicando;
 
     static final String[][] ALINHAMENTOS = {{"Left", "Esquerda"}, {"Center", "Centro"}, {"Right", "Direita"}, {"Justified", "Justificado"}};
@@ -62,6 +64,7 @@ public class PainelPropriedades extends JPanel {
         if (aplicando) return;
         corpo.removeAll();
         linha = 0;
+        contexto = null;
         Relatorio rel = d.relatorio();
         if (rel == null || rel.formato7()) { titulo("Propriedades", null); dica("Nada para editar aqui."); }
         else if (d.selecionados().size() > 1) multiplos(rel, d.selecionados());
@@ -213,6 +216,7 @@ public class PainelPropriedades extends JPanel {
     }
 
     private void elemento(Relatorio rel, Element el) {
+        contexto = el;
         String tipo = tipo(el);
         titulo(tipoAmigavel(el), iconeDe(el));
         Element re = reportElement(el);
@@ -315,6 +319,7 @@ public class PainelPropriedades extends JPanel {
             case "frame":
                 dica("Arraste elementos para dentro da moldura para movê-los juntos. A moldura cresce para caber o que está dentro.");
                 break;
+            case "list": lista(rel, el); break;
             default: break;
         }
         if (tipo.equals("subreport")) subrelatorio(rel, el);
@@ -329,6 +334,7 @@ public class PainelPropriedades extends JPanel {
             celula.add(mm(num(re, at, 0), minimo, 3000, v -> aplicar(() -> {
                 rel.antesDeAlterar(at + System.identityHashCode(el));
                 re.setAttribute(at, "" + Math.max(minimo, pt(v)));
+                sincronizarLista(el);
                 ajustarContainers((Element) el.getParentNode());
                 rel.alterado();
             })));
@@ -441,7 +447,7 @@ public class PainelPropriedades extends JPanel {
         JButton fx = new JButton(Icones.de("expressao", 16));
         fx.setToolTipText("Abrir o assistente de expressões");
         fx.addActionListener(e -> {
-            String novo = DialogoExpressao.editar(this, d.relatorio(), tituloAssistente, ta.getText(), tipo);
+            String novo = DialogoExpressao.editar(this, d.relatorio(), contexto == null ? null : datasetDe(contexto), tituloAssistente, ta.getText(), tipo);
             if (novo != null && !novo.equals(atual)) aplicar(() -> aplicarValor.accept(novo));
             atualizar();
         });
@@ -498,6 +504,133 @@ public class PainelPropriedades extends JPanel {
         });
         bp.add(mais); bp.add(menos);
         largo(bp);
+    }
+
+    /** Lista: conjunto de dados, origem das linhas, parâmetros, valores devolvidos e o tamanho do item. */
+    private void lista(Relatorio rel, Element el) {
+        secao("Lista");
+        dica("Repete o que está dentro dela para cada linha de um conjunto de dados. Os campos de dentro usam os campos desse conjunto.");
+        Element run = execucao(el);
+        String atual = run == null ? "" : run.getAttribute("subDataset");
+        JComboBox<String> ds = new JComboBox<>();
+        for (Element c : rel.conjuntos()) ds.addItem(c.getAttribute("name"));
+        ds.addItem("+ Novo conjunto…");
+        ds.setSelectedItem(atual);
+        ds.addActionListener(e -> {
+            String v = (String) ds.getSelectedItem();
+            if (v == null || v.equals(atual)) return;
+            if (v.startsWith("+ ")) {
+                String nome = JOptionPane.showInputDialog(this, "Nome do novo conjunto de dados:", "Conjunto" + (rel.conjuntos().size() + 1));
+                if (nome == null || !nome.trim().matches("[A-Za-z_][A-Za-z0-9_]*") || rel.conjunto(nome.trim()) != null) { atualizar(); return; }
+                aplicar(() -> { rel.novoConjunto(nome.trim(), null); rel.definirConjuntoDaLista(el, nome.trim()); });
+            } else aplicar(() -> rel.definirConjuntoDaLista(el, v));
+            atualizar();
+        });
+        campo("Conjunto de dados", ds, "Os conjuntos ficam na aba Dados, em \"Conjuntos de dados\": lá você define a consulta e os campos.");
+
+        String[][] origens = {{"conexao", "Consulta do conjunto (conexão do relatório)"}, {"expressao", "Expressão (fonte de dados pronta)"}, {"nenhum", "Nenhuma"}};
+        String origem = origemDaLista(el);
+        campo("De onde vêm as linhas", combo(origens, origem, v -> rel.definirOrigemDaLista(el, v, expressao(execucao(el), "dataSourceExpression"))),
+            "Com a conexão, o conjunto roda a própria consulta SQL. Com uma expressão, as linhas vêm prontas "
+            + "(ex.: new net.sf.jasperreports.engine.data.JRBeanCollectionDataSource($F{ITENS})).");
+        if (origem.equals("expressao")) {
+            Element salvo = contexto;
+            expressaoComAssistente("Fonte de dados", expressao(run, "dataSourceExpression"),
+                v -> rel.definirOrigemDaLista(el, "expressao", v), "Fonte de dados da lista",
+                "Avaliada no relatório principal. Deve devolver um JRDataSource.", "net.sf.jasperreports.engine.JRDataSource");
+            contexto = salvo;
+        }
+
+        java.util.List<String[]> params = parametrosDaLista(el);
+        StringBuilder sb = new StringBuilder("<html><div style='width:190px'>");
+        if (params.isEmpty()) sb.append("<i>nenhum</i>");
+        for (String[] p : params) sb.append("<b>").append(html(p[0])).append("</b> = <code>").append(html(p[1])).append("</code><br>");
+        campo("Parâmetros passados (" + params.size() + ")", new JLabel(sb.append("</div></html>").toString()),
+            "Valores do relatório principal enviados aos parâmetros do conjunto (ex.: o número da nota para filtrar a consulta).");
+        Element conj = rel.conjunto(atual);
+        JPanel bp = new JPanel(new GridLayout(1, 2, 6, 0));
+        JButton mais = new JButton("+ Parâmetro"), menos = new JButton("Remover…");
+        mais.addActionListener(e -> {
+            java.util.List<String> nomes = new java.util.ArrayList<>();
+            if (conj != null) for (Element p : filhos(conj, "parameter")) nomes.add(p.getAttribute("name"));
+            Object nomeP = nomes.isEmpty()
+                ? JOptionPane.showInputDialog(this, "Nome do parâmetro no conjunto " + atual + ":")
+                : JOptionPane.showInputDialog(this, "Parâmetro do conjunto " + atual + ":", "Passar parâmetro", JOptionPane.PLAIN_MESSAGE, null, nomes.toArray(), nomes.get(0));
+            if (nomeP == null || !nomeP.toString().trim().matches("[A-Za-z_][A-Za-z0-9_]*")) return;
+            String nome = nomeP.toString().trim();
+            String expr = DialogoExpressao.editar(this, rel, datasetDe(el), "Valor do parâmetro " + nome, "", null);
+            if (expr == null) return;
+            aplicar(() -> {
+                if (conj != null && !existe(conj, "parameter", nome)) rel.novoDadoEm(conj, "parameter", nome, "java.lang.Object");
+                rel.definirParametroDaLista(el, nome, expr);
+            });
+            atualizar();
+        });
+        menos.setEnabled(!params.isEmpty());
+        menos.addActionListener(e -> {
+            Object escolhido = JOptionPane.showInputDialog(this, "Parâmetro a remover:", "Remover parâmetro", JOptionPane.PLAIN_MESSAGE, null,
+                params.stream().map(p -> p[0]).toArray(), null);
+            if (escolhido != null) aplicar(() -> rel.definirParametroDaLista(el, escolhido.toString(), null));
+            atualizar();
+        });
+        bp.add(mais); bp.add(menos);
+        largo(bp);
+
+        java.util.List<String[]> rets = retornosDaLista(el);
+        StringBuilder sr = new StringBuilder("<html><div style='width:190px'>");
+        if (rets.isEmpty()) sr.append("<i>nenhum</i>");
+        for (String[] r : rets) sr.append(html(r[0])).append(" → <b>").append(html(r[1])).append("</b>")
+            .append(r[2].isEmpty() ? "" : " (" + html(r[2]) + ")").append("<br>");
+        campo("Valores devolvidos (" + rets.size() + ")", new JLabel(sr.append("</div></html>").toString()),
+            "Copia, no fim da lista, uma variável do conjunto para uma variável do relatório (ex.: total das duplicatas).");
+        JPanel br = new JPanel(new GridLayout(1, 2, 6, 0));
+        JButton maisR = new JButton("+ Devolver"), menosR = new JButton("Remover…");
+        maisR.addActionListener(e -> {
+            java.util.List<String> de = new java.util.ArrayList<>(), para = new java.util.ArrayList<>();
+            if (conj != null) for (Element v : filhos(conj, "variable")) de.add(v.getAttribute("name"));
+            de.add("REPORT_COUNT");
+            for (Element v : rel.variaveis()) if ("System".equals(v.getAttribute("calculation"))) para.add(v.getAttribute("name"));
+            if (para.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "Crie antes, na aba Dados, uma variável do relatório com cálculo \"Sistema\" "
+                    + "(valor recebido de fora) para receber o valor.", "Devolver valor", JOptionPane.INFORMATION_MESSAGE);
+                return;
+            }
+            JComboBox<String> cDe = new JComboBox<>(de.toArray(new String[0])), cPara = new JComboBox<>(para.toArray(new String[0]));
+            JPanel f = new JPanel(new GridLayout(0, 1, 0, 4));
+            f.add(new JLabel("Variável do conjunto " + atual + ":")); f.add(cDe);
+            f.add(new JLabel("Variável do relatório que recebe:")); f.add(cPara);
+            if (JOptionPane.showConfirmDialog(this, f, "Devolver valor", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
+            aplicar(() -> rel.adicionarRetornoDaLista(el, (String) cDe.getSelectedItem(), (String) cPara.getSelectedItem(), null));
+            atualizar();
+        });
+        menosR.setEnabled(!rets.isEmpty());
+        menosR.addActionListener(e -> {
+            Object[] ops = new Object[rets.size()];
+            for (int i = 0; i < ops.length; i++) ops[i] = (i + 1) + ". " + rets.get(i)[0] + " → " + rets.get(i)[1];
+            Object escolhido = JOptionPane.showInputDialog(this, "Valor a deixar de devolver:", "Remover", JOptionPane.PLAIN_MESSAGE, null, ops, null);
+            if (escolhido == null) return;
+            int i = java.util.Arrays.asList(ops).indexOf(escolhido);
+            aplicar(() -> rel.removerRetornoDaLista(el, i));
+            atualizar();
+        });
+        br.add(maisR); br.add(menosR);
+        largo(br);
+
+        Element in = interior(el);
+        boolean horizontal = "Horizontal".equals(componente(el).getAttribute("printOrder"));
+        JCheckBox hz = new JCheckBox("Repetir na horizontal (lado a lado)", horizontal);
+        JPanel item = new JPanel(new GridLayout(2, 1, 0, 4));
+        JPanel ca = new JPanel(new BorderLayout(6, 0)), cl = new JPanel(new BorderLayout(6, 0));
+        JLabel ra = rotuloPequeno("Altura"), rl = rotuloPequeno("Largura");
+        ra.setPreferredSize(new Dimension(70, 10)); rl.setPreferredSize(new Dimension(70, 10));
+        ca.add(ra, BorderLayout.WEST); cl.add(rl, BorderLayout.WEST);
+        ca.add(mm(num(in, "height", 1), 1, 3000, v -> aplicar(() -> rel.definirItemDaLista(el, pt(v), num(interior(el), "width", 0), hz.isSelected()))));
+        cl.add(mm(num(in, "width", num(reportElement(el), "width", 1)), 1, 3000,
+            v -> aplicar(() -> rel.definirItemDaLista(el, num(interior(el), "height", 1), pt(v), hz.isSelected()))));
+        item.add(ca); item.add(cl);
+        campo("Tamanho de cada item (mm)", item, "Cada linha do conjunto imprime um item deste tamanho. Na horizontal, os itens ficam lado a lado até a largura da lista.");
+        hz.addActionListener(e -> aplicar(() -> rel.definirItemDaLista(el, num(interior(el), "height", 1), num(interior(el), "width", 0), hz.isSelected())));
+        largo(hz);
     }
 
     private static String html(String s) { return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"); }
@@ -667,6 +800,7 @@ public class PainelPropriedades extends JPanel {
             case "break": return "quebra";
             case "barcode": return "codigobarras";
             case "qrcode": return "qrcode";
+            case "list": return "lista";
             default: return "retangulo";
         }
     }

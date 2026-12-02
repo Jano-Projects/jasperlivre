@@ -87,11 +87,14 @@ public class DialogoExpressao extends JDialog {
     private final JTextArea avisos = new JTextArea(5, 60);
     private boolean confirmado;
     private final String tipoEsperado;
+    /** Conjunto de dados onde a expressão é avaliada: a raiz do relatório ou um subDataset (lista). */
+    private final Element conjunto;
     private int conferencias;
 
-    private DialogoExpressao(Window dono, Relatorio rel, String titulo, String expressao, String tipoEsperado) {
-        super(dono, titulo, ModalityType.APPLICATION_MODAL);
+    private DialogoExpressao(Window dono, Relatorio rel, Element conjunto, String titulo, String expressao, String tipoEsperado) {
+        super(dono, conjunto != null && conjunto != rel.raiz() ? titulo + " · conjunto " + conjunto.getAttribute("name") : titulo, ModalityType.APPLICATION_MODAL);
         this.rel = rel;
+        this.conjunto = conjunto == null ? rel.raiz() : conjunto;
         this.tipoEsperado = tipoEsperado == null ? "java.lang.Object" : tipoEsperado;
         texto.setText(expressao);
         texto.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
@@ -151,7 +154,7 @@ public class DialogoExpressao extends JDialog {
         ok.addActionListener(e -> {
             setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
             Conferencia.Resultado r;
-            try { r = Conferencia.conferirExpressao(rel, texto.getText(), this.tipoEsperado, Conferencia.classpathPadrao.get()); }
+            try { r = Conferencia.conferirExpressao(rel, this.conjunto, texto.getText(), this.tipoEsperado, Conferencia.classpathPadrao.get()); }
             finally { setCursor(Cursor.getDefaultCursor()); }
             mostrar(r);
             List<String> l = new java.util.ArrayList<>();
@@ -181,11 +184,14 @@ public class DialogoExpressao extends JDialog {
 
     private DefaultMutableTreeNode montarArvore() {
         DefaultMutableTreeNode raiz = new DefaultMutableTreeNode();
-        grupo(raiz, "Campos", rel.campos(), "F");
-        grupo(raiz, "Parâmetros", rel.parametros(), "P");
-        DefaultMutableTreeNode vars = grupo(raiz, "Variáveis", rel.variaveis(), "V");
-        for (String[] v : new String[][]{{"PAGE_NUMBER", "Número da página"}, {"REPORT_COUNT", "Linhas impressas até agora"},
-                                         {"PAGE_COUNT", "Linhas nesta página"}, {"COLUMN_NUMBER", "Número da coluna"}})
+        grupo(raiz, "Campos", Relatorio.filhos(conjunto, "field"), "F");
+        grupo(raiz, "Parâmetros", Relatorio.filhos(conjunto, "parameter"), "P");
+        DefaultMutableTreeNode vars = grupo(raiz, "Variáveis", Relatorio.filhos(conjunto, "variable"), "V");
+        String[][] padrao = conjunto == rel.raiz()
+            ? new String[][]{{"PAGE_NUMBER", "Número da página"}, {"REPORT_COUNT", "Linhas impressas até agora"},
+                             {"PAGE_COUNT", "Linhas nesta página"}, {"COLUMN_NUMBER", "Número da coluna"}}
+            : new String[][]{{"REPORT_COUNT", "Linhas do conjunto lidas até agora"}};
+        for (String[] v : padrao)
             vars.add(new DefaultMutableTreeNode(new String[]{v[0] + " (padrão)", "$V{" + v[0] + "}|", v[1] + "."}));
         DefaultMutableTreeNode func = new DefaultMutableTreeNode("Funções e trechos");
         for (Object[] g : FUNCOES) {
@@ -228,7 +234,7 @@ public class DialogoExpressao extends JDialog {
         avisos.setText("Conferindo…");
         new SwingWorker<Conferencia.Resultado, Void>() {
             @Override protected Conferencia.Resultado doInBackground() {
-                return Conferencia.conferirExpressao(rel, t, tipoEsperado, Conferencia.classpathPadrao.get());
+                return Conferencia.conferirExpressao(rel, conjunto, t, tipoEsperado, Conferencia.classpathPadrao.get());
             }
             @Override protected void done() {
                 if (minha != conferencias) return;
@@ -257,7 +263,12 @@ public class DialogoExpressao extends JDialog {
 
     /** Abre o assistente sabendo o tipo que o JasperReports espera (ex.: java.lang.Boolean em "imprimir quando"). */
     public static String editar(Component dono, Relatorio rel, String titulo, String expressao, String tipoEsperado) {
-        DialogoExpressao d = new DialogoExpressao(SwingUtilities.getWindowAncestor(dono), rel, titulo, expressao == null ? "" : expressao, tipoEsperado);
+        return editar(dono, rel, null, titulo, expressao, tipoEsperado);
+    }
+
+    /** Abre o assistente para uma expressão avaliada num conjunto de dados (null = o principal). */
+    public static String editar(Component dono, Relatorio rel, Element conjunto, String titulo, String expressao, String tipoEsperado) {
+        DialogoExpressao d = new DialogoExpressao(SwingUtilities.getWindowAncestor(dono), rel, conjunto, titulo, expressao == null ? "" : expressao, tipoEsperado);
         d.setVisible(true);
         return d.confirmado ? d.texto.getText().trim() : null;
     }
@@ -273,7 +284,7 @@ public class DialogoExpressao extends JDialog {
             case "subreport": atual = Relatorio.expressao(el, "subreportExpression"); titulo = "Arquivo do sub-relatório"; break;
             default: return;
         }
-        String novo = editar(dono, rel, titulo, atual, tipo.matches("barcode|qrcode") ? "java.lang.String" : null);
+        String novo = editar(dono, rel, Relatorio.datasetDe(el), titulo, atual, tipo.matches("barcode|qrcode") ? "java.lang.String" : null);
         if (novo == null || novo.equals(atual)) return;
         switch (tipo) {
             case "textField": rel.definirConteudo(el, novo); break;

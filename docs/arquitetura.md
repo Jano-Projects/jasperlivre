@@ -66,7 +66,22 @@ A `Conferencia` faz o mesmo antes, dentro do editor, com o **compilador Java emb
 4. A análise (`JavacTask.analyze`, sem gerar classes) devolve os erros, traduzidos, e a árvore com tipos, que um `TreePathScanner` percorre atrás de armadilhas: `==` em texto, conta ou método com valor que pode ser nulo, divisão inteira, `BigDecimal.divide` sem escala.
 5. Regras do relatório completam: formato × tipo do valor, cálculo × tipo da variável, momento de avaliação de totais e de "Página X de Y", campos fora do SELECT.
 
-Os testes conferem que nenhum relatório compilado pelo JasperReports recebe "erro" da conferência.
+6. A `Layout` aplica as regras que o `JRVerifier` do JasperReports só aplica ao compilar (elemento além da seção, da moldura ou do item da lista,
+   largura negativa, seções maiores que a página, `$P{...}` da consulta sem parâmetro declarado) e avisa sobre o que compila mas sai errado
+   (fora do papel, texto fixo que não cabe na caixa, medido com `LineBreakMeasurer` e a fonte do elemento, textos sobrepostos, fontes sem extensão).
+
+Cada expressão é conferida no **conjunto de dados** dela (`Relatorio.datasetDe`): dentro de uma lista, os campos, parâmetros e variáveis
+são os do subDataset; os parâmetros passados à lista são avaliados no relatório de fora.
+
+Os testes conferem que nenhum relatório compilado pelo JasperReports recebe "erro" da conferência, e que os erros de layout apontados são os mesmos que o JasperReports recusa.
+
+## Listas e conjuntos de dados
+
+A lista é um `componentElement` com `jr:list`: um `datasetRun` (conjunto, parâmetros, conexão ou fonte de dados, valores devolvidos) e um
+`jr:listContents` com os elementos de um item. No modelo, `Relatorio.ehContainer` e `Relatorio.interior` tratam molduras e listas do mesmo jeito
+(o interior da lista é o `listContents`), e `ajustarContainers` faz o item crescer para caber o conteúdo e a lista para caber o item.
+Renomear um item de um conjunto troca só os textos cujo conjunto (`datasetDe`) é o mesmo, e atualiza `datasetParameter@name`,
+`returnValue@fromVariable`/`toVariable` e `datasetRun@subDataset`.
 
 ## A prévia real: `Previa`
 
@@ -74,7 +89,8 @@ Como a compilação, roda numa **JVM separada** com a versão escolhida no class
 (caminhos relativos de imagens e sub-relatórios). Tudo por reflexão: o JasperLivre continua sem depender do JasperReports para compilar.
 
 1. A cópia do `.jrxml` é ajustada só para a prévia: imagens com `onErrorType="Icon"` e expressões de sub-relatório passando por
-   `Previa.subrelatorio(...)`, que devolve `null` (sub-relatório em branco, com aviso) quando o arquivo não existe.
+   `Previa.subrelatorio(...)`, que devolve `null` (sub-relatório em branco, com aviso) quando o arquivo não existe. Listas cujo conjunto
+   tem consulta recebem `Previa.linhasDeExemplo(3)` no lugar da conexão.
 2. A fonte de dados é um `JRDataSource` criado com `java.lang.reflect.Proxy`: cada valor do CSV (ou de exemplo) é convertido para a classe do campo.
 3. `JasperFillManager.fillReport`, `JasperExportManager.exportReportToPdfFile` e `JasperPrintManager.printPageToImage` (zoom 2) geram o PDF e um PNG por página.
 4. A janela lê as linhas `PDF:`, `PAGINA:`, `AVISO:` e `ERRO:` da saída do processo.

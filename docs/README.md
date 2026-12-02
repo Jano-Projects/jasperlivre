@@ -24,4 +24,5 @@ Por onde começar, conforme o que você quer fazer.
 | Prévia da página em retrato | [previa-retrato.png](capturas/previa-retrato.png) |
 | Aba XML | [xml.png](capturas/xml.png) |
 | Guia de uso (F1) | [ajuda.png](capturas/ajuda.png) |
+| Lista com conjunto de dados e as propriedades dela | [lista.png](capturas/lista.png) |
 | Prévia para redes sociais (1280×640) | [previa-social.png](capturas/previa-social.png) |

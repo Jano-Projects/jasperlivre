@@ -25,6 +25,10 @@ public class Relatorio {
         {"summary", "Resumo"}, {"noData", "Sem dados"}};
 
     /** Ordem exigida pelo schema do JRXML (6.x) para os filhos de &lt;jasperReport&gt;. */
+    private static final List<String> ORDEM_CONJUNTO = List.of("property", "scriptlet", "parameter", "queryString", "field",
+        "sortField", "variable", "filterExpression", "group");
+    private static final List<String> ORDEM_RUN = List.of("propertyExpression", "datasetParameter", "parametersMapExpression",
+        "connectionExpression", "dataSourceExpression", "returnValue");
     private static final List<String> ORDEM_RAIZ = List.of("property", "import", "template", "reportFont", "style",
         "subDataset", "scriptlet", "parameter", "queryString", "field", "sortField", "variable", "filterExpression",
         "group", "background", "title", "pageHeader", "columnHeader", "detail", "columnFooter", "pageFooter",
@@ -370,7 +374,8 @@ public class Relatorio {
      */
     public Element novoElemento(Element container, String tipo, int x, int y, int w, int h, String conteudo) {
         antesDeAlterar(null);
-        boolean componente = tipo.equals("barcode") || tipo.equals("qrcode");
+        boolean componente = tipo.equals("barcode") || tipo.equals("qrcode") || tipo.equals("list");
+        container = interior(container);
         Element el = criar(componente ? "componentElement" : tipo), re = criar("reportElement");
         re.setAttribute("uuid", java.util.UUID.randomUUID().toString());   // identidade estável (comparar versões, Studio)
         re.setAttribute("x", "" + x); re.setAttribute("y", "" + y);
@@ -423,6 +428,38 @@ public class Relatorio {
                 qr.setAttribute("errorCorrectionLevel", "M");
                 qr.appendChild(expressaoNova("jr:codeExpression", conteudo));
                 el.appendChild(qr);
+                break;
+            }
+            case "list": {
+                // a lista repete o seu conteúdo para cada linha de um conjunto de dados (subDataset)
+                String ds = conteudo != null && !conteudo.isBlank() ? conteudo
+                    : conjuntos().isEmpty() ? null : conjuntos().get(0).getAttribute("name");
+                if (ds == null) {
+                    ds = "Conjunto1";
+                    Element d = criar("subDataset");
+                    d.setAttribute("name", ds);
+                    d.setAttribute("uuid", java.util.UUID.randomUUID().toString());
+                    inserirOrdenado(raiz(), d, ORDEM_RAIZ);
+                } else if (conjunto(ds) == null) {
+                    Element d = criar("subDataset");
+                    d.setAttribute("name", ds);
+                    d.setAttribute("uuid", java.util.UUID.randomUUID().toString());
+                    inserirOrdenado(raiz(), d, ORDEM_RAIZ);
+                }
+                Element l = criar("jr:list");
+                l.setAttribute("xmlns:jr", NS_COMPONENTES);
+                l.setAttribute("xsi:schemaLocation", NS_COMPONENTES + " http://jasperreports.sourceforge.net/xsd/components.xsd");
+                l.setAttribute("printOrder", "Vertical");
+                Element run = criar("datasetRun");
+                run.setAttribute("subDataset", ds);
+                run.setAttribute("uuid", java.util.UUID.randomUUID().toString());
+                run.appendChild(expressaoNova("connectionExpression", "$P{REPORT_CONNECTION}"));
+                l.appendChild(run);
+                Element lc = criar("jr:listContents");
+                lc.setAttribute("height", "" + h);
+                lc.setAttribute("width", "" + w);
+                l.appendChild(lc);
+                el.appendChild(l);
                 break;
             }
             default: break;
@@ -654,6 +691,7 @@ public class Relatorio {
 
     /** Move um elemento para uma banda ou moldura (sem registrar desfazer: quem chama registra). */
     public void moverPara(Element el, Element container, int x, int y) {
+        container = interior(container);
         if (container == el || contem(el, container)) return;
         Element antigo = (Element) el.getParentNode();
         Element re = reportElement(el);
@@ -675,6 +713,21 @@ public class Relatorio {
         for (Node n = container; n instanceof Element; n = n.getParentNode()) {
             Element c = (Element) n;
             if (c.getTagName().equals("band")) { garantirAltura(c); return; }
+            if (c.getTagName().endsWith("listContents")) {   // o item da lista cresce para caber o conteúdo; a lista, para caber o item
+                int w = num(c, "width", 0), h = num(c, "height", 0);
+                for (Element f : elementos(c)) {
+                    Element r = reportElement(f);
+                    w = Math.max(w, num(r, "x", 0) + num(r, "width", 0));
+                    h = Math.max(h, num(r, "y", 0) + num(r, "height", 0));
+                }
+                c.setAttribute("width", "" + w);
+                c.setAttribute("height", "" + h);
+                Element lista = donoDoInterior(c);
+                Element re = reportElement(lista);
+                if (num(re, "height", 0) < h) re.setAttribute("height", "" + h);
+                if (num(re, "width", 0) < w) re.setAttribute("width", "" + w);
+                continue;
+            }
             if (c.getTagName().equals("frame")) {
                 Element re = reportElement(c);
                 int w = num(re, "width", 0), h = num(re, "height", 0);
@@ -873,7 +926,12 @@ public class Relatorio {
     }
 
     public boolean existe(String tag, String nome) {
-        for (Element e : filhos(raiz(), tag)) if (e.getAttribute("name").equals(nome)) return true;
+        return existe(raiz(), tag, nome);
+    }
+
+    /** Existe um item com esse nome no conjunto de dados (raiz ou subDataset)? */
+    public static boolean existe(Element conjunto, String tag, String nome) {
+        for (Element e : filhos(conjunto, tag)) if (e.getAttribute("name").equals(nome)) return true;
         return false;
     }
 
@@ -930,13 +988,248 @@ public class Relatorio {
         return l;
     }
 
+    // ------------------------------------------------------------------ containers: molduras e listas
+
+    /** Moldura ou lista: elementos que contêm outros elementos. */
+    public static boolean ehContainer(Element el) {
+        return el != null && (el.getTagName().equals("frame") || tipo(el).equals("list"));
+    }
+
+    /** Onde ficam os elementos de dentro: a própria moldura, ou o listContents da lista. */
+    public static Element interior(Element el) {
+        if (el == null || !tipo(el).equals("list")) return el;
+        Element lista = componente(el);
+        for (Element c : filhos(lista, null)) if (c.getTagName().endsWith("listContents")) return c;
+        return lista;
+    }
+
+    /** Elementos dentro de uma moldura ou lista. */
+    public static List<Element> elementosDentro(Element container) {
+        return elementos(interior(container));
+    }
+
+    /**
+     * Depois de redimensionar uma lista no designer: a caixa da lista mostra um item, então o item
+     * acompanha (altura; e largura, se a lista é vertical), sem ficar menor que o seu conteúdo.
+     */
+    public static void sincronizarLista(Element lista) {
+        if (!tipo(lista).equals("list")) return;
+        Element in = interior(lista), re = reportElement(lista);
+        int w = 0, h = 0;
+        for (Element f : elementos(in)) {
+            Element r = reportElement(f);
+            w = Math.max(w, num(r, "x", 0) + num(r, "width", 0));
+            h = Math.max(h, num(r, "y", 0) + num(r, "height", 0));
+        }
+        int altura = Math.max(num(re, "height", 1), h);
+        in.setAttribute("height", "" + altura);
+        re.setAttribute("height", "" + altura);
+        boolean horizontal = "Horizontal".equals(componente(lista).getAttribute("printOrder"));
+        int largura = Math.max(num(re, "width", 1), w);
+        if (!horizontal) in.setAttribute("width", "" + largura);
+        else if (num(in, "width", 0) > largura) in.setAttribute("width", "" + largura);
+        re.setAttribute("width", "" + largura);
+    }
+
+    /** O elemento (moldura ou lista) dono de um interior; para bandas e molduras, ele mesmo. */
+    public static Element donoDoInterior(Element interior) {
+        if (interior != null && interior.getTagName().endsWith("listContents")) return (Element) interior.getParentNode().getParentNode();
+        return interior;
+    }
+
+    // ------------------------------------------------------------------ listas e conjuntos de dados
+
+    public List<Element> conjuntos() { return filhos(raiz(), "subDataset"); }
+
+    public Element conjunto(String nome) {
+        for (Element d : conjuntos()) if (d.getAttribute("name").equals(nome)) return d;
+        return null;
+    }
+
+    /** Cria um conjunto de dados (subDataset) com uma consulta. */
+    public Element novoConjunto(String nome, String sql) {
+        antesDeAlterar(null);
+        Element d = criar("subDataset");
+        d.setAttribute("name", nome);
+        d.setAttribute("uuid", java.util.UUID.randomUUID().toString());
+        if (sql != null && !sql.isBlank()) {
+            Element q = criar("queryString");
+            q.setAttribute("language", "SQL");
+            q.appendChild(doc.createCDATASection(sql));
+            d.appendChild(q);
+        }
+        inserirOrdenado(raiz(), d, ORDEM_RAIZ);
+        alterado();
+        return d;
+    }
+
+    /** Consulta de um conjunto de dados (ou da raiz). */
+    public static String consultaDe(Element conjunto) {
+        Element q = filho(conjunto, "queryString");
+        return q == null ? "" : q.getTextContent().trim();
+    }
+
+    public void definirConsultaDe(Element conjunto, String sql, String linguagem) {
+        antesDeAlterar(null);
+        Element q = filho(conjunto, "queryString");
+        if (sql == null || sql.isBlank()) { if (q != null) conjunto.removeChild(q); alterado(); return; }
+        if (q == null) { q = criar("queryString"); inserirOrdenado(conjunto, q, conjunto == raiz() ? ORDEM_RAIZ : ORDEM_CONJUNTO); }
+        while (q.getFirstChild() != null) q.removeChild(q.getFirstChild());
+        q.appendChild(doc.createCDATASection(sql));
+        q.setAttribute("language", linguagem == null || linguagem.isBlank() ? "SQL" : linguagem);
+        alterado();
+    }
+
+    /** Cria campo ou parâmetro num conjunto de dados (raiz ou subDataset). */
+    public Element novoDadoEm(Element conjunto, String tag, String nome, String classe) {
+        antesDeAlterar(null);
+        Element e = criar(tag);
+        e.setAttribute("name", nome);
+        e.setAttribute("class", classe == null || classe.isBlank() ? "java.lang.String" : classe);
+        inserirOrdenado(conjunto, e, conjunto == raiz() ? ORDEM_RAIZ : ORDEM_CONJUNTO);
+        alterado();
+        return e;
+    }
+
+    /** Exclui o conjunto e as listas que o usam deixam de ter dados (o datasetRun some junto com elas? não: só avisa). */
+    public List<Element> listasDoConjunto(String nome) {
+        List<Element> l = new ArrayList<>();
+        NodeList runs = doc.getElementsByTagName("*");
+        for (int i = 0; i < runs.getLength(); i++) {
+            Element e = (Element) runs.item(i);
+            if (e.getTagName().endsWith("datasetRun") && nome.equals(e.getAttribute("subDataset"))) {
+                Node comp = e.getParentNode() == null ? null : e.getParentNode().getParentNode();
+                if (comp instanceof Element) l.add((Element) comp);
+            }
+        }
+        return l;
+    }
+
+    public void excluirConjunto(Element ds) {
+        antesDeAlterar(null);
+        raiz().removeChild(ds);
+        alterado();
+    }
+
+    /** O datasetRun de uma lista. */
+    public static Element execucao(Element lista) {
+        for (Element c : filhos(componente(lista), null)) if (c.getTagName().endsWith("datasetRun")) return c;
+        return null;
+    }
+
+    /** Liga a lista a um conjunto de dados. */
+    public void definirConjuntoDaLista(Element lista, String conjunto) {
+        antesDeAlterar(null);
+        Element run = execucao(lista);
+        if (run == null) {
+            run = criar("datasetRun");
+            componente(lista).insertBefore(run, componente(lista).getFirstChild());
+        }
+        run.setAttribute("subDataset", conjunto);
+        alterado();
+    }
+
+    /** De onde vêm os dados da lista: "conexao" (a do relatório), "expressao" (fonte de dados) ou "nenhum". */
+    public static String origemDaLista(Element lista) {
+        Element run = execucao(lista);
+        if (filho(run, "dataSourceExpression") != null) return "expressao";
+        if (filho(run, "connectionExpression") != null) return "conexao";
+        return "nenhum";
+    }
+
+    public void definirOrigemDaLista(Element lista, String origem, String expressao) {
+        antesDeAlterar(null);
+        Element run = execucao(lista);
+        for (String t : new String[]{"connectionExpression", "dataSourceExpression"}) { Element c = filho(run, t); if (c != null) run.removeChild(c); }
+        if (origem.equals("conexao")) inserirOrdenado(run, expressaoNova("connectionExpression", "$P{REPORT_CONNECTION}"), ORDEM_RUN);
+        else if (origem.equals("expressao"))
+            inserirOrdenado(run, expressaoNova("dataSourceExpression", expressao == null || expressao.isBlank()
+                ? "new net.sf.jasperreports.engine.JREmptyDataSource(1)" : expressao), ORDEM_RUN);
+        alterado();
+    }
+
+    /** Parâmetros passados à lista: {nome, expressão}. */
+    public static List<String[]> parametrosDaLista(Element lista) {
+        List<String[]> l = new ArrayList<>();
+        for (Element p : filhos(execucao(lista), "datasetParameter")) l.add(new String[]{p.getAttribute("name"), expressao(p, "datasetParameterExpression")});
+        return l;
+    }
+
+    /** Cria, altera (expressão) ou remove (expressão null) um parâmetro passado à lista. */
+    public void definirParametroDaLista(Element lista, String nome, String expressao) {
+        antesDeAlterar(null);
+        Element run = execucao(lista);
+        Element p = null;
+        for (Element c : filhos(run, "datasetParameter")) if (c.getAttribute("name").equals(nome)) p = c;
+        if (expressao == null) { if (p != null) run.removeChild(p); alterado(); return; }
+        if (p == null) {
+            p = criar("datasetParameter");
+            p.setAttribute("name", nome);
+            inserirOrdenado(run, p, ORDEM_RUN);
+        }
+        Element ex = filho(p, "datasetParameterExpression");
+        if (ex != null) p.removeChild(ex);
+        p.appendChild(expressaoNova("datasetParameterExpression", expressao));
+        alterado();
+    }
+
+    /** Valores devolvidos pela lista: {variável do conjunto, variável do relatório, cálculo}. */
+    public static List<String[]> retornosDaLista(Element lista) {
+        List<String[]> l = new ArrayList<>();
+        for (Element r : filhos(execucao(lista), "returnValue"))
+            l.add(new String[]{r.getAttribute("fromVariable"), r.getAttribute("toVariable"), r.getAttribute("calculation")});
+        return l;
+    }
+
+    public void adicionarRetornoDaLista(Element lista, String de, String para, String calculo) {
+        antesDeAlterar(null);
+        Element r = criar("returnValue");
+        r.setAttribute("fromVariable", de);
+        r.setAttribute("toVariable", para);
+        if (calculo != null && !calculo.isEmpty() && !calculo.equals("Nothing")) r.setAttribute("calculation", calculo);
+        inserirOrdenado(execucao(lista), r, ORDEM_RUN);
+        alterado();
+    }
+
+    public void removerRetornoDaLista(Element lista, int indice) {
+        List<Element> rs = filhos(execucao(lista), "returnValue");
+        if (indice < 0 || indice >= rs.size()) return;
+        antesDeAlterar(null);
+        execucao(lista).removeChild(rs.get(indice));
+        alterado();
+    }
+
+    /** Altura de cada item da lista (listContents) e repetição na horizontal. */
+    public void definirItemDaLista(Element lista, int altura, int largura, boolean horizontal) {
+        antesDeAlterar(null);
+        Element in = interior(lista);
+        in.setAttribute("height", "" + Math.max(1, altura));
+        in.setAttribute("width", "" + (largura > 0 ? largura : num(reportElement(lista), "width", 1)));
+        Element l = componente(lista);
+        l.setAttribute("printOrder", horizontal ? "Horizontal" : "Vertical");
+        Element re = reportElement(lista);
+        if (num(re, "height", 0) < altura) re.setAttribute("height", "" + altura);
+        ajustarContainers((Element) lista.getParentNode());
+        alterado();
+    }
+
     // ------------------------------------------------------------------ edição de campos, parâmetros e variáveis
 
     /** Renomeia um campo, parâmetro, variável ou grupo e atualiza todas as expressões que o usam. */
     public void renomear(Element item, String novo) {
         String tag = item.getTagName(), velho = item.getAttribute("name");
-        if (velho.equals(novo) || existe(tag, novo)) return;
+        Element conjunto = (Element) item.getParentNode();
+        if (tag.equals("subDataset")) { renomearConjunto(item, novo); return; }
+        if (velho.equals(novo) || existe(conjunto, tag, novo)) return;
         antesDeAlterar(null);
+        renomearItem(item, novo);
+        alterado();
+    }
+
+    /** Renomeia e atualiza as referências (sem registrar desfazer). */
+    private void renomearItem(Element item, String novo) {
+        String tag = item.getTagName(), velho = item.getAttribute("name");
+        Element conjunto = (Element) item.getParentNode();
         item.setAttribute("name", novo);
         Map<String, String> trocas = new LinkedHashMap<>();
         switch (tag) {
@@ -955,18 +1248,51 @@ public class Relatorio {
                 break;
             default: break;
         }
-        trocarTextos(doc.getDocumentElement(), trocas);
+        // só nas expressões do mesmo conjunto de dados (um campo de um subDataset pode ter o nome de um do relatório)
+        trocarTextos(doc.getDocumentElement(), trocas, conjunto);
+        // ligações por nome: parâmetros passados ao conjunto e valores devolvidos pelas listas
+        NodeList todos = doc.getElementsByTagName("*");
+        for (int i = 0; i < todos.getLength(); i++) {
+            Element e = (Element) todos.item(i);
+            String local = e.getTagName().substring(e.getTagName().indexOf(':') + 1);
+            Element run = local.equals("datasetParameter") || local.equals("returnValue") ? (Element) e.getParentNode() : null;
+            if (run == null || !run.getTagName().endsWith("datasetRun")) continue;
+            boolean doConjunto = conjunto.getTagName().equals("subDataset") && conjunto.getAttribute("name").equals(run.getAttribute("subDataset"));
+            if (local.equals("datasetParameter") && tag.equals("parameter") && doConjunto && velho.equals(e.getAttribute("name"))) e.setAttribute("name", novo);
+            if (local.equals("returnValue") && tag.equals("variable") && doConjunto && velho.equals(e.getAttribute("fromVariable"))) e.setAttribute("fromVariable", novo);
+            if (local.equals("returnValue") && tag.equals("variable") && conjunto == raiz() && velho.equals(e.getAttribute("toVariable"))) e.setAttribute("toVariable", novo);
+        }
+    }
+
+    private void renomearConjunto(Element ds, String novo) {
+        String velho = ds.getAttribute("name");
+        if (velho.equals(novo) || existe(raiz(), "subDataset", novo)) return;
+        antesDeAlterar(null);
+        ds.setAttribute("name", novo);
+        NodeList todos = doc.getElementsByTagName("*");
+        for (int i = 0; i < todos.getLength(); i++) {
+            Element e = (Element) todos.item(i);
+            if (e.getTagName().endsWith("datasetRun") && velho.equals(e.getAttribute("subDataset"))) e.setAttribute("subDataset", novo);
+        }
         alterado();
     }
 
-    private static void trocarTextos(Node n, Map<String, String> trocas) {
+    private static void trocarTextos(Node n, Map<String, String> trocas) { trocarTextos(n, trocas, null); }
+
+    /** Troca textos nas expressões; com conjunto, só nas expressões (e na consulta) daquele conjunto de dados. */
+    private static void trocarTextos(Node n, Map<String, String> trocas, Element conjunto) {
         if (n.getNodeType() == Node.CDATA_SECTION_NODE || n.getNodeType() == Node.TEXT_NODE) {
+            if (conjunto != null && n.getParentNode() instanceof Element) {
+                Element pai = (Element) n.getParentNode();
+                Element ds = pai.getTagName().equals("queryString") ? (Element) pai.getParentNode() : datasetDe(pai);
+                if (ds != conjunto) return;
+            }
             String v = n.getNodeValue(), o = v;
             for (Map.Entry<String, String> t : trocas.entrySet()) v = v.replace(t.getKey(), t.getValue());
             if (!v.equals(o)) n.setNodeValue(v);
             return;
         }
-        for (Node c = n.getFirstChild(); c != null; c = c.getNextSibling()) trocarTextos(c, trocas);
+        for (Node c = n.getFirstChild(); c != null; c = c.getNextSibling()) trocarTextos(c, trocas, conjunto);
     }
 
     /** Lugares que usam $F{nome}, $P{nome}, $V{nome}: quantidade de expressões. */
@@ -1024,17 +1350,23 @@ public class Relatorio {
     /** Cria ou altera uma variável. resetGrupo só vale com reinicio = Group. Devolve a variável. */
     public Element salvarVariavel(Element v, String nome, String classe, String calculo, String reinicio, String resetGrupo,
                                   String expressao, String inicial) {
+        return salvarVariavel(raiz(), v, nome, classe, calculo, reinicio, resetGrupo, expressao, inicial);
+    }
+
+    /** Cria (no conjunto indicado: raiz ou subDataset) ou altera uma variável. */
+    public Element salvarVariavel(Element conjunto, Element v, String nome, String classe, String calculo, String reinicio, String resetGrupo,
+                                  String expressao, String inicial) {
         antesDeAlterar(null);
-        if (v == null) { v = criar("variable"); inserirOrdenado(raiz(), v, ORDEM_RAIZ); }
+        if (v == null) { v = criar("variable"); inserirOrdenado(conjunto, v, conjunto == raiz() ? ORDEM_RAIZ : ORDEM_CONJUNTO); }
         String velho = v.getAttribute("name");
-        v.setAttribute("name", nome);
+        if (velho.isEmpty()) v.setAttribute("name", nome);
         v.setAttribute("class", classe);
         if (calculo == null || calculo.equals("Nothing")) v.removeAttribute("calculation"); else v.setAttribute("calculation", calculo);
         if (reinicio == null || reinicio.equals("Report")) v.removeAttribute("resetType"); else v.setAttribute("resetType", reinicio);
         if ("Group".equals(reinicio) && resetGrupo != null) v.setAttribute("resetGroup", resetGrupo); else v.removeAttribute("resetGroup");
         textoFilho(v, "variableExpression", expressao, ORDEM_VARIAVEL);
         textoFilho(v, "initialValueExpression", inicial, ORDEM_VARIAVEL);
-        if (!velho.isEmpty() && !velho.equals(nome)) trocarTextos(raiz(), Map.of("$V{" + velho + "}", "$V{" + nome + "}"));
+        if (!velho.isEmpty() && !velho.equals(nome)) renomearItem(v, nome);   // expressões do conjunto e valores devolvidos
         alterado();
         return v;
     }

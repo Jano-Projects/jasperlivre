@@ -86,16 +86,23 @@ public final class Conferencia {
         r.problemas.removeIf(p -> p.nivel == Nivel.DICA && (p.mensagem.startsWith("A função ") || p.mensagem.startsWith("Usa classes do JasperReports"))
             && !funcoesAvisadas.add(p.mensagem));
         regrasDoRelatorio(rel, exprs, r);
+        Layout.regras(rel, r, cp);
         r.problemas.sort(Comparator.comparing((Problema p) -> p.nivel));
         return r;
     }
 
     /** Uma só expressão (assistente): problemas e o tipo do resultado. */
     public static Resultado conferirExpressao(Relatorio rel, String texto, String tipoEsperado, List<Path> cp) {
+        return conferirExpressao(rel, rel.raiz(), texto, tipoEsperado, cp);
+    }
+
+    /** Confere uma expressão avaliada num conjunto de dados (raiz ou subDataset). */
+    public static Resultado conferirExpressao(Relatorio rel, Element conjunto, String texto, String tipoEsperado, List<Path> cp) {
+        if (conjunto == null) conjunto = rel.raiz();
         Resultado r = new Resultado();
         List<String[]> itens = new ArrayList<>();
         itens.add(new String[]{texto, tipoEsperado == null ? "java.lang.Object" : tipoEsperado});
-        for (String[] m : analisar(rel, rel.raiz(), itens, cp, r).get(0)) r.problemas.add(new Problema(Nivel.valueOf(m[0]), "Expressão", m[1], null));
+        for (String[] m : analisar(rel, conjunto, itens, cp, r).get(0)) r.problemas.add(new Problema(Nivel.valueOf(m[0]), "Expressão", m[1], null));
         r.problemas.sort(Comparator.comparing((Problema p) -> p.nivel));
         return r;
     }

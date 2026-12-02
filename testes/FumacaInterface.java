@@ -134,6 +134,25 @@ public class FumacaInterface {
                 return ok;
             });
         } else System.out.println("  - prévia real: nenhuma versão do JasperReports aqui (testada no CI)");
+        passo("lista: ferramenta, propriedades, estrutura e conjuntos de dados", () -> {
+            jano.jasperlivre.Designer dz = (jano.jasperlivre.Designer) designer;
+            org.w3c.dom.Element sum = rel.bandaDaSecao("summary");
+            org.w3c.dom.Element lista = rel.novoElemento(sum, "list", 0, 30, 300, 18, null);
+            org.w3c.dom.Element ds = rel.conjuntos().get(0);
+            rel.novoDadoEm(ds, "field", "PARCELA", "java.lang.String");
+            org.w3c.dom.Element dentro = rel.novoElemento(lista, "textField", 0, 0, 80, 18, "$F{PARCELA}");
+            dz.selecionar(lista);
+            JComponent props = (JComponent) campo(janela, "propriedades");
+            boolean secaoLista = false;
+            for (Component c : ((Container) campo(props, "corpo")).getComponents())
+                if (c instanceof JLabel && "LISTA".equals(((JLabel) c).getText())) secaoLista = true;
+            dz.selecionar(dentro);
+            JTree est = (JTree) campo(campo(janela, "estrutura"), "arvore");
+            JTree dados = (JTree) campo(campo(janela, "dados"), "arvore");
+            boolean temConjunto = false;
+            for (int i = 0; i < dados.getRowCount(); i++) if (String.valueOf(dados.getPathForRow(i).getLastPathComponent()).startsWith("Conjuntos de dados")) temConjunto = true;
+            return secaoLista && temConjunto && est.getSelectionCount() == 1 && desenhar(dz) && desenhar(props);
+        });
         passo("abrir relatório com sub-relatório", () -> {
             Method m = janela.getClass().getMethod("abrir", Path.class);
             m.invoke(janela, Path.of("testes/relatorios/pedido-com-itens.jrxml").toAbsolutePath());

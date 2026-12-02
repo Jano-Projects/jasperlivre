@@ -95,7 +95,7 @@ public class PainelEstrutura extends JPanel {
     private void adicionar(DefaultMutableTreeNode pai, Element container, String filtro) {
         for (Element el : elementos(container)) {
             DefaultMutableTreeNode n = new DefaultMutableTreeNode(new No(el, rotulo(el), icone(el), false));
-            if (el.getTagName().equals("frame")) adicionar(n, el, filtro);
+            if (ehContainer(el)) adicionar(n, interior(el), filtro);
             if (filtro.isEmpty() || n.getChildCount() > 0 || textoDe(el).toLowerCase().contains(filtro)) pai.add(n);
         }
     }
@@ -109,7 +109,8 @@ public class PainelEstrutura extends JPanel {
     private static String rotulo(Element el) {
         String t = ehTexto(el) ? conteudo(el) : tipo(el).equals("image") ? expressao(el, "imageExpression")
             : tipo(el).equals("subreport") ? (arquivoSubrelatorio(el) != null ? arquivoSubrelatorio(el) : expressao(el, "subreportExpression"))
-            : tipo(el).matches("barcode|qrcode") ? codigo(el) : "";
+            : tipo(el).matches("barcode|qrcode") ? codigo(el)
+            : tipo(el).equals("list") && execucao(el) != null ? "Lista · " + execucao(el).getAttribute("subDataset") : "";
         t = t.trim().replaceAll("\\s+", " ");
         if (t.length() > 40) t = t.substring(0, 39) + "…";
         return t.isEmpty() ? tipoAmigavel(el) : t;
@@ -123,6 +124,7 @@ public class PainelEstrutura extends JPanel {
             case "ellipse": return "elipse";
             case "image": return "imagem";
             case "frame": return "moldura";
+            case "list": return "lista";
             case "subreport": return "subrelatorio";
             case "break": return "quebra";
             case "barcode": return "codigobarras";

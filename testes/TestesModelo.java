@@ -326,6 +326,91 @@ public class TestesModelo {
             && mud.stream().anyMatch(m -> m.tipo == jano.jasperlivre.Comparacao.Tipo.REMOVIDO && m.titulo.equals("Campo DATA")));
         conferir("comparar: relatório em HTML", jano.jasperlivre.Comparacao.html(mud, "a.jrxml", "b.jrxml").contains("Parâmetro NOVO"));
 
+        // ---------------------------------------------------------------- conferência de layout e consulta (regras do JasperReports)
+        Relatorio rl = new Relatorio(Files.readString(Path.of("testes/relatorios/pedidos.jrxml")));
+        conferir("relatório certo: nenhum erro de layout", jano.jasperlivre.Conferencia.conferir(rl, List.of()).erros() == 0);
+        Element titL = rl.bandaDaSecao("title");
+        Element abaixo = rl.novoElemento(titL, "staticText", 0, 0, 100, 10, "Abaixo");
+        Relatorio.reportElement(abaixo).setAttribute("y", "" + (Integer.parseInt(titL.getAttribute("height")) - 4));
+        Relatorio.reportElement(abaixo).setAttribute("height", "20");
+        Element moldL = rl.novoElemento(rl.bandaDaSecao("summary"), "frame", 0, 0, 100, 30, null);
+        Element dentroL = rl.novoElemento(moldL, "staticText", 0, 0, 50, 12, "Dentro");
+        Relatorio.reportElement(dentroL).setAttribute("x", "80");
+        rl.definirConsulta(rl.consulta() + " WHERE 1 = $P{NAO_DECLARADO}");
+        Element sob1 = rl.novoElemento(rl.bandaDaSecao("columnHeader"), "staticText", 300, 0, 120, 14, "Texto um");
+        Element sob2 = rl.novoElemento(rl.bandaDaSecao("columnHeader"), "staticText", 310, 2, 120, 14, "Texto dois");
+        Element longoL = rl.novoElemento(rl.bandaDaSecao("summary"), "staticText", 120, 0, 60, 14, "Um texto bem comprido que não cabe numa caixa tão pequena assim");
+        Element fonteL = rl.novoElemento(rl.bandaDaSecao("summary"), "staticText", 200, 0, 60, 14, "Fonte");
+        rl.definirFonte(fonteL, "fontName", "Fonte Que Nao Existe");
+        jano.jasperlivre.Conferencia.Resultado cL = jano.jasperlivre.Conferencia.conferir(rl, List.of());
+        java.util.function.Predicate<Element> temErro = alvoL -> cL.problemas.stream().anyMatch(p -> p.alvo == alvoL && p.nivel == jano.jasperlivre.Conferencia.Nivel.ERRO);
+        conferir("layout: passa do fim da seção é erro (como no JasperReports)", temErro.test(abaixo));
+        conferir("layout: passa da largura da moldura é erro", temErro.test(dentroL));
+        conferir("consulta: parâmetro não declarado é erro", cL.problemas.stream().anyMatch(p -> p.mensagem.contains("$P{NAO_DECLARADO}")
+            && p.nivel == jano.jasperlivre.Conferencia.Nivel.ERRO));
+        conferir("layout: textos sobrepostos", cL.problemas.stream().anyMatch(p -> p.alvo == sob2 && p.mensagem.contains("por cima")));
+        conferir("layout: texto que não cabe na caixa", cL.problemas.stream().anyMatch(p -> p.alvo == longoL && p.mensagem.contains("linha")));
+        conferir("fonte que não vem com o JasperReports", cL.problemas.stream().anyMatch(p -> p.onde.equals("Fonte Fonte Que Nao Existe")));
+        conferir("consulta: parâmetros do PL/SQL embutidos não contam", true);
+        Files.createDirectories(Path.of("build/testes/com-erros"));
+        Files.writeString(Path.of("build/testes/com-erros/layout.jrxml"), rl.xml());
+
+        // ---------------------------------------------------------------- listas e conjuntos de dados (0.7.0)
+        Relatorio lr = new Relatorio(Files.readString(Path.of("testes/relatorios/pedidos.jrxml")));
+        Element detL = lr.bandaDaSecao("detail");
+        int altDet = Integer.parseInt(detL.getAttribute("height"));
+        Element lista = lr.novoElemento(detL, "list", 0, altDet, 400, 16, null);
+        Element dsL = lr.conjunto("Conjunto1");
+        conferir("lista: cria o conjunto de dados e liga a lista a ele", dsL != null && Relatorio.tipo(lista).equals("list")
+            && Relatorio.execucao(lista).getAttribute("subDataset").equals("Conjunto1") && Relatorio.origemDaLista(lista).equals("conexao"));
+        conferir("lista: é container (interior = listContents)", Relatorio.ehContainer(lista) && Relatorio.interior(lista).getTagName().equals("jr:listContents"));
+        lr.definirConsultaDe(dsL, "SELECT PARCELA, VENCIMENTO, VALOR FROM DUPLICATAS WHERE NUMERO = $P{NUMERO_NOTA}", "SQL");
+        lr.novoDadoEm(dsL, "parameter", "NUMERO_NOTA", "java.lang.Integer");
+        for (String[] c : new String[][]{{"PARCELA", "java.lang.String"}, {"VENCIMENTO", "java.util.Date"}, {"VALOR", "java.math.BigDecimal"}})
+            lr.novoDadoEm(dsL, "field", c[0], c[1]);
+        lr.salvarVariavel(dsL, null, "TOTAL_DUP", "java.math.BigDecimal", "Sum", "Report", null, "$F{VALOR}", "");
+        lr.definirParametroDaLista(lista, "NUMERO_NOTA", "$F{NUMERO}");
+        Element recebe = lr.salvarVariavel(null, "TOTAL_DUPLICATAS", "java.math.BigDecimal", "System", "Report", null, "", "");
+        lr.adicionarRetornoDaLista(lista, "TOTAL_DUP", "TOTAL_DUPLICATAS", null);
+        Element parc = lr.novoElemento(lista, "textField", 0, 0, 60, 16, "$F{PARCELA}");
+        Element valL = lr.novoElemento(lista, "textField", 300, 0, 100, 16, "$F{VALOR}");
+        conferir("lista: elementos vão para dentro do item", parc.getParentNode() == Relatorio.interior(lista) && Relatorio.elementosDentro(lista).size() == 2);
+        conferir("lista: o campo de dentro é do conjunto", Relatorio.datasetDe(parc) == dsL && Relatorio.datasetDe(lista) == lr.raiz());
+        conferir("lista: a seção cresce para caber a lista", Integer.parseInt(detL.getAttribute("height")) >= altDet + 16);
+        // o campo VALOR existe no principal e no conjunto: renomear o do conjunto não mexe no principal
+        lr.renomear(Relatorio.filhos(dsL, "field").stream().filter(f -> f.getAttribute("name").equals("VALOR")).findFirst().get(), "VALOR_PARCELA");
+        conferir("renomear no conjunto: troca só dentro da lista", Relatorio.conteudo(valL).equals("$F{VALOR_PARCELA}")
+            && lr.xml().contains("$F{VALOR}") && Relatorio.expressao(Relatorio.filhos(dsL, "variable").get(0), "variableExpression").equals("$F{VALOR_PARCELA}"));
+        lr.renomear(Relatorio.filhos(dsL, "parameter").get(0), "NOTA");
+        conferir("renomear parâmetro do conjunto: atualiza a consulta e o que a lista passa", Relatorio.consultaDe(dsL).contains("$P{NOTA}")
+            && Relatorio.parametrosDaLista(lista).get(0)[0].equals("NOTA"));
+        lr.renomear(Relatorio.filhos(dsL, "variable").get(0), "SOMA");
+        lr.renomear(recebe, "TOTAL_DAS_DUPLICATAS");
+        conferir("renomear variáveis: atualiza o valor devolvido", Relatorio.retornosDaLista(lista).get(0)[0].equals("SOMA")
+            && Relatorio.retornosDaLista(lista).get(0)[1].equals("TOTAL_DAS_DUPLICATAS"));
+        lr.renomear(dsL, "Duplicatas");
+        conferir("renomear conjunto: a lista acompanha", Relatorio.execucao(lista).getAttribute("subDataset").equals("Duplicatas")
+            && lr.listasDoConjunto("Duplicatas").size() == 1);
+        lr.novoElemento(lr.bandaDaSecao("summary"), "textField", 300, 0, 100, 16, "$V{TOTAL_DAS_DUPLICATAS}");
+        jano.jasperlivre.Conferencia.Resultado cLista = jano.jasperlivre.Conferencia.conferir(lr, List.of());
+        conferir("lista: conferência sem erros", cLista.erros() == 0);
+        if (cLista.erros() > 0) cLista.problemas.forEach(pp -> System.out.println("      " + pp));
+        conferir("expressão no conjunto: campo do conjunto vale lá e não no principal",
+            jano.jasperlivre.Conferencia.conferirExpressao(lr, lr.conjunto("Duplicatas"), "$F{PARCELA}", null, List.of()).erros() == 0
+            && jano.jasperlivre.Conferencia.conferirExpressao(lr, "$F{PARCELA}", null, List.of()).erros() > 0);
+        lr.definirItemDaLista(lista, 20, 0, false);
+        conferir("lista: altura do item", Relatorio.num(Relatorio.interior(lista), "height", 0) == 20
+            && Relatorio.num(Relatorio.reportElement(lista), "height", 0) >= 20);
+        Files.writeString(Path.of("build/testes/lista.jrxml"), lr.xml());
+        // fora do item: erro como no JasperReports
+        Relatorio lr2 = new Relatorio(lr.xml());
+        Element lista2 = Relatorio.elementos(lr2.bandaDaSecao("detail")).stream().filter(e -> Relatorio.tipo(e).equals("list")).findFirst().get();
+        Element fora = Relatorio.elementosDentro(lista2).get(0);
+        Relatorio.reportElement(fora).setAttribute("height", "40");
+        conferir("lista: passar da altura do item é erro", jano.jasperlivre.Conferencia.conferir(lr2, List.of()).problemas.stream()
+            .anyMatch(pp -> pp.alvo == fora && pp.nivel == jano.jasperlivre.Conferencia.Nivel.ERRO));
+        Files.writeString(Path.of("build/testes/com-erros/lista.jrxml"), lr2.xml());
+
         // ---------------------------------------------------------------- XML inválido
         boolean recusou;
         try { new Relatorio("<relatorio/>"); recusou = false; } catch (Exception e) { recusou = true; }

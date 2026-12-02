@@ -48,17 +48,18 @@ ele abra sem surpresas. Tudo com software livre, rodando no seu computador.
 
 - **Página no formato de impressão**: a folha em tamanho real (A4, A3, A5, Carta, Ofício ou personalizado), **retrato ou paisagem**, com margens, réguas em centímetros e as seções empilhadas: título, cabeçalhos, grupos, detalhe, rodapés e resumo.
 - **Prévia da página** (F5): o detalhe repetido até encher a folha e o rodapé no fim, para ver o resultado antes de imprimir.
-- **Elementos**: textos, campos, linhas, retângulos, elipses, **imagens** (mostradas de verdade), **molduras**, **código de barras**, **QR Code**, **sub-relatórios** e **quebras de página**, numa paleta ao lado da folha. Dá para mover entre seções e para dentro de molduras, redimensionar pelas alças, e a seção cresce sozinha quando o elemento não cabe.
+- **Elementos**: textos, campos, linhas, retângulos, elipses, **imagens** (mostradas de verdade), **molduras**, **listas**, **código de barras**, **QR Code**, **sub-relatórios** e **quebras de página**, numa paleta ao lado da folha. Dá para mover entre seções e para dentro de molduras, redimensionar pelas alças, e a seção cresce sozinha quando o elemento não cabe.
 - **Seleção múltipla**: alinhar, igualar tamanhos e distribuir (menu *Formatar*, Ctrl+Shift+setas), e **copiar e colar entre relatórios**, levando junto os campos e parâmetros usados.
 - **Prévia real** (F6): o relatório gerado pelo próprio JasperReports, com dados de exemplo ou de um **CSV** (sem banco), páginas na tela e PDF.
 - **Comparar versões**: o que mudou entre dois relatórios (`.jrxml` ou `.jasper`), com antes e depois de cada propriedade e relatório em HTML para a homologação.
-- **Conferir fórmulas** (F8): todas as expressões compiladas com os tipos dos campos, como o JasperReports faz, com erros em português e um clique para ir ao elemento. Pega também armadilhas que só aparecem na impressão (campo nulo, texto com `==`, total no título, "Página X de Y").
+- **Conferir fórmulas** (F8): todas as expressões compiladas com os tipos dos campos, como o JasperReports faz, com erros em português e um clique para ir ao elemento. Pega também armadilhas que só aparecem na impressão (campo nulo, texto com `==`, total no título, "Página X de Y") e os erros de layout que o JasperReports só mostra ao compilar (elemento fora da seção, da moldura ou da lista, parâmetro da consulta não declarado).
 - **Variáveis, grupos e estilos**: somas, contagens e subtotais por grupo, grupos com nova página e cabeçalho repetido, estilos aplicados a vários elementos. Renomear um campo atualiza todas as expressões.
 - **Impressão**: campos que esticam, elementos que descem junto, "avaliar no fim do relatório", o que fazer sem dados, colunas para etiquetas.
 - **Assistente de expressões** (*fx*): campos, parâmetros, variáveis e funções prontas (texto, datas, números, máscaras de CNPJ, CPF, CEP e chave da NF-e), com conferência de parênteses, aspas e nomes.
 - **Texto com HTML** (e *styled* e RTF), desenhado no designer como sai na impressão, e **"imprimir quando"** em qualquer elemento.
 - **Propriedades**: fonte, estilo, alinhamento, cores, borda e formatos prontos de moeda, porcentagem, números e datas, em milímetros.
 - **Dados**: consulta SQL, campos, parâmetros e variáveis. Dois cliques num campo criam a coluna, e os campos podem ser gerados a partir do `SELECT`.
+- **Listas e conjuntos de dados**: repita linhas de outra consulta dentro do relatório (duplicatas, observações) sem sub-relatório. A consulta, os campos e as variáveis do conjunto ficam no painel Dados; os parâmetros passados e os valores devolvidos, nas propriedades da lista.
 - **Sub-relatórios**: a caixa mostra o arquivo usado, as propriedades mostram os parâmetros e a origem dos dados, e dois cliques abrem o `.jrxml` dele numa janela nova.
 - **Aba Estrutura** com todas as seções e elementos, guias de alinhamento ao arrastar e frente/fundo.
 - **Aba XML** sempre sincronizada com o designer, com busca e substituição (Ctrl+F).
@@ -75,6 +76,9 @@ ele abra sem surpresas. Tudo com software livre, rodando no seu computador.
 <tr>
 <td><img src="docs/capturas/previa-real.png" alt="Prévia real: o relatório gerado pelo JasperReports com dados de exemplo"></td>
 <td><img src="docs/capturas/comparar.png" alt="Comparar versões: as mudanças entre duas versões do DANFE, com antes e depois"></td>
+</tr>
+<tr>
+<td colspan="2"><img src="docs/capturas/lista.png" alt="Uma lista com as duplicatas no detalhe: o conjunto de dados no painel Dados e, nas propriedades, o parâmetro passado, o valor devolvido e o tamanho de cada item"></td>
 </tr>
 <tr>
 <td colspan="2"><img src="docs/capturas/conferencia.png" alt="Conferência das fórmulas: a aba Estrutura à esquerda e, nas mensagens, os erros e avisos de cada expressão com o trecho marcado"></td>

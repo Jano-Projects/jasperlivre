@@ -101,10 +101,36 @@ public final class Previa {
                 e.removeAttribute("class");
                 n++;
             }
-            return n > 0 ? r.xml() : xml;
+            // listas cujo conjunto de dados roda uma consulta: sem banco na prévia, recebem linhas de exemplo
+            int listas = 0;
+            org.w3c.dom.NodeList todos = r.raiz().getOwnerDocument().getElementsByTagName("*");
+            List<org.w3c.dom.Element> runs = new ArrayList<>();
+            for (int i = 0; i < todos.getLength(); i++)
+                if (((org.w3c.dom.Element) todos.item(i)).getTagName().endsWith("datasetRun")) runs.add((org.w3c.dom.Element) todos.item(i));
+            for (org.w3c.dom.Element run : runs) {
+                org.w3c.dom.Element ds = r.conjunto(run.getAttribute("subDataset"));
+                org.w3c.dom.Element con = Relatorio.filho(run, "connectionExpression");
+                if (ds == null || con == null || Relatorio.consultaDe(ds).isEmpty()) continue;
+                org.w3c.dom.Element fonte = run.getOwnerDocument().createElement("dataSourceExpression");
+                fonte.appendChild(run.getOwnerDocument().createCDATASection("jano.jasperlivre.Previa.linhasDeExemplo(" + LINHAS_LISTA + ")"));
+                run.replaceChild(fonte, con);
+                listas++;
+            }
+            if (listas > 0) log.accept("(na prévia, as listas com consulta própria mostram " + LINHAS_LISTA + " linhas de exemplo, já que não há banco)");
+            return n + listas > 0 ? r.xml() : xml;
         } catch (Exception e) {
             return xml;
         }
+    }
+
+    static final int LINHAS_LISTA = 3;
+
+    /** Usado na cópia da prévia (roda dentro do JasperReports): fonte de dados com linhas de exemplo para uma lista. */
+    public static Object linhasDeExemplo(int n) throws ClassNotFoundException {
+        Class<?> fonteC = Class.forName("net.sf.jasperreports.engine.JRDataSource");
+        List<Map<String, String>> l = new ArrayList<>();
+        for (int i = 0; i < n; i++) l.add(null);
+        return Proxy.newProxyInstance(Previa.class.getClassLoader(), new Class<?>[]{fonteC}, new FonteDeDados(l, true));
     }
 
     private static final Set<String> subAvisados = new HashSet<>();
@@ -225,7 +251,17 @@ public final class Previa {
             if (total > limite) System.out.println("AVISO: mostrando as " + limite + " primeiras de " + total + " páginas (o PDF tem todas).");
             System.out.println("Prévia gerada: " + total + " página(s).");
         } catch (InvocationTargetException e) {
-            System.out.println("ERRO: " + explicar(raiz(e)));
+            Throwable fundo = e;
+            String expressao = null;
+            for (Throwable t = e; t != null; t = t.getCause()) {
+                if (t.getMessage() != null && t.getMessage().contains("source text:"))
+                    expressao = t.getMessage().replaceAll("(?s).*source text:\\s*", "").trim();
+                fundo = t;
+                if (t.getCause() == t) break;
+            }
+            String msg = explicar(fundo);
+            if (expressao != null) msg += " Expressão: " + (expressao.length() > 160 ? expressao.substring(0, 159) + "…" : expressao);
+            System.out.println("ERRO: " + msg);
             System.exit(1);
         } catch (ClassNotFoundException e) {
             System.out.println("ERRO: a biblioteca JasperReports não foi encontrada nesta versão (" + e.getMessage() + ").");

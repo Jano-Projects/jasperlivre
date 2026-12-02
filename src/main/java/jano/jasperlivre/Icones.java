@@ -76,6 +76,11 @@ public final class Icones implements Icon {
             case "moldura":
                 g.setColor(CINZA); g.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 1, new float[]{3, 2}, 0));
                 g.drawRect(2, 3, 16, 14); g.setStroke(new BasicStroke(1.4f)); g.drawRect(5, 6, 6, 4); g.drawLine(5, 13, 15, 13); break;
+            case "lista":
+                g.setColor(CINZA); g.setStroke(new BasicStroke(1.4f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 1, new float[]{3, 2}, 0));
+                g.drawRect(2, 2, 16, 16); g.setStroke(new BasicStroke(1.4f)); g.setColor(AZUL);
+                for (int yy : new int[]{5, 10, 15}) { g.fillRect(5, yy - 1, 2, 2); g.drawLine(9, yy, 15, yy); }
+                break;
             case "codigobarras":
                 g.setColor(CINZA); int[] larg = {2, 1, 1, 2, 1, 3, 1, 1, 2, 1};
                 for (int i = 0, x0 = 2; i < larg.length && x0 < 18; x0 += larg[i] + 1, i++) g.fillRect(x0, 4, larg[i], 12);

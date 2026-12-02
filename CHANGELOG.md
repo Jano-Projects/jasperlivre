@@ -1,5 +1,26 @@
 # Histórico de versões
 
+## 0.7.0 — 2026-12-02
+
+### Listas e conjuntos de dados
+- Nova ferramenta **Lista** na paleta: repete o que está dentro dela para cada linha de um **conjunto de dados** (subDataset), como as duplicatas ou as observações de uma nota, sem sub-relatório.
+- Painel Dados → **Conjuntos de dados**: criar, renomear e excluir conjuntos; editar a **consulta** (SQL ou PL/SQL), **criar campos a partir do SELECT** (e os parâmetros usados nele) e editar campos, parâmetros e variáveis do conjunto.
+- Propriedades da lista: conjunto de dados (ou um novo), **de onde vêm as linhas** (consulta com a conexão do relatório, expressão ou nenhuma), **parâmetros passados**, **valores devolvidos** a variáveis do relatório, tamanho de cada item e repetição na horizontal.
+- Elementos podem ser criados, arrastados e colados **dentro** da lista; a lista aparece na Estrutura e no designer com o nome do conjunto.
+- Expressões dentro da lista usam o conjunto certo: o assistente (fx) mostra os campos do conjunto e confere a expressão com eles; um campo novo criado dentro da lista já vem com um campo do conjunto.
+- **Renomear** campo, parâmetro ou variável de um conjunto troca só as expressões daquele conjunto (o DANFE tem campos com o mesmo nome no principal e nos conjuntos) e atualiza os parâmetros passados e os valores devolvidos. Renomear o conjunto atualiza as listas que o usam.
+- **Prévia real**: listas com consulta própria mostram 3 linhas de exemplo (não há banco na prévia).
+
+### Conferência: regras de layout e de consulta do JasperReports
+- Os erros que o JasperReports só mostra ao compilar aparecem antes, na conferência (F8), com clique para o elemento: elemento que passa do fim da seção, da largura da moldura ou da altura/largura do item da lista; largura negativa; seções que não cabem na altura da página; parâmetro usado na consulta (`$P{...}`) e não declarado.
+- Avisos do que compila mas sai errado: elemento fora do papel, texto fixo que não cabe na caixa (medido com a fonte), seção de detalhe ou grupo maior que a página, textos sobrepostos.
+- Dica para fontes que não vêm com o JasperReports (no PDF só saem iguais se o computador tiver a extensão da fonte; as DejaVu sempre funcionam).
+
+### Testes
+- Testes do modelo para listas, conjuntos e renomeação por conjunto; o relatório com lista é compilado, conferido e gerado na prévia real com o JasperReports.
+- O JasperReports recusa os mesmos erros de layout que a conferência aponta (seção, moldura, item da lista e parâmetro da consulta).
+- Teste da interface com a lista (propriedades, estrutura e conjuntos de dados).
+
 ## 0.6.0 — 2026-12-01
 
 ### Prévia real (F6)

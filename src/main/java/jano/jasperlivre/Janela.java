@@ -683,11 +683,13 @@ public class Janela extends JFrame {
             {"texto", "Texto fixo"}, {"campo", "Campo (expressão)"}, null,
             {"linha", "Linha"}, {"retangulo", "Retângulo"}, {"elipse", "Elipse"}, null,
             {"imagem", "Imagem (logotipo, figura)"}, {"codigobarras", "Código de barras (ex.: chave da NF-e)"}, {"qrcode", "QR Code"}, null,
-            {"moldura", "Moldura: agrupa elementos que se movem juntos"}, {"subrelatorio", "Sub-relatório"}, {"quebra", "Quebra de página"}};
+            {"moldura", "Moldura: agrupa elementos que se movem juntos"},
+            {"lista", "Lista: repete o seu conteúdo para cada linha de um conjunto de dados (ex.: duplicatas da nota)"},
+            {"subrelatorio", "Sub-relatório"}, {"quebra", "Quebra de página"}};
         for (String[] f : itens) {
             if (f == null) { p.addSeparator(); continue; }
             JToggleButton b = new JToggleButton(Icones.de(f[0], 22), f[0].equals("selecao"));
-            b.setToolTipText("<html><b>" + f[1] + "</b>" + (f[0].equals("selecao") ? "" : "<br>Escolha e clique na folha, dentro da seção (ou moldura).") + "</html>");
+            b.setToolTipText("<html><b>" + f[1] + "</b>" + (f[0].equals("selecao") ? "" : "<br>Escolha e clique na folha, dentro da seção (ou moldura/lista).") + "</html>");
             b.setFocusable(false);
             b.addActionListener(e -> { if (abas.getSelectedIndex() != 0) abas.setSelectedIndex(0); if (designer.isPrevia()) alternarPrevia(false); designer.setFerramenta(f[0]); });
             g.add(b); p.add(b); ferramentas.put(f[0], b);

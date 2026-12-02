@@ -32,12 +32,13 @@ bash ferramentas/testar.sh
 
 | Etapa | O que confere |
 |---|---|
-| 1. Modelo | `testes/TestesModelo.java`: ler, editar, desfazer e gravar `.jrxml`; ordem do schema; seções, grupos, campos e consulta; elementos novos, molduras, alinhar, copiar e colar, conferência de expressões. Grava `build/testes/*.jrxml` |
+| 1. Modelo | `testes/TestesModelo.java`: ler, editar, desfazer e gravar `.jrxml`; ordem do schema; seções, grupos, campos e consulta; elementos novos, molduras, listas e conjuntos de dados, alinhar, copiar e colar, conferência de expressões e de layout. Grava `build/testes/*.jrxml` (e `build/testes/com-erros/`, com erros de propósito) |
 | 2. Interface | `testes/FumacaInterface.java`: abre a janela com um relatório, desenha o designer, cria os elementos novos, seleciona vários, alinha, copia e cola, troca o tema, liga a prévia, abre a aba XML e a ajuda. Qualquer exceção reprova |
 | 3. Compilação real | Compila `testes/relatorios/*.jrxml` e os gerados na etapa 1 (inclusive código de barras e QR Code) com **cada versão** do JasperReports baixada |
 | 4. Recuperação | Recupera o `.jrxml` de um `.jasper` compilado na etapa 3 e o compila de novo |
 | 5. Conferência × compilação | Todo relatório compilado na etapa 3 passa pela conferência das fórmulas (`--conferir`) sem nenhum erro |
-| 6. Prévia real | Gera PDF e páginas (`--prever`) com cada versão: dados de exemplo, CSV (`testes/dados/pedidos.csv`), código de barras, QR Code, grupos e subDataset |
+| 5b. Erros de layout | O JasperReports recusa os relatórios de `build/testes/com-erros/` com os mesmos erros que a conferência aponta (seção, moldura, item da lista, parâmetro da consulta) |
+| 6. Prévia real | Gera PDF e páginas (`--prever`) com cada versão: dados de exemplo, CSV (`testes/dados/pedidos.csv`), código de barras, QR Code, grupos, subDataset e lista com consulta própria |
 
 Ao achar um relatório que o editor não trata bem, coloque uma cópia **sem dados sensíveis** em `testes/relatorios/`. Ele passa a ser compilado em todos os testes.
 

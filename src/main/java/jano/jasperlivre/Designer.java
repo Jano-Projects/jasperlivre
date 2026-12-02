@@ -214,9 +214,9 @@ public class Designer extends JComponent {
     private void coletar(Element container, int ox, int oy, List<Object[]> l) {
         for (Element el : elementos(container)) {
             l.add(new Object[]{el, ox, oy});
-            if (el.getTagName().equals("frame")) {
+            if (ehContainer(el)) {
                 Element re = reportElement(el);
-                coletar(el, ox + num(re, "x", 0), oy + num(re, "y", 0), l);
+                coletar(interior(el), ox + num(re, "x", 0), oy + num(re, "y", 0), l);
             }
         }
     }
@@ -234,6 +234,7 @@ public class Designer extends JComponent {
 
     /** Origem absoluta do interior de um container (banda ou moldura). */
     private int[] origemDoContainer(Element c) {
+        c = donoDoInterior(c);
         if (c.getTagName().equals("band")) return new int[]{rel.margem("left"), topoDaBanda(c)};
         int[] o = origem(c);
         Element re = reportElement(c);
@@ -248,7 +249,7 @@ public class Designer extends JComponent {
         List<Object[]> al = alvos();
         for (int i = al.size() - 1; i >= 0; i--) {
             Element el = (Element) al.get(i)[0];
-            if (!el.getTagName().equals("frame") || el == ignorar || (ignorar != null && contem(ignorar, el))) continue;
+            if (!ehContainer(el) || el == ignorar || (ignorar != null && contem(ignorar, el))) continue;
             Element re = reportElement(el);
             double x = (Integer) al.get(i)[1] + num(re, "x", 0), y = (Integer) al.get(i)[2] + num(re, "y", 0);
             if (px >= x && px < x + num(re, "width", 0) && py >= y && py < y + num(re, "height", 0)) return el;
@@ -437,6 +438,7 @@ public class Designer extends JComponent {
             else for (Element el : sel) {
                 Element re = reportElement(el);
                 if (num(re, "y", 0) < 0) re.setAttribute("y", "0");
+                if (modo != 1) sincronizarLista(el);
                 ajustarContainers((Element) el.getParentNode());
             }
             rel.alterado();
@@ -497,7 +499,7 @@ public class Designer extends JComponent {
         int ax = o[0] + num(re, "x", 0), ay = o[1] + num(re, "y", 0);
         double cx = ax + num(re, "width", 0) / 2.0, cy = ay + num(re, "height", 0) / 2.0;
         Element destino = el.getTagName().equals("break") ? bandaEm(cy) : containerEm(cx, cy, el);
-        if (destino != null && destino != pai) {
+        if (destino != null && interior(destino) != pai) {
             int[] od = origemDoContainer(destino);
             rel.moverPara(el, destino, encaixe(ax - od[0]), encaixe(ay - od[1]));
         } else {
@@ -578,6 +580,7 @@ public class Designer extends JComponent {
             case "elipse": return new Object[]{"ellipse", 80, 40, null};
             case "imagem": return new Object[]{"image", 100, 60, "\"logo.png\""};
             case "moldura": return new Object[]{"frame", 220, 60, null};
+            case "lista": return new Object[]{"list", 300, 20, null};
             case "subrelatorio": return new Object[]{"subreport", 300, 50, "\"subrelatorio.jasper\""};
             case "quebra": return new Object[]{"break", 0, 1, null};
             case "codigobarras": return new Object[]{"barcode", 220, 40, "\"35261100000000000000550010000000011000000010\""};
@@ -597,7 +600,15 @@ public class Designer extends JComponent {
         int x = quebra ? 0 : Math.max(0, Math.min(encaixe(px - o[0]), largura - 10));
         int y = Math.max(0, encaixe(py - o[1]));
         int w = quebra ? rel.larguraColuna() : Math.max(10, Math.min((Integer) m[1], largura - x));
-        Element novo = rel.novoElemento(container, (String) m[0], x, y, w, (Integer) m[2], (String) m[3]);
+        String conteudo = (String) m[3];
+        if (ferramenta.equals("campo") && conteudo != null) {
+            // dentro de lista, o campo é do conjunto de dados dela: troca por um que exista lá
+            Element ds = datasetDe(interior(container));
+            java.util.regex.Matcher mf = java.util.regex.Pattern.compile("\\$F\\{([^}]*)\\}").matcher(conteudo);
+            if (ds != null && mf.find() && !existe(ds, "field", mf.group(1)))
+                conteudo = filhos(ds, "field").isEmpty() ? "\"Texto\"" : "$F{" + filhos(ds, "field").get(0).getAttribute("name") + "}";
+        }
+        Element novo = rel.novoElemento(container, (String) m[0], x, y, w, (Integer) m[2], conteudo);
         setFerramenta("selecao");
         selecionar(novo);
     }
@@ -866,7 +877,7 @@ public class Designer extends JComponent {
         int x = ox + num(re, "x", 0), y = oy + num(re, "y", 0);
         Rectangle r = new Rectangle(telaX(x), telaY(y), telaX(x + num(re, "width", 0)) - telaX(x), telaY(y + num(re, "height", 0)) - telaY(y));
         desenharElemento(g, el, r, true, linha);
-        if (el.getTagName().equals("frame")) for (Element c : elementos(el)) desenharRecursivo(g, c, x, y, linha);
+        if (ehContainer(el)) for (Element c : elementosDentro(el)) desenharRecursivo(g, c, x, y, linha);
     }
 
     private static Color cor(String s, Color padrao) {
@@ -924,6 +935,26 @@ public class Designer extends JComponent {
                     if (elementos(el).isEmpty()) rotulo(g, r, "Moldura (vazia)", new Color(0x8FA3B8));
                 }
                 break;
+            case "list":
+                if (!modoPrevia) {
+                    Element in = interior(el);
+                    int hItem = num(in, "height", 0);
+                    Rectangle item = new Rectangle(r.x, r.y, r.width, Math.min(r.height, Math.round(hItem * esc)));
+                    g.setColor(new Color(0xEEF4EA)); g.fill(item);
+                    g.setColor(new Color(0x6E9A5B));
+                    g.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 1, new float[]{5, 3}, 0));
+                    g.draw(r); g.setStroke(new BasicStroke(1f));
+                    Element run = execucao(el);
+                    String ds = run == null ? "?" : run.getAttribute("subDataset");
+                    if (elementosDentro(el).isEmpty()) rotulo(g, r, "Lista · " + ds + " (arraste campos para dentro)", new Color(0x4F7A3E));
+                    else {
+                        g.setColor(new Color(0x4F7A3E));
+                        g.setFont(getFont().deriveFont(Math.max(7f, 8.5f * (float) zoom)));
+                        String t = "Lista · " + ds;
+                        g.drawString(t, r.x + r.width - g.getFontMetrics().stringWidth(t) - 3, r.y + r.height + g.getFontMetrics().getAscent());
+                    }
+                }
+                break;
             case "image": desenharImagem(g, el, r, modoPrevia); break;
             case "break": {
                 g.setColor(ERRO);
@@ -951,7 +982,7 @@ public class Designer extends JComponent {
             }
         }
         if (temBorda(el)) { g.setColor(frente); g.draw(r); }
-        else if (!modoPrevia && !tipo.equals("line") && !tipo.equals("break") && !tipo.equals("frame")) {
+        else if (!modoPrevia && !tipo.equals("line") && !tipo.equals("break") && !tipo.equals("frame") && !tipo.equals("list")) {
             g.setColor(CONTORNO);
             g.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 1, new float[]{1, 2}, 0));
             g.draw(r); g.setStroke(new BasicStroke(1f));

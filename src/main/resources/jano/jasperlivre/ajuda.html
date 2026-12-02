@@ -30,6 +30,7 @@ th { background-color: #F1F3F5; text-align: left; }
 <li><a href="#conferir">Conferir fórmulas</a></li>
 <li><a href="#sql">Consulta SQL e banco de dados</a></li>
 <li><a href="#subrelatorios">Sub-relatórios</a></li>
+<li><a href="#listas">Listas e conjuntos de dados</a></li>
 <li><a href="#pagina">Página, orientação e prévia de impressão</a></li>
 <li><a href="#compilar">Compilar e versões do JasperReports</a></li>
 <li><a href="#previa-real">Prévia real (PDF)</a></li>
@@ -90,6 +91,7 @@ Para <b>mostrar ou esconder seções</b>, use o menu <i>Relatório → Seções<
 <tr><th>Linha / Retângulo / Elipse</th><td>Elementos gráficos para separar e destacar áreas. Em Propriedades: espessura da linha, cantos arredondados e preenchimento.</td></tr>
 <tr><th>Imagem</th><td>Um logotipo ou figura. A expressão é o caminho do arquivo entre aspas, por exemplo <code>"logo.png"</code> (relativo à pasta do relatório), ou um parâmetro. Quando o arquivo existe, o designer mostra a imagem de verdade. Em Propriedades: escala (manter proporção, preencher, cortar) e alinhamento.</td></tr>
 <tr><th>Moldura</th><td>Uma caixa que agrupa elementos. Elementos soltos dentro dela passam a pertencer à moldura e se movem junto com ela.</td></tr>
+<tr><th>Lista</th><td>Repete o que está dentro dela para cada linha de um <b>conjunto de dados</b> (ex.: as duplicatas de uma nota), sem precisar de sub-relatório. Veja <a href="#listas">Listas e conjuntos de dados</a>.</td></tr>
 <tr><th>Código de barras</th><td>Code128, EAN-13, Code39, Interleaved 2 of 5 e outros. A expressão é o valor codificado, por exemplo <code>$F{CHAVE_NFE}</code>. Opção de mostrar o texto embaixo.</td></tr>
 <tr><th>QR Code</th><td>Um QR Code com o valor da expressão (um link, uma chave). Nível de correção: L, M, Q ou H.</td></tr>
 <tr><th>Sub-relatório</th><td>Um relatório dentro de outro (veja <a href="#subrelatorios">Sub-relatórios</a>).</td></tr>
@@ -154,6 +156,10 @@ Os problemas aparecem em <i>Mensagens</i>; <b>um clique na mensagem leva ao elem
 <tr><th>⚠ Atenção</th><td>Compila, mas pode sair errado ou parar na impressão. Ex.: texto comparado com <code>==</code> (use <code>"S".equals($F{X})</code>); <code>$F{X}.trim()</code> com campo que pode vir nulo; formato de número num texto; total no título sem "avaliar no fim".</td></tr>
 <tr><th>• Dica</th><td>Melhorias, como evitar a palavra "null" num texto montado com <code>+</code>.</td></tr>
 </table>
+<p>A conferência também aplica as <b>regras de layout e de consulta</b> que o JasperReports aplica ao compilar, para o erro aparecer antes:
+elemento que passa do fim da seção, da largura da moldura ou do item da lista; largura negativa; seções que não cabem na página;
+<code>$P{...}</code> na consulta sem parâmetro declarado. E avisa o que compila mas sai feio: elemento fora do papel, texto fixo que não cabe na caixa,
+textos um por cima do outro e fontes que só saem iguais no PDF se estiverem instaladas (as DejaVu sempre funcionam).</p>
 <p>O assistente de expressões (fx) faz a mesma conferência enquanto você escreve e mostra o <b>tipo do resultado</b>. Funções como <code>TRIM</code> e <code>IF</code> são conferidas quando há uma versão do JasperReports instalada.</p>
 
 <h2><a name="dados"></a>5. Campos, parâmetros, variáveis e expressões</h2>
@@ -196,6 +202,26 @@ caixa do sub-relatório e o caminho do <b>.jasper</b> dele, por exemplo <code>$P
 </ul>
 <p class="cuidado">Cada sub-relatório é <b>compilado separadamente</b>: depois de alterá-lo, salve e compile na janela dele, e copie o .jasper novo
 para a mesma pasta do sistema onde está o original. Use a mesma versão do JasperReports do relatório principal.</p>
+
+<h2><a name="listas"></a>Listas e conjuntos de dados</h2>
+<p>A <b>lista</b> é a forma mais simples de repetir linhas que vêm de outra consulta dentro do relatório, como as <b>duplicatas</b> ou as
+<b>observações</b> de uma nota, sem criar um sub-relatório. Ela usa um <b>conjunto de dados</b> (subDataset): uma consulta com os seus próprios campos,
+parâmetros e variáveis, guardada no mesmo .jrxml.</p>
+<ol>
+<li>Escolha a ferramenta <b>Lista</b> na paleta e clique na seção (geralmente o Detalhe ou o Resumo). Se ainda não houver, o JasperLivre cria o conjunto <i>Conjunto1</i>.</li>
+<li>No painel Dados, em <b>Conjuntos de dados</b>, dê dois cliques no conjunto: escreva a consulta (ex.: <code>SELECT PARCELA, VENCIMENTO, VALOR FROM DUPLICATAS WHERE NOTA = $P{NUMERO_NOTA}</code>),
+use <i>Criar campos a partir do SELECT</i> e ajuste os tipos. Variáveis do conjunto (ex.: soma das parcelas) também são criadas ali.</li>
+<li>Com a lista selecionada, em Propriedades: <b>Parâmetros passados</b> liga o parâmetro do conjunto a um valor do relatório (ex.: <code>NUMERO_NOTA = $F{NUMERO}</code>);
+<b>Valores devolvidos</b> copia uma variável do conjunto para uma variável do relatório com cálculo <i>Sistema</i> (ex.: total das duplicatas no rodapé).</li>
+<li>Arraste ou crie campos <b>dentro</b> da lista. Eles usam os campos do conjunto, e o assistente (fx) mostra os campos certos para cada lugar.</li>
+</ol>
+<ul>
+<li>A caixa da lista mostra <b>um item</b>: o que estiver dentro dela se repete uma vez por linha. Em <i>Tamanho de cada item</i> você ajusta a altura; marcando
+<i>Repetir na horizontal</i>, os itens ficam lado a lado até a largura da lista.</li>
+<li><i>De onde vêm as linhas</i>: a consulta do conjunto, com a conexão do relatório (o normal), ou uma <b>expressão</b> que já devolve os dados prontos.</li>
+<li>Renomear um campo do conjunto só muda as expressões de dentro das listas desse conjunto, mesmo que o relatório tenha um campo com o mesmo nome.</li>
+<li>Na <a href="#previa-real">prévia real</a>, sem banco, as listas com consulta mostram 3 linhas de exemplo.</li>
+</ul>
 
 <h2><a name="pagina"></a>7. Página, orientação e prévia de impressão</h2>
 <p>Em <i>Relatório → Configurar página</i> você escolhe o papel (A4, Carta, Ofício…), a <b>orientação</b> (retrato ou paisagem) e as margens.
