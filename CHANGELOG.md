@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## 0.11.1 — 2026-12-03
+
+A 0.11.0 não chegou a ser publicada: a homologação do lançamento pegou o defeito abaixo antes da release.
+
+### Corrigido
+- **Os instaladores da 0.11.0 não abriam o editor.** O Java embutido não levava o módulo `jdk.httpserver`, que o canal da Ponte Jano usa, e a falta dele derrubava o programa inteiro, sem mensagem. O módulo entrou no Java dos instaladores e o canal ficou isolado numa classe própria: se um dia o módulo faltar de novo, o editor abre normalmente, só sem a ponte.
+
+### Perguntar ao Aprendiz
+- As ações da ponte declaram as palavras que as identificam (relatório; paisagem ou retrato; compilar ou jasper). Com o Aprendiz 2.10.2 ou mais novo, uma dúvida parecida com um comando não é mais executada como comando: vai para a base de conhecimento.
+
 ## 0.11.0 — 2026-12-03
 
 ### Perguntar ao Aprendiz (Ponte Jano)

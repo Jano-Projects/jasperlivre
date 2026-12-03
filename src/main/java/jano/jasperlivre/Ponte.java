@@ -73,17 +73,15 @@ public final class Ponte {
             byte[] aleatorio = new byte[32];
             new SecureRandom().nextBytes(aleatorio);
             token = Base64.getUrlEncoder().withoutPadding().encodeToString(aleatorio);
-            HttpServer s = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 16);
-            s.createContext("/ponte/", Ponte::tratar);
-            s.setExecutor(Executors.newFixedThreadPool(2, r -> { Thread t = new Thread(r, "ponte-jano"); t.setDaemon(true); return t; }));
-            s.start();
-            gravarExecucao(s.getAddress().getPort());
+            gravarExecucao(Canal.abrir());
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {
                 Path a = arquivoExecucao;
                 if (a != null) try { Files.deleteIfExists(a); } catch (IOException ignorado) { }
             }, "ponte-desligamento"));
-        } catch (Exception e) {
-            System.err.println("Ponte Jano indisponível: " + e.getMessage());
+        } catch (Exception | LinkageError e) {
+            // LinkageError: um Java sem o módulo jdk.httpserver. O editor abre normalmente, só sem a ponte.
+            token = null;
+            System.err.println("Ponte Jano indisponível: " + e);
         }
     }
 
@@ -141,6 +139,7 @@ public final class Ponte {
                     "faz um relatório novo de etiquetas",
                     "novo relatório em ficha"
                   ],
+                  "palavras": ["relatório", "relatórios"],
                   "confirmar": false
                 },
                 {
@@ -150,6 +149,7 @@ public final class Ponte {
                     "orientacao": {"tipo": "escolha", "obrigatorio": true, "opcoes": ["retrato", "paisagem"], "descricao": "Orientação da página"}
                   },
                   "exemplos": ["põe o relatório em paisagem", "muda a página para retrato", "deixa a folha deitada em paisagem", "troca a orientação da página"],
+                  "palavras": ["paisagem", "retrato", "orientação", "deitada", "em pé"],
                   "confirmar": false
                 },
                 {
@@ -157,6 +157,7 @@ public final class Ponte {
                   "descricao": "Salva e compila o relatório aberto (.jasper) com a versão do JasperReports escolhida.",
                   "parametros": {},
                   "exemplos": ["compila o relatório", "gera o jasper", "compilar agora", "salva e compila"],
+                  "palavras": ["compila", "compilar", "compile", "compilação", "jasper"],
                   "confirmar": true
                 }
               ]
@@ -198,41 +199,6 @@ public final class Ponte {
 
     // ------------------------------------------------------------------ canal (127.0.0.1 + token)
 
-    static void tratar(HttpExchange ex) throws IOException {
-        try (ex) {
-            String caminho = ex.getRequestURI().getPath();
-            if ("/ponte/saude".equals(caminho) && "GET".equals(ex.getRequestMethod())) {
-                responder(ex, 200, Map.of("ok", true, "id", ID, "versao", App.VERSAO, "ponte", 1));
-                return;
-            }
-            if (!"/ponte/acao".equals(caminho) || !"POST".equals(ex.getRequestMethod())) {
-                responder(ex, 404, Resposta.erro(404, "rota_desconhecida", "Rota não existe.", null, null).corpo());
-                return;
-            }
-            String recebido = Objects.requireNonNullElse(ex.getRequestHeaders().getFirst("Authorization"), "");
-            if (!MessageDigest.isEqual(recebido.getBytes(StandardCharsets.UTF_8), ("Bearer " + token).getBytes(StandardCharsets.UTF_8))) {
-                responder(ex, 401, Resposta.erro(401, "nao_autorizado", "Token ausente ou inválido.", null, null).corpo());
-                return;
-            }
-            byte[] bruto = ex.getRequestBody().readNBytes(MAX_CORPO + 1);
-            Map<String, Object> pedido;
-            try {
-                if (bruto.length > MAX_CORPO) throw new IllegalArgumentException("grande demais");
-                Object lido = Json.ler(new String(bruto, StandardCharsets.UTF_8));
-                if (!(lido instanceof Map<?, ?> m)) throw new IllegalArgumentException("não é objeto");
-                pedido = Json.objeto(m);
-            } catch (RuntimeException e) {
-                responder(ex, 400, Resposta.erro(400, "pedido_invalido", "JSON inválido.", null, null).corpo());
-                return;
-            }
-            Resposta r = executarPedido(pedido);
-            Map<String, Object> corpo = new LinkedHashMap<>();
-            corpo.put("id_pedido", pedido.get("id_pedido"));
-            corpo.putAll(r.corpo());
-            responder(ex, r.status(), corpo);
-        }
-    }
-
     static Resposta executarPedido(Map<String, Object> pedido) {
         Executor e = executor;
         if (e == null) return Resposta.erro(500, "falha_execucao", "O JasperLivre ainda está abrindo. Peça de novo em instantes.", null, null);
@@ -245,11 +211,63 @@ public final class Ponte {
         }
     }
 
-    static void responder(HttpExchange ex, int status, Map<String, Object> corpo) throws IOException {
-        byte[] b = Json.escrever(corpo).getBytes(StandardCharsets.UTF_8);
-        ex.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
-        ex.sendResponseHeaders(status, b.length);
-        ex.getResponseBody().write(b);
+    /**
+     * O canal HTTP. Fica numa classe à parte porque é a única que usa o módulo jdk.httpserver: se o Java não o
+     * tiver, só esta classe deixa de carregar, e o resto do editor (inclusive o botão do Aprendiz) continua.
+     */
+    static final class Canal {
+        private Canal() {}
+
+        /** Abre o canal em 127.0.0.1, numa porta escolhida pelo sistema. Devolve a porta. */
+        static int abrir() throws IOException {
+            HttpServer s = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 16);
+            s.createContext("/ponte/", Canal::tratar);
+            s.setExecutor(Executors.newFixedThreadPool(2, r -> { Thread t = new Thread(r, "ponte-jano"); t.setDaemon(true); return t; }));
+            s.start();
+            return s.getAddress().getPort();
+        }
+
+        static void tratar(HttpExchange ex) throws IOException {
+            try (ex) {
+                String caminho = ex.getRequestURI().getPath();
+                if ("/ponte/saude".equals(caminho) && "GET".equals(ex.getRequestMethod())) {
+                    responder(ex, 200, Map.of("ok", true, "id", ID, "versao", App.VERSAO, "ponte", 1));
+                    return;
+                }
+                if (!"/ponte/acao".equals(caminho) || !"POST".equals(ex.getRequestMethod())) {
+                    responder(ex, 404, Resposta.erro(404, "rota_desconhecida", "Rota não existe.", null, null).corpo());
+                    return;
+                }
+                String recebido = Objects.requireNonNullElse(ex.getRequestHeaders().getFirst("Authorization"), "");
+                if (!MessageDigest.isEqual(recebido.getBytes(StandardCharsets.UTF_8), ("Bearer " + token).getBytes(StandardCharsets.UTF_8))) {
+                    responder(ex, 401, Resposta.erro(401, "nao_autorizado", "Token ausente ou inválido.", null, null).corpo());
+                    return;
+                }
+                byte[] bruto = ex.getRequestBody().readNBytes(MAX_CORPO + 1);
+                Map<String, Object> pedido;
+                try {
+                    if (bruto.length > MAX_CORPO) throw new IllegalArgumentException("grande demais");
+                    Object lido = Json.ler(new String(bruto, StandardCharsets.UTF_8));
+                    if (!(lido instanceof Map<?, ?> m)) throw new IllegalArgumentException("não é objeto");
+                    pedido = Json.objeto(m);
+                } catch (RuntimeException e) {
+                    responder(ex, 400, Resposta.erro(400, "pedido_invalido", "JSON inválido.", null, null).corpo());
+                    return;
+                }
+                Resposta r = executarPedido(pedido);
+                Map<String, Object> corpo = new LinkedHashMap<>();
+                corpo.put("id_pedido", pedido.get("id_pedido"));
+                corpo.putAll(r.corpo());
+                responder(ex, r.status(), corpo);
+            }
+        }
+
+        static void responder(HttpExchange ex, int status, Map<String, Object> corpo) throws IOException {
+            byte[] b = Json.escrever(corpo).getBytes(StandardCharsets.UTF_8);
+            ex.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
+            ex.sendResponseHeaders(status, b.length);
+            ex.getResponseBody().write(b);
+        }
     }
 
     // ------------------------------------------------------------------ o Aprendiz (botão "Perguntar ao Aprendiz")

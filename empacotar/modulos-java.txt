@@ -1,1 +1,1 @@
-java.se,jdk.compiler,jdk.zipfs,jdk.unsupported,jdk.localedata,jdk.charsets
+java.se,jdk.compiler,jdk.zipfs,jdk.unsupported,jdk.localedata,jdk.charsets,jdk.httpserver
