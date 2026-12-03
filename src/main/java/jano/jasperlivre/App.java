@@ -41,6 +41,7 @@ public final class App {
         if (args.length == 5 && args[0].equals("--prever")) { Previa.preverAqui(java.util.Arrays.copyOfRange(args, 1, 5)); return; }
         System.setProperty("awt.useSystemAAFontSettings", "lcd");
         System.setProperty("swing.aatext", "true");
+        Ponte.iniciar(); // Ponte Jano: o Aprendiz pode comandar o editor (nunca impede de abrir)
         SwingUtilities.invokeLater(() -> {
             Tema.aplicarSalvo();
             Janela j = new Janela();

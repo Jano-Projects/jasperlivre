@@ -1,5 +1,14 @@
 # Histórico de versões
 
+## 0.11.0 — 2026-12-03
+
+### Perguntar ao Aprendiz (Ponte Jano)
+- Com o [Aprendiz](https://github.com/Jano-Projects/aprendiz-dev) 2.10 ou mais novo instalado, a barra ganha o botão **Perguntar ao Aprendiz**, que abre o assistente ao lado. Ele executa os pedidos no editor, como você faria pelos menus, sem internet.
+- **Criar um relatório conversando**: *cria um relatório novo com grupos em paisagem*. O Aprendiz pergunta o título e os campos, e o relatório sai do mesmo assistente do *Arquivo → Novo…* (tipos deduzidos pelo nome, totais nos decimais), numa aba nova. Com grupos, ele oferece os campos para escolher por qual separar.
+- **Trocar a orientação** do relatório aberto (*põe em paisagem*).
+- **Salvar e compilar** (*compila o relatório*), com confirmação antes. Um relatório novo vai para a pasta `JasperLivre` do usuário. Se a compilação falhar, as últimas mensagens do compilador voltam para o Aprendiz.
+- O editor grava o manifesto da ponte e abre um canal só em `127.0.0.1`, com token renovado a cada abertura e guardado num arquivo que só o usuário lê. A ajuda ganhou a seção *Perguntar ao Aprendiz*.
+
 ## 0.10.0 — 2026-12-02
 
 ### Vários relatórios em abas

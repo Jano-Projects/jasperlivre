@@ -36,6 +36,7 @@ th { background-color: #F1F3F5; text-align: left; }
 <li><a href="#cruzada">Tabela cruzada</a></li>
 <li><a href="#modelos">Relatório novo: modelos e assistente</a></li>
 <li><a href="#abas">Vários relatórios em abas</a></li>
+<li><a href="#aprendiz">Perguntar ao Aprendiz</a></li>
 <li><a href="#fontes">Fontes no PDF</a></li>
 <li><a href="#pagina">Página, orientação e prévia de impressão</a></li>
 <li><a href="#compilar">Compilar e versões do JasperReports</a></li>
@@ -296,6 +297,17 @@ Os modelos ficam em <code>.jasperlivre/modelos</code>, na pasta do usuário.</p>
 <p>Cada relatório aberto ganha uma aba acima do designer: o principal e os sub-relatórios ficam na mesma janela. Abrir um arquivo que já está aberto
 só volta para a aba dele. O <b>•</b> no nome mostra alterações não salvas; o <b>×</b> (ou Ctrl+W, ou o botão do meio do mouse) fecha a aba,
 perguntando antes de descartar. Arrastar vários arquivos para a janela abre todos. Cada aba lembra a versão do JasperReports escolhida para ela.</p>
+
+<h2><a name="aprendiz"></a>Perguntar ao Aprendiz</h2>
+<p>Com o <b>Aprendiz</b> (2.10 ou mais novo) instalado neste computador, aparece na barra o botão <b>Perguntar ao Aprendiz</b>. Ele abre o
+assistente ao lado do editor; você pede em português e ele executa aqui, como você faria pelos menus. Tudo fica no computador, sem internet.</p>
+<table border="0">
+<tr><th>cria um relatório novo com grupos em paisagem</th><td>Pergunta o título e os campos (separados por vírgula), monta o relatório pelo
+assistente de relatório novo e abre numa aba nova. Com grupos, pergunta por qual campo separar. Os tipos dos campos são deduzidos pelo nome.</td></tr>
+<tr><th>põe o relatório em retrato</th><td>Troca a orientação da página do relatório aberto.</td></tr>
+<tr><th>compila o relatório</th><td>Pede confirmação, salva e compila o <code>.jasper</code> com a versão escolhida na barra. Um relatório novo,
+ainda sem arquivo, é salvo na pasta <code>JasperLivre</code>, dentro da pasta do usuário.</td></tr>
+</table>
 
 <h2><a name="fontes"></a>Fontes no PDF</h2>
 <p>No PDF, o JasperReports só usa a fonte de verdade quando ela vem numa <b>extensão de fonte</b>: um .jar com os arquivos .ttf, junto do sistema que gera o relatório.

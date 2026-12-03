@@ -1,0 +1,466 @@
+package jano.jasperlivre;
+
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+
+import java.io.File;
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.nio.file.attribute.PosixFilePermissions;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
+import java.util.*;
+import java.util.concurrent.Executors;
+
+/**
+ * Ponte Jano: o Aprendiz comandando o JasperLivre.
+ *
+ * Contrato: docs/referencia/ponte.md do Aprendiz. Ao abrir, o editor grava o manifesto
+ * (~/.local/share/jano/ferramentas/jasperlivre.json, ou %LOCALAPPDATA%\Jano\ferramentas no Windows), abre um
+ * canal só em 127.0.0.1, com token novo, e deixa porta e token num arquivo que só o usuário lê. Cada pedido
+ * do Aprendiz vira uma chamada ao {@link Executor} (a janela ativa), que mexe na tela como uma pessoa faria.
+ * Nada aqui impede o editor de abrir: se a ponte falhar, ela só fica desligada.
+ */
+public final class Ponte {
+
+    private Ponte() {}
+
+    public static final String ID = "jasperlivre";
+    static final int MAX_CORPO = 64 * 1024;
+
+    /** Quem executa: a janela ativa do editor. */
+    public interface Executor {
+        Resposta executar(String acao, Map<String, Object> parametros, boolean confirmado);
+    }
+
+    /** Resposta de uma ação: status HTTP e o corpo (ok, mensagem, resultado ou erro). */
+    public record Resposta(int status, Map<String, Object> corpo) {
+        public static Resposta ok(String mensagem, Map<String, Object> resultado) {
+            Map<String, Object> c = new LinkedHashMap<>();
+            c.put("ok", true);
+            c.put("mensagem", mensagem);
+            c.put("resultado", resultado == null ? Map.of() : resultado);
+            return new Resposta(200, c);
+        }
+        public static Resposta erro(int status, String codigo, String mensagem, String campo, List<String> opcoes) {
+            Map<String, Object> e = new LinkedHashMap<>();
+            e.put("codigo", codigo);
+            e.put("mensagem", mensagem);
+            if (campo != null) e.put("campo", campo);
+            if (opcoes != null && !opcoes.isEmpty()) e.put("opcoes", opcoes);
+            Map<String, Object> c = new LinkedHashMap<>();
+            c.put("ok", false);
+            c.put("erro", e);
+            return new Resposta(status, c);
+        }
+    }
+
+    private static volatile Executor executor;
+    private static volatile String token;
+    private static volatile Path arquivoExecucao;
+
+    public static void definirExecutor(Executor e) { executor = e; }
+
+    /** Manifesto, canal e arquivo de execução. Só uma vez por processo. */
+    public static synchronized void iniciar() {
+        if (token != null) return;
+        try {
+            gravarManifesto();
+            byte[] aleatorio = new byte[32];
+            new SecureRandom().nextBytes(aleatorio);
+            token = Base64.getUrlEncoder().withoutPadding().encodeToString(aleatorio);
+            HttpServer s = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 16);
+            s.createContext("/ponte/", Ponte::tratar);
+            s.setExecutor(Executors.newFixedThreadPool(2, r -> { Thread t = new Thread(r, "ponte-jano"); t.setDaemon(true); return t; }));
+            s.start();
+            gravarExecucao(s.getAddress().getPort());
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                Path a = arquivoExecucao;
+                if (a != null) try { Files.deleteIfExists(a); } catch (IOException ignorado) { }
+            }, "ponte-desligamento"));
+        } catch (Exception e) {
+            System.err.println("Ponte Jano indisponível: " + e.getMessage());
+        }
+    }
+
+    // ------------------------------------------------------------------ pastas (as mesmas do Aprendiz)
+
+    static boolean windows() { return System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win"); }
+
+    static String env(String nome, String padrao) {
+        String v = System.getenv(nome);
+        return v == null || v.isBlank() ? padrao : v;
+    }
+
+    /** Pasta do usuário pela mesma regra do Python (variável HOME no Linux), para os dois lados se acharem. */
+    static String casa() { return windows() ? System.getProperty("user.home") : env("HOME", System.getProperty("user.home")); }
+
+    static List<Path> pastasFerramentas() {
+        if (windows()) {
+            return List.of(Paths.get(env("ProgramData", "C:\\ProgramData"), "Jano", "ferramentas"),
+                Paths.get(env("LOCALAPPDATA", casa() + "\\AppData\\Local"), "Jano", "ferramentas"));
+        }
+        return List.of(Paths.get("/usr/share/jano/ferramentas"),
+            Paths.get(env("XDG_DATA_HOME", casa() + "/.local/share"), "jano", "ferramentas"));
+    }
+
+    static Path pastaExecucao() {
+        if (windows()) return Paths.get(env("LOCALAPPDATA", casa() + "\\AppData\\Local"), "Jano", "ponte");
+        return Paths.get(env("XDG_STATE_HOME", casa() + "/.local/state"), "jano", "ponte");
+    }
+
+    public static String manifesto() {
+        return """
+            {
+              "ponte": 1,
+              "papel": "ferramenta",
+              "id": "%s",
+              "nome": "JasperLivre",
+              "versao": "%s",
+              "descricao": "Editor livre de relatórios JasperReports: cria, ajusta e compila .jrxml.",
+              "addon_recomendado": "aplicacao-jasperlivre",
+              "acoes": [
+                {
+                  "nome": "criar_relatorio",
+                  "descricao": "Cria um relatório novo pelo assistente, numa aba nova.",
+                  "parametros": {
+                    "titulo": {"tipo": "texto", "obrigatorio": true, "descricao": "Título do relatório"},
+                    "campos": {"tipo": "texto", "obrigatorio": true, "descricao": "Campos, separados por vírgula (ex.: cliente, data_emissao, valor_total)"},
+                    "modelo": {"tipo": "escolha", "obrigatorio": false, "opcoes": ["grupos", "lista", "etiquetas", "ficha", "branco"], "descricao": "Modelo"},
+                    "orientacao": {"tipo": "escolha", "obrigatorio": false, "opcoes": ["retrato", "paisagem"], "descricao": "Orientação da página"},
+                    "agrupar": {"tipo": "texto", "obrigatorio": false, "descricao": "Campo que separa os grupos (modelo com grupos)"}
+                  },
+                  "exemplos": [
+                    "cria um relatório novo",
+                    "monta um relatório de lista",
+                    "quero um relatório com grupos em paisagem",
+                    "faz um relatório novo de etiquetas",
+                    "novo relatório em ficha"
+                  ],
+                  "confirmar": false
+                },
+                {
+                  "nome": "mudar_orientacao",
+                  "descricao": "Troca a página do relatório aberto entre retrato e paisagem.",
+                  "parametros": {
+                    "orientacao": {"tipo": "escolha", "obrigatorio": true, "opcoes": ["retrato", "paisagem"], "descricao": "Orientação da página"}
+                  },
+                  "exemplos": ["põe o relatório em paisagem", "muda a página para retrato", "deixa a folha deitada em paisagem", "troca a orientação da página"],
+                  "confirmar": false
+                },
+                {
+                  "nome": "compilar",
+                  "descricao": "Salva e compila o relatório aberto (.jasper) com a versão do JasperReports escolhida.",
+                  "parametros": {},
+                  "exemplos": ["compila o relatório", "gera o jasper", "compilar agora", "salva e compila"],
+                  "confirmar": true
+                }
+              ]
+            }
+            """.formatted(ID, App.VERSAO);
+    }
+
+    static void gravarManifesto() throws IOException {
+        Path pasta = pastasFerramentas().get(1);
+        Files.createDirectories(pasta);
+        Path destino = pasta.resolve(ID + ".json");
+        String m = manifesto();
+        try { if (m.equals(Files.readString(destino, StandardCharsets.UTF_8))) return; } catch (IOException ignorado) { }
+        Path tmp = pasta.resolve(ID + ".json.tmp");
+        Files.writeString(tmp, m, StandardCharsets.UTF_8);
+        Files.move(tmp, destino, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+    }
+
+    static void gravarExecucao(int porta) throws IOException {
+        Path pasta = pastaExecucao();
+        Files.createDirectories(pasta);
+        boolean posix = FileSystems.getDefault().supportedFileAttributeViews().contains("posix");
+        if (posix) Files.setPosixFilePermissions(pasta, PosixFilePermissions.fromString("rwx------"));
+        Map<String, Object> dados = new LinkedHashMap<>();
+        dados.put("ponte", 1);
+        dados.put("id", ID);
+        dados.put("porta", porta);
+        dados.put("token", token);
+        dados.put("pid", ProcessHandle.current().pid());
+        dados.put("iniciado_em", LocalDateTime.now().withNano(0).toString());
+        Path tmp = pasta.resolve(ID + ".json.tmp");
+        Files.deleteIfExists(tmp);
+        if (posix) Files.createFile(tmp, PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------")));
+        Files.writeString(tmp, Json.escrever(dados), StandardCharsets.UTF_8);
+        Path destino = pasta.resolve(ID + ".json");
+        Files.move(tmp, destino, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        arquivoExecucao = destino;
+    }
+
+    // ------------------------------------------------------------------ canal (127.0.0.1 + token)
+
+    static void tratar(HttpExchange ex) throws IOException {
+        try (ex) {
+            String caminho = ex.getRequestURI().getPath();
+            if ("/ponte/saude".equals(caminho) && "GET".equals(ex.getRequestMethod())) {
+                responder(ex, 200, Map.of("ok", true, "id", ID, "versao", App.VERSAO, "ponte", 1));
+                return;
+            }
+            if (!"/ponte/acao".equals(caminho) || !"POST".equals(ex.getRequestMethod())) {
+                responder(ex, 404, Resposta.erro(404, "rota_desconhecida", "Rota não existe.", null, null).corpo());
+                return;
+            }
+            String recebido = Objects.requireNonNullElse(ex.getRequestHeaders().getFirst("Authorization"), "");
+            if (!MessageDigest.isEqual(recebido.getBytes(StandardCharsets.UTF_8), ("Bearer " + token).getBytes(StandardCharsets.UTF_8))) {
+                responder(ex, 401, Resposta.erro(401, "nao_autorizado", "Token ausente ou inválido.", null, null).corpo());
+                return;
+            }
+            byte[] bruto = ex.getRequestBody().readNBytes(MAX_CORPO + 1);
+            Map<String, Object> pedido;
+            try {
+                if (bruto.length > MAX_CORPO) throw new IllegalArgumentException("grande demais");
+                Object lido = Json.ler(new String(bruto, StandardCharsets.UTF_8));
+                if (!(lido instanceof Map<?, ?> m)) throw new IllegalArgumentException("não é objeto");
+                pedido = Json.objeto(m);
+            } catch (RuntimeException e) {
+                responder(ex, 400, Resposta.erro(400, "pedido_invalido", "JSON inválido.", null, null).corpo());
+                return;
+            }
+            Resposta r = executarPedido(pedido);
+            Map<String, Object> corpo = new LinkedHashMap<>();
+            corpo.put("id_pedido", pedido.get("id_pedido"));
+            corpo.putAll(r.corpo());
+            responder(ex, r.status(), corpo);
+        }
+    }
+
+    static Resposta executarPedido(Map<String, Object> pedido) {
+        Executor e = executor;
+        if (e == null) return Resposta.erro(500, "falha_execucao", "O JasperLivre ainda está abrindo. Peça de novo em instantes.", null, null);
+        Object p = pedido.get("parametros");
+        Map<String, Object> parametros = p instanceof Map<?, ?> m ? Json.objeto(m) : Map.of();
+        try {
+            return e.executar(String.valueOf(pedido.get("acao")), parametros, Boolean.TRUE.equals(pedido.get("confirmado")));
+        } catch (RuntimeException falha) {
+            return Resposta.erro(500, "falha_execucao", "Erro no JasperLivre: " + falha.getMessage(), null, null);
+        }
+    }
+
+    static void responder(HttpExchange ex, int status, Map<String, Object> corpo) throws IOException {
+        byte[] b = Json.escrever(corpo).getBytes(StandardCharsets.UTF_8);
+        ex.getResponseHeaders().set("Content-Type", "application/json; charset=utf-8");
+        ex.sendResponseHeaders(status, b.length);
+        ex.getResponseBody().write(b);
+    }
+
+    // ------------------------------------------------------------------ o Aprendiz (botão "Perguntar ao Aprendiz")
+
+    /** Comando para abrir o Aprendiz em modo ferramenta, lido do manifesto aprendiz.json (o do usuário prevalece). */
+    static ProcessBuilder comandoDoAprendiz() {
+        List<Path> pastas = new ArrayList<>(pastasFerramentas());
+        Collections.reverse(pastas);
+        for (Path pasta : pastas) {
+            Map<String, Object> m;
+            try {
+                Object lido = Json.ler(Files.readString(pasta.resolve("aprendiz.json"), StandardCharsets.UTF_8));
+                if (!(lido instanceof Map<?, ?> mapa)) continue;
+                m = Json.objeto(mapa);
+            } catch (IOException | RuntimeException e) {
+                continue;
+            }
+            if (!"assistente".equals(m.get("papel")) || !(m.get("executavel") instanceof String exe)) continue;
+            if (!Files.isRegularFile(Paths.get(exe))) continue;
+            List<String> comando = new ArrayList<>(List.of(exe));
+            if (m.get("abrir_em_ferramenta") instanceof List<?> args) for (Object a : args) comando.add(String.valueOf(a).replace("{id}", ID));
+            ProcessBuilder pb = new ProcessBuilder(comando);
+            if (m.get("pasta_trabalho") instanceof String t && Files.isDirectory(Paths.get(t))) pb.directory(new File(t));
+            return pb;
+        }
+        return null;
+    }
+
+    public static boolean aprendizInstalado() { return comandoDoAprendiz() != null; }
+
+    /** Abre o Aprendiz ao lado. Devolve null se abriu, ou a mensagem do problema. */
+    public static String abrirAprendiz() {
+        ProcessBuilder pb = comandoDoAprendiz();
+        if (pb == null) return "O Aprendiz não está instalado.";
+        try {
+            Path log = Files.createTempFile("jasperlivre-aprendiz", ".log");
+            Process p = pb.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.to(log.toFile())).start();
+            if (p.waitFor(3, java.util.concurrent.TimeUnit.SECONDS) && p.exitValue() != 0) {
+                List<String> linhas = Files.readAllLines(log, StandardCharsets.UTF_8);
+                return "O Aprendiz não abriu: " + String.join(" ", linhas.subList(Math.max(0, linhas.size() - 3), linhas.size())).strip();
+            }
+            return null;
+        } catch (IOException e) {
+            return "Não consegui abrir o Aprendiz: " + e.getMessage();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        }
+    }
+
+    // ------------------------------------------------------------------ textos do Aprendiz → nomes do relatório
+
+    /** "cliente, data de emissão e valor total" → [cliente, data_de_emissao, valor_total] (nomes de campo válidos). */
+    public static List<String> camposDaFrase(String texto) {
+        Set<String> nomes = new LinkedHashSet<>();
+        for (String parte : texto.split("\\s*(?:[,;]|\\be\\b)\\s*")) {
+            String n = java.text.Normalizer.normalize(parte, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "")
+                .replaceAll("[^A-Za-z0-9_]+", "_").replaceAll("_+", "_").replaceAll("^_|_$", "");
+            if (!n.isEmpty()) nomes.add(Character.isDigit(n.charAt(0)) ? "C_" + n : n);
+        }
+        return new ArrayList<>(nomes);
+    }
+
+    /** "Vendas por cliente" → VendasPorCliente (nome do relatório e do arquivo). */
+    public static String nomeDoRelatorio(String titulo) {
+        StringBuilder b = new StringBuilder();
+        for (String palavra : java.text.Normalizer.normalize(titulo, java.text.Normalizer.Form.NFD).replaceAll("\\p{M}", "").split("[^A-Za-z0-9]+")) {
+            if (!palavra.isEmpty()) b.append(Character.toUpperCase(palavra.charAt(0))).append(palavra.substring(1));
+        }
+        String n = b.toString();
+        return n.isEmpty() ? "NovoRelatorio" : Character.isDigit(n.charAt(0)) ? "Relatorio" + n : n;
+    }
+
+    // ------------------------------------------------------------------ JSON mínimo (sem bibliotecas)
+
+    /** Leitor e escritor de JSON só com o necessário para a ponte: objeto, lista, texto, número, true/false/null. */
+    public static final class Json {
+        private final String s;
+        private int i;
+
+        private Json(String s) { this.s = s; }
+
+        public static Object ler(String texto) {
+            Json j = new Json(texto);
+            Object v = j.valor();
+            j.espacos();
+            if (j.i != j.s.length()) throw new IllegalArgumentException("sobrou texto na posição " + j.i);
+            return v;
+        }
+
+        static Map<String, Object> objeto(Map<?, ?> m) {
+            Map<String, Object> r = new LinkedHashMap<>();
+            m.forEach((k, v) -> r.put(String.valueOf(k), v));
+            return r;
+        }
+
+        private void espacos() { while (i < s.length() && Character.isWhitespace(s.charAt(i))) i++; }
+
+        private char olhar() {
+            espacos();
+            if (i >= s.length()) throw new IllegalArgumentException("fim inesperado");
+            return s.charAt(i);
+        }
+
+        private void esperar(char c) {
+            if (olhar() != c) throw new IllegalArgumentException("esperava '" + c + "' na posição " + i);
+            i++;
+        }
+
+        private Object valor() {
+            char c = olhar();
+            if (c == '{') {
+                i++;
+                Map<String, Object> m = new LinkedHashMap<>();
+                if (olhar() == '}') { i++; return m; }
+                do {
+                    espacos();
+                    String k = texto();
+                    esperar(':');
+                    m.put(k, valor());
+                } while (proximo('}'));
+                return m;
+            }
+            if (c == '[') {
+                i++;
+                List<Object> l = new ArrayList<>();
+                if (olhar() == ']') { i++; return l; }
+                do { l.add(valor()); } while (proximo(']'));
+                return l;
+            }
+            if (c == '"') return texto();
+            for (String[] lit : new String[][]{{"true"}, {"false"}, {"null"}}) {
+                if (s.startsWith(lit[0], i)) { i += lit[0].length(); return lit[0].equals("null") ? null : Boolean.valueOf(lit[0]); }
+            }
+            int ini = i;
+            while (i < s.length() && "+-0123456789.eE".indexOf(s.charAt(i)) >= 0) i++;
+            if (ini == i) throw new IllegalArgumentException("valor inválido na posição " + i);
+            String n = s.substring(ini, i);
+            return n.matches("-?\\d+") ? (Object) Long.valueOf(n) : (Object) Double.valueOf(n);
+        }
+
+        /** Depois de um item: vírgula (mais um) ou o fechamento (acabou). */
+        private boolean proximo(char fecha) {
+            char c = olhar();
+            i++;
+            if (c == ',') return true;
+            if (c == fecha) return false;
+            throw new IllegalArgumentException("esperava ',' ou '" + fecha + "' na posição " + (i - 1));
+        }
+
+        private String texto() {
+            if (olhar() != '"') throw new IllegalArgumentException("esperava texto na posição " + i);
+            i++;
+            StringBuilder b = new StringBuilder();
+            while (true) {
+                if (i >= s.length()) throw new IllegalArgumentException("texto sem fim");
+                char c = s.charAt(i++);
+                if (c == '"') return b.toString();
+                if (c != '\\') { b.append(c); continue; }
+                char e = s.charAt(i++);
+                switch (e) {
+                    case 'n' -> b.append('\n');
+                    case 't' -> b.append('\t');
+                    case 'r' -> b.append('\r');
+                    case 'b' -> b.append('\b');
+                    case 'f' -> b.append('\f');
+                    case 'u' -> { b.append((char) Integer.parseInt(s.substring(i, i + 4), 16)); i += 4; }
+                    default -> b.append(e);
+                }
+            }
+        }
+
+        public static String escrever(Object v) {
+            StringBuilder b = new StringBuilder();
+            escrever(v, b);
+            return b.toString();
+        }
+
+        private static void escrever(Object v, StringBuilder b) {
+            if (v == null) b.append("null");
+            else if (v instanceof Boolean || v instanceof Number) b.append(v);
+            else if (v instanceof Map<?, ?> m) {
+                b.append('{');
+                boolean primeiro = true;
+                for (Map.Entry<?, ?> e : m.entrySet()) {
+                    if (!primeiro) b.append(", ");
+                    primeiro = false;
+                    escrever(String.valueOf(e.getKey()), b);
+                    b.append(": ");
+                    escrever(e.getValue(), b);
+                }
+                b.append('}');
+            } else if (v instanceof Collection<?> l) {
+                b.append('[');
+                boolean primeiro = true;
+                for (Object o : l) { if (!primeiro) b.append(", "); primeiro = false; escrever(o, b); }
+                b.append(']');
+            } else {
+                b.append('"');
+                for (char c : v.toString().toCharArray()) {
+                    switch (c) {
+                        case '"' -> b.append("\\\"");
+                        case '\\' -> b.append("\\\\");
+                        case '\n' -> b.append("\\n");
+                        case '\r' -> b.append("\\r");
+                        case '\t' -> b.append("\\t");
+                        default -> { if (c < 0x20) b.append(String.format("\\u%04x", (int) c)); else b.append(c); }
+                    }
+                }
+                b.append('"');
+            }
+        }
+    }
+}

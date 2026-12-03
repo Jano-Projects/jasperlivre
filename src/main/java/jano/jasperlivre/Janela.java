@@ -4,6 +4,7 @@ import java.awt.*;
 import java.awt.datatransfer.DataFlavor;
 import java.awt.event.*;
 import java.io.File;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.util.*;
@@ -63,6 +64,7 @@ public class Janela extends JFrame {
     private final JToggleButton botaoPrevia = new JToggleButton("Prévia", Icones.de("pagina"));
     private final JCheckBoxMenuItem compilarAoSalvar = new JCheckBoxMenuItem("Compilar ao salvar", PREFS.getBoolean("compilarAoSalvar", true));
     private final Map<String, JToggleButton> ferramentas = new LinkedHashMap<>();
+    private final JButton botaoAprendiz = new JButton("Perguntar ao Aprendiz");
     private final JMenu menuRecentes = new JMenu("Abrir recente");
     private final JMenu menuSecoes = new JMenu("Seções");
     private final List<Action> acoesDeElemento = new ArrayList<>();
@@ -80,6 +82,8 @@ public class Janela extends JFrame {
             @Override public void windowClosing(WindowEvent e) { sair(); }
             @Override public void windowActivated(WindowEvent e) {
                 Conferencia.classpathPadrao = () -> Conferencia.classpath((Compilador.Versao) versao.getSelectedItem());
+                Ponte.definirExecutor(Janela.this::executarPonte); // o Aprendiz comanda a janela em uso
+                botaoAprendiz.setVisible(Ponte.aprendizInstalado());
             }
         });
 
@@ -273,6 +277,22 @@ public class Janela extends JFrame {
         tema.setEnabled(Tema.temFlatLaf());
         tb.add(tema);
         tb.add(Box.createHorizontalGlue());
+        // Ponte Jano: abre o Aprendiz ao lado (só aparece se ele estiver instalado)
+        botaoAprendiz.setToolTipText("Abre o Aprendiz ao lado. Peça, por exemplo: cria um relatório novo com grupos");
+        botaoAprendiz.setFocusable(false);
+        botaoAprendiz.setVisible(Ponte.aprendizInstalado());
+        botaoAprendiz.addActionListener(e -> {
+            botaoAprendiz.setEnabled(false);
+            new Thread(() -> {
+                String problema = Ponte.abrirAprendiz();
+                SwingUtilities.invokeLater(() -> {
+                    botaoAprendiz.setEnabled(true);
+                    if (problema != null) JOptionPane.showMessageDialog(this, problema, "Aprendiz", JOptionPane.WARNING_MESSAGE);
+                    else status("Abrindo o Aprendiz…");
+                });
+            }, "abrir-aprendiz").start();
+        });
+        tb.add(botaoAprendiz);
         JLabel lv = new JLabel("JasperReports ");
         lv.setToolTipText("Versão da biblioteca usada para compilar. Deve ser a mesma do sistema que imprime.");
         tb.add(lv);
@@ -1174,6 +1194,159 @@ public class Janela extends JFrame {
                 }
             }
         }.execute();
+    }
+
+    // ------------------------------------------------------------------ Ponte Jano (o Aprendiz comandando o editor)
+
+    /** Executa uma ação pedida pelo Aprendiz. Chamada pela thread da ponte, fora da thread da interface. */
+    Ponte.Resposta executarPonte(String acao, Map<String, Object> p, boolean confirmado) {
+        return switch (acao) {
+            case "criar_relatorio" -> naTela(() -> ponteCriar(p));
+            case "mudar_orientacao" -> naTela(() -> ponteOrientacao(p));
+            case "compilar" -> ponteCompilar();
+            default -> Ponte.Resposta.erro(400, "acao_desconhecida", "Ação não declarada.", null, null);
+        };
+    }
+
+    /** Roda na thread da interface, com a janela na frente, e devolve o resultado para a ponte. */
+    private Ponte.Resposta naTela(java.util.function.Supplier<Ponte.Resposta> s) {
+        Ponte.Resposta[] r = new Ponte.Resposta[1];
+        try {
+            SwingUtilities.invokeAndWait(() -> { toFront(); r[0] = s.get(); });
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return Ponte.Resposta.erro(500, "falha_execucao", "O JasperLivre foi interrompido.", null, null);
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            return Ponte.Resposta.erro(500, "falha_execucao", "Erro no JasperLivre: " + e.getCause().getMessage(), null, null);
+        }
+        return r[0];
+    }
+
+    private static String textoDe(Map<String, Object> p, String chave) {
+        Object v = p.get(chave);
+        return v == null ? "" : v.toString().trim();
+    }
+
+    private Ponte.Resposta ponteCriar(Map<String, Object> p) {
+        String titulo = textoDe(p, "titulo");
+        List<String> nomes = Ponte.camposDaFrase(textoDe(p, "campos"));
+        if (titulo.isEmpty()) return Ponte.Resposta.erro(400, "parametro_ausente", "Falta o título.", "titulo", null);
+        if (nomes.isEmpty()) return Ponte.Resposta.erro(400, "parametro_ausente", "Faltam os campos.", "campos", null);
+        String modelo = switch (textoDe(p, "modelo")) {
+            case "grupos" -> Modelos.GRUPO;
+            case "etiquetas" -> Modelos.ETIQUETAS;
+            case "ficha" -> Modelos.FICHA;
+            case "branco" -> Modelos.BRANCO;
+            default -> Modelos.LISTA;
+        };
+        Modelos.Opcoes o = new Modelos.Opcoes();
+        o.modelo = modelo;
+        o.titulo = titulo;
+        o.nome = Ponte.nomeDoRelatorio(titulo);
+        o.paisagem = "paisagem".equals(textoDe(p, "orientacao"));
+        boolean comTotais = modelo.equals(Modelos.LISTA) || modelo.equals(Modelos.GRUPO);
+        for (String n : nomes) {
+            String classe = Modelos.tipoProvavel(n);
+            o.campos.add(new Modelos.Campo(n, classe, Modelos.rotulo(n), comTotais && classe.endsWith("BigDecimal")));
+        }
+        if (modelo.equals(Modelos.GRUPO)) {
+            String pedido = Ponte.camposDaFrase(textoDe(p, "agrupar")).stream().findFirst().orElse("");
+            o.agrupar = nomes.stream().filter(n -> n.equalsIgnoreCase(pedido)).findFirst().orElse(null);
+            if (o.agrupar == null) {
+                return Ponte.Resposta.erro(409, "ambiguo", pedido.isEmpty() ? "Separar os grupos por qual campo?"
+                    : "O campo \"" + pedido + "\" não está na lista. Separar os grupos por qual?", "agrupar", nomes);
+            }
+        }
+        try {
+            carregar(Modelos.gerar(o), null);
+            rel.alterado();
+        } catch (Exception e) {
+            return Ponte.Resposta.erro(500, "falha_execucao", "Não consegui montar o relatório: " + e.getMessage(), null, null);
+        }
+        String nomeModelo = Arrays.stream(Modelos.TIPOS).filter(t -> t[0].equals(modelo)).map(t -> t[1].toLowerCase(Locale.ROOT)).findFirst().orElse(modelo);
+        StringBuilder campos = new StringBuilder();
+        for (Modelos.Campo c : o.campos) {
+            String tipo = Arrays.stream(Modelos.TIPOS_CAMPO).filter(t -> t[1].equals(c.classe)).map(t -> t[0].toLowerCase(Locale.ROOT)).findFirst().orElse(c.classe);
+            campos.append("\n- ").append(c.nome).append(" (").append(tipo).append(c.total ? ", com total" : "").append(")");
+        }
+        status("Relatório criado pelo Aprendiz: " + o.nome);
+        return Ponte.Resposta.ok("Criei o relatório **" + titulo + "** (" + nomeModelo + ", " + (o.paisagem ? "paisagem" : "retrato")
+            + (o.agrupar != null ? ", agrupado por " + o.agrupar : "") + ") numa aba nova do JasperLivre, com os campos:" + campos
+            + "\nOs tipos foram deduzidos pelo nome; ajuste no painel Dados, se precisar. Para gerar o .jasper, peça: compila o relatório.",
+            Map.of("nome", o.nome, "modelo", modelo, "campos", nomes));
+    }
+
+    private Ponte.Resposta ponteOrientacao(Map<String, Object> p) {
+        if (rel == null) return Ponte.Resposta.erro(400, "falha_execucao", "Nenhum relatório aberto.", null, null);
+        if (rel.formato7()) return Ponte.Resposta.erro(400, "falha_execucao", "Relatório no formato do JasperReports 7: mude a página pela aba XML.", null, null);
+        String pedido = textoDe(p, "orientacao");
+        if (!pedido.equals("paisagem") && !pedido.equals("retrato"))
+            return Ponte.Resposta.erro(400, "parametro_invalido", "Use retrato ou paisagem.", "orientacao", List.of("retrato", "paisagem"));
+        boolean paisagem = pedido.equals("paisagem");
+        if (rel.paisagem() == paisagem) return Ponte.Resposta.ok("A página já está em " + pedido + ".", Map.of("orientacao", pedido));
+        int w = rel.larguraPagina(), h = rel.alturaPagina();
+        int largura = paisagem ? Math.max(w, h) : Math.min(w, h), altura = paisagem ? Math.min(w, h) : Math.max(w, h);
+        rel.definirPagina(largura, altura, paisagem, rel.margem("left"), rel.margem("right"), rel.margem("top"), rel.margem("bottom"));
+        designer.repaint();
+        status("Página em " + pedido + ".");
+        return Ponte.Resposta.ok("Pronto: a página de **" + rel.nome() + "** agora está em " + pedido + " ("
+            + largura + " × " + altura + " pt). Confira se as colunas cabem na largura nova.", Map.of("orientacao", pedido));
+    }
+
+    /** Salva (numa pasta padrão, se for um relatório novo) e compila, esperando o resultado para responder. */
+    private Ponte.Resposta ponteCompilar() {
+        Object[] alvo = new Object[3]; // arquivo, destino, versão
+        Ponte.Resposta preparo = naTela(() -> {
+            if (rel == null) return Ponte.Resposta.erro(400, "falha_execucao", "Nenhum relatório aberto.", null, null);
+            Compilador.Versao v = (Compilador.Versao) versao.getSelectedItem();
+            if (v == null) return Ponte.Resposta.erro(400, "falha_execucao", "Nenhuma versão do JasperReports instalada (menu Compilar).", null, null);
+            if (arquivo == null) {
+                Path pasta = Paths.get(System.getProperty("user.home"), "JasperLivre");
+                try { Files.createDirectories(pasta); } catch (IOException e) {
+                    return Ponte.Resposta.erro(500, "falha_execucao", "Não consegui criar " + pasta + ": " + e.getMessage(), null, null);
+                }
+                Path p = pasta.resolve(rel.nome() + ".jrxml");
+                for (int n = 2; Files.exists(p); n++) p = pasta.resolve(rel.nome() + "-" + n + ".jrxml");
+                arquivo = p;
+                atual.arquivo = p;
+                rel.definirPasta(p.getParent());
+                designer.setPastaBase(p.getParent());
+            }
+            boolean antes = compilarAoSalvar.isSelected();
+            compilarAoSalvar.setSelected(false); // a ponte compila e espera o resultado
+            try { if (!salvar(false)) return Ponte.Resposta.erro(500, "falha_execucao", "Não consegui salvar o relatório.", null, null); }
+            finally { compilarAoSalvar.setSelected(antes); }
+            alvo[0] = arquivo;
+            alvo[1] = Paths.get(arquivo.toString().replaceAll("(?i)\\.jrxml$", "") + ".jasper");
+            alvo[2] = v;
+            log("Compilando " + arquivo.getFileName() + " com JasperReports " + v.nome + " (pedido pelo Aprendiz)…");
+            status("Compilando…");
+            return null;
+        });
+        if (preparo != null) return preparo;
+        Path jrxml = (Path) alvo[0], jasper = (Path) alvo[1];
+        Compilador.Versao v = (Compilador.Versao) alvo[2];
+        List<String> saida = Collections.synchronizedList(new ArrayList<>());
+        int rc;
+        try {
+            rc = Compilador.compilar(v, jrxml, jasper, linha -> { saida.add(linha); SwingUtilities.invokeLater(() -> log(linha)); });
+        } catch (IOException e) {
+            return Ponte.Resposta.erro(500, "falha_execucao", "Erro ao executar o compilador: " + e.getMessage(), null, null);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return Ponte.Resposta.erro(500, "falha_execucao", "A compilação foi interrompida.", null, null);
+        }
+        if (rc == 0) {
+            SwingUtilities.invokeLater(() -> { log("✔ Concluído: " + jasper); status("Compilado: " + jasper.getFileName()); });
+            return Ponte.Resposta.ok("Compilado com JasperReports " + v.nome + ":\n- relatório: " + jrxml + "\n- compilado: " + jasper,
+                Map.of("jrxml", jrxml.toString(), "jasper", jasper.toString(), "versao", v.nome));
+        }
+        SwingUtilities.invokeLater(() -> { log("✘ A compilação falhou. Veja as mensagens acima."); status("A compilação falhou."); mostrarMensagens(); });
+        // só o que o compilador disse (sem avisos da própria JVM, como "Picked up JAVA_TOOL_OPTIONS")
+        List<String> uteis = saida.stream().filter(l -> !l.isBlank() && !l.startsWith("Picked up ")).toList();
+        List<String> ultimas = uteis.subList(Math.max(0, uteis.size() - 4), uteis.size());
+        return Ponte.Resposta.erro(500, "falha_execucao", "A compilação falhou (o relatório foi salvo em " + jrxml + "). Últimas mensagens:\n"
+            + String.join("\n", ultimas), null, null);
     }
 
     private void mostrarMensagens() {

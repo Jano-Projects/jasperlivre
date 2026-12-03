@@ -607,6 +607,24 @@ public class TestesModelo {
         try { new Relatorio("<relatorio/>"); recusou = false; } catch (Exception e) { recusou = true; }
         conferir("recusa arquivo que não é JRXML", recusou);
 
+        // ---------------------------------------------------------------- Ponte Jano (o Aprendiz comandando o editor)
+        conferir("campos ditos em português viram nomes válidos",
+            jano.jasperlivre.Ponte.camposDaFrase("cliente, data de emissão e valor total; 2via").equals(
+                List.of("cliente", "data_de_emissao", "valor_total", "C_2via")));
+        conferir("campos repetidos ou vazios somem", jano.jasperlivre.Ponte.camposDaFrase("a, , a e b").equals(List.of("a", "b")));
+        conferir("nome do relatório a partir do título", jano.jasperlivre.Ponte.nomeDoRelatorio("Vendas por cliente — 2026").equals("VendasPorCliente2026")
+            && jano.jasperlivre.Ponte.nomeDoRelatorio("2º trimestre").equals("Relatorio2Trimestre")
+            && jano.jasperlivre.Ponte.nomeDoRelatorio("!!").equals("NovoRelatorio"));
+        Object manifesto = jano.jasperlivre.Ponte.Json.ler(jano.jasperlivre.Ponte.manifesto());
+        conferir("manifesto da ponte é JSON válido, com as três ações", manifesto instanceof java.util.Map<?, ?> m
+            && m.get("acoes") instanceof List<?> acoes && acoes.size() == 3 && "jasperlivre".equals(m.get("id")));
+        String ida = "{\"a\": [1, 2.5, true, null, \"x\\\"y\\n\u00e7\"], \"b\": {}}";
+        conferir("JSON da ponte: ler e escrever de volta", jano.jasperlivre.Ponte.Json.escrever(jano.jasperlivre.Ponte.Json.ler(ida))
+            .equals("{\"a\": [1, 2.5, true, null, \"x\\\"y\\nç\"], \"b\": {}}"));
+        boolean jsonRecusado = false;
+        try { jano.jasperlivre.Ponte.Json.ler("{\"a\": 1,}"); } catch (IllegalArgumentException e) { jsonRecusado = true; }
+        conferir("JSON da ponte: recusa texto malformado", jsonRecusado);
+
         System.out.println("\n" + (total - falhas) + " de " + total + " testes passaram.");
         System.exit(falhas == 0 ? 0 : 1);
     }

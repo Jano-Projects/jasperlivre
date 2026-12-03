@@ -144,6 +144,15 @@ grupos, estilos e conjuntos de dados, pelo nome; seções, pela posição (`deta
 4. **Recuperar um `.jrxml`**: o modo `--recuperar` chama `JasperCompileManager.writeReportToXmlFile` (com `JRLoader` como alternativa) na JVM separada. O editor tenta a versão preferida e depois as outras, até uma conseguir ler o `.jasper`.
 5. **Importar uma versão** copia todos os `.jar` da pasta onde estiver o `jasperreports-X.Y.Z.jar`, por exemplo a pasta do visualizador de relatórios do seu ERP.
 
+## Ponte Jano: o Aprendiz comandando o editor
+
+`Ponte` segue o contrato da [Ponte Jano](https://github.com/Jano-Projects/aprendiz-dev/blob/main/docs/referencia/ponte.md):
+
+1. **Ao abrir** (`App.main`), grava o manifesto `jasperlivre.json` (ações `criar_relatorio`, `mudar_orientacao` e `compilar`) em `~/.local/share/jano/ferramentas/` (Windows: `%LOCALAPPDATA%\Jano\ferramentas\`) e abre um canal HTTP só em `127.0.0.1`, numa porta escolhida pelo sistema, com um token novo. Porta e token ficam num arquivo privado (`~/.local/state/jano/ponte/`, permissão 600), apagado ao fechar. Se algo falhar, o editor abre normalmente, só sem a ponte.
+2. **Quem executa** é a janela ativa (`Janela.executarPonte`, registrada ao ganhar o foco): as ações mexem na tela pela thread do Swing (`invokeAndWait`), como o usuário faria. `criar_relatorio` usa o mesmo `Modelos.gerar` do assistente de relatório novo; `compilar` usa o mesmo `Compilador.compilar` do menu e espera o resultado para responder.
+3. **O JSON** do pedido é lido por `Ponte.Json`, um leitor mínimo (o editor não leva biblioteca de JSON). Os textos ditos ao Aprendiz viram nomes válidos em `Ponte.camposDaFrase` e `Ponte.nomeDoRelatorio`.
+4. **O botão Perguntar ao Aprendiz** só aparece se existir o manifesto `aprendiz.json`; ele roda o comando que o Aprendiz declarou, na pasta de trabalho dele, e mostra o motivo se o Aprendiz não abrir.
+
 ## Instaladores
 
 Gerados pelo `jpackage` do JDK:
