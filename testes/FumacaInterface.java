@@ -20,6 +20,7 @@ public class FumacaInterface {
         vigia(90);
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> { synchronized (erros) { erros.add(e); } });
         System.setProperty("java.util.prefs.userRoot", Path.of("build/testes/prefs").toAbsolutePath().toString());
+        System.setProperty("jasperlivre.teste", "true");   // sem a oferta do Aprendiz na primeira abertura
         jano.jasperlivre.App.main(new String[]{"testes/relatorios/pedidos.jrxml"});
 
         JFrame janela = esperarJanela();

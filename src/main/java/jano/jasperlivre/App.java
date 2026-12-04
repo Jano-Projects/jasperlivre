@@ -47,6 +47,7 @@ public final class App {
             Janela j = new Janela();
             j.setVisible(true);
             if (args.length > 0 && Files.isRegularFile(Paths.get(args[0]))) j.abrir(Paths.get(args[0]));
+            j.oferecerAprendizNaPrimeiraVez();
         });
     }
 

@@ -1195,21 +1195,73 @@ public class Janela extends JFrame {
 
     // ------------------------------------------------------------------ Ponte Jano (o Aprendiz comandando o editor)
 
+    /** Na primeira abertura sem o Aprendiz, oferece instalá-lo uma vez (depois, só pelo botão). */
+    void oferecerAprendizNaPrimeiraVez() {
+        if (Boolean.getBoolean("jasperlivre.teste") || PREFS.getBoolean("aprendiz.oferecido", false)) return;
+        javax.swing.Timer t = new javax.swing.Timer(2500, e -> {
+            if (Ponte.aprendizInstalado()) return;
+            PREFS.putBoolean("aprendiz.oferecido", true);
+            oferecerAprendiz(true);
+        });
+        t.setRepeats(false);
+        t.start();
+    }
+
+    /** Sem o Aprendiz: explica o que é e oferece instalar (o editor baixa o instalador oficial e o abre) ou a página. */
+    private void oferecerAprendiz(boolean primeiraVez) {
+        List<String> opcoes = new ArrayList<>();
+        if (InstalarAprendiz.suportado()) opcoes.add("Instalar o Aprendiz");
+        opcoes.add("Abrir a página para baixar");
+        opcoes.add(primeiraVez ? "Agora não" : "Fechar");
+        int r = JOptionPane.showOptionDialog(this,
+            "<html><body style='width:440px'>O <b>Aprendiz</b> " + (primeiraVez ? "ainda não está instalado" : "não foi encontrado")
+            + " neste computador.<br><br>"
+            + "Ele é o assistente do Projeto Jano que executa os seus pedidos aqui no editor (cria relatórios, adiciona "
+            + "campos, troca a consulta, explica erros de compilação) e tira dúvidas sobre o JasperReports, em português "
+            + "e sem internet. É gratuito e roda só neste computador.<br><br>"
+            + (primeiraVez ? "Quer instalá-lo agora? Depois, o botão <b>Perguntar ao Aprendiz</b> também oferece."
+               : "Procurei o aviso de instalação em:<br>" + String.join("<br>", Ponte.ondeProcurei())
+                 + "<br><br>Se ele já está instalado, abra-o uma vez pelo menu do sistema e tente de novo.")
+            + "</body></html>",
+            "Perguntar ao Aprendiz", JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE, null,
+            opcoes.toArray(), opcoes.get(0));
+        String escolha = r >= 0 ? opcoes.get(r) : "";
+        if (escolha.equals("Instalar o Aprendiz")) {
+            instalarAprendiz();
+        } else if (escolha.equals("Abrir a página para baixar")) {
+            try { Desktop.getDesktop().browse(java.net.URI.create(Ponte.PAGINA_DO_APRENDIZ)); }
+            catch (Exception ex) { JOptionPane.showMessageDialog(this, Ponte.PAGINA_DO_APRENDIZ, "Endereço para baixar", JOptionPane.PLAIN_MESSAGE); }
+        }
+    }
+
+    private void instalarAprendiz() {
+        botaoAprendiz.setEnabled(false);
+        new Thread(() -> {
+            String fim;
+            boolean ok;
+            try {
+                fim = InstalarAprendiz.instalar(passo -> SwingUtilities.invokeLater(() -> status(passo)));
+                ok = true;
+            } catch (Exception ex) {
+                fim = "Não consegui instalar o Aprendiz: " + (ex.getMessage() != null ? ex.getMessage() : ex.toString())
+                        + ". Você pode baixá-lo pela página de versões dele.";
+                ok = false;
+            }
+            String mensagem = fim;
+            boolean deuCerto = ok;
+            SwingUtilities.invokeLater(() -> {
+                botaoAprendiz.setEnabled(true);
+                status(mensagem);
+                JOptionPane.showMessageDialog(this, mensagem, "Aprendiz",
+                        deuCerto ? JOptionPane.INFORMATION_MESSAGE : JOptionPane.WARNING_MESSAGE);
+            });
+        }, "instalar-aprendiz").start();
+    }
+
     /** Botão e menu "Perguntar ao Aprendiz": abre o Aprendiz ou, se ele não estiver instalado, explica e oferece o download. */
     private void perguntarAoAprendiz() {
         if (!Ponte.aprendizInstalado()) {
-            String[] opcoes = {"Abrir a página para baixar", "Fechar"};
-            int r = JOptionPane.showOptionDialog(this,
-                "<html><body style='width:420px'>O <b>Aprendiz</b> não foi encontrado neste computador.<br><br>"
-                + "Ele é o assistente do Projeto Jano que executa os seus pedidos aqui no editor: cria relatórios, troca a "
-                + "orientação da página e compila, conversando em português e sem internet.<br><br>"
-                + "Procurei o aviso de instalação em:<br>" + String.join("<br>", Ponte.ondeProcurei())
-                + "<br><br>Se ele já está instalado, abra-o uma vez pelo menu do sistema e tente de novo.</body></html>",
-                "Perguntar ao Aprendiz", JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE, null, opcoes, opcoes[0]);
-            if (r == 0) {
-                try { Desktop.getDesktop().browse(java.net.URI.create(Ponte.PAGINA_DO_APRENDIZ)); }
-                catch (Exception ex) { JOptionPane.showMessageDialog(this, Ponte.PAGINA_DO_APRENDIZ, "Endereço para baixar", JOptionPane.PLAIN_MESSAGE); }
-            }
+            oferecerAprendiz(false);
             return;
         }
         botaoAprendiz.setEnabled(false);

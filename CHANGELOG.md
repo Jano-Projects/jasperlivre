@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 0.14.0 — 2026-12-04
+
+### Perguntar ao Aprendiz
+- **Instalar o Aprendiz pelo próprio editor.** Na primeira abertura sem o Aprendiz, o editor explica o que ele faz e oferece **Instalar o Aprendiz** (uma vez só; depois, pelo botão **Perguntar ao Aprendiz**). O JasperLivre baixa da página de versões do Aprendiz o instalador do sistema (.msi no Windows, .deb no Debian/Ubuntu, .rpm no Fedora), confere o SHA-256 publicado e abre o instalador oficial: no Windows, o Windows Installer pede o administrador; no Linux, o sistema pede a senha. Sem internet ou em outro sistema, a janela oferece a página para baixar.
+
 ## 0.13.1 — 2026-12-04
 
 ### Perguntar ao Aprendiz
