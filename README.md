@@ -59,7 +59,13 @@ ele abra sem surpresas. Tudo com software livre, rodando no seu computador.
 - **Texto com HTML** (e *styled* e RTF), desenhado no designer como sai na impressão, e **"imprimir quando"** em qualquer elemento.
 - **Propriedades**: fonte, estilo, alinhamento, cores, borda e formatos prontos de moeda, porcentagem, números e datas, em milímetros.
 - **Dados**: consulta SQL, campos, parâmetros e variáveis. Dois cliques num campo criam a coluna, e os campos podem ser gerados a partir do `SELECT`.
-- **Pelo Aprendiz** (Ponte Jano): com o [Aprendiz](https://github.com/Jano-Projects/aprendiz-dev) 2.10 ou mais novo instalado, o botão *Perguntar ao Aprendiz* abre o assistente ao lado. Peça *cria um relatório novo com grupos em paisagem*: ele pergunta o título e os campos, monta o relatório pelo mesmo assistente do *Arquivo → Novo…* e abre numa aba nova. Também troca a orientação da página e salva e compila o `.jasper`, pedindo confirmação antes.
+- **Pelo Aprendiz** (Ponte Jano): com o [Aprendiz](https://github.com/Jano-Projects/aprendiz-dev) instalado, o botão *Perguntar ao Aprendiz* abre o assistente ao lado, e você pede em português:
+  - *cria um relatório novo com grupos em paisagem*: ele pergunta o título e os campos e monta o relatório pelo mesmo assistente do *Arquivo → Novo…*;
+  - *quais campos tem esse relatório?* e *por que a compilação falhou?*: consulta o relatório aberto e explica os erros comuns em português;
+  - *adiciona o campo valor decimal*, *remove o campo cidade* e *usa esta consulta: select ...*: edita o relatório aberto (cada pedido se desfaz com um Ctrl+Z);
+  - *põe o relatório em paisagem* e *salva e compila*.
+
+  O que grava, apaga ou troca a consulta pede confirmação antes, e *o que posso pedir aqui?* lista as ações.
 - **Listas e conjuntos de dados**: repita linhas de outra consulta dentro do relatório (duplicatas, observações) sem sub-relatório. A consulta, os campos e as variáveis do conjunto ficam no painel Dados; os parâmetros passados e os valores devolvidos, nas propriedades da lista.
 - **Tabelas**: colunas com título, conteúdo, largura e total no rodapé, editadas nas propriedades; as células também são editáveis na folha.
 - **Gráficos**: pizza, barras, barras empilhadas, linhas e área, com os dados do relatório ou de um conjunto, desenhados na folha com o tipo escolhido.
