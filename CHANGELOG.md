@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 0.13.1 — 2026-12-04
+
+### Perguntar ao Aprendiz
+- Dúvidas sobre compilação não são mais lidas como o pedido de compilar. *Deu field not found ao compilar* e *o sistema não abre o jasper que gerei* iam para a ação **compilar** (que pedia confirmação). Agora vão para as respostas, e o pedido de compilar é reconhecido por *compila*, *compile*, *gera o jasper* e *salva e compila*.
+- Com o Aprendiz 2.13, o addon **JasperLivre · dúvidas e uso**, da loja oficial, é oferecido ao abrir o assistente pelo editor e tem prioridade nas respostas.
+
 ## 0.13.0 — 2026-12-04
 
 ### Perguntar ao Aprendiz

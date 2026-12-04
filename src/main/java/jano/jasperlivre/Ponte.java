@@ -204,8 +204,8 @@ public final class Ponte {
                   "nome": "compilar",
                   "descricao": "Salva e compila o relatório aberto (.jasper) com a versão do JasperReports escolhida.",
                   "parametros": {},
-                  "exemplos": ["compila o relatório", "gera o jasper", "compilar agora", "salva e compila"],
-                  "palavras": ["compila", "compilar", "compile", "compilação", "jasper"],
+                  "exemplos": ["compila o relatório", "gera o jasper", "salva e compila", "compile agora"],
+                  "palavras": ["compila", "compile", "gera o jasper", "gere o jasper", "salva e compila"],
                   "confirmar": true
                 }
               ]
