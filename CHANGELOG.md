@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 0.15.0 — 2026-12-04
+
+### Feedback das tarefas demoradas
+- Uma **barra girando na linha de status** mostra que o editor está trabalhando, com o texto da tarefa, até ela terminar: compilar, compilar tudo, recuperar o .jrxml de um .jasper (que tenta cada versão do JasperReports), comparar com um .jasper, conferir as fórmulas, compilar a pedido do Aprendiz e instalar o Aprendiz. Antes, só o texto aparecia e sumia em 8 segundos, mesmo com a tarefa ainda rodando.
+- A **prévia real** também mostra a barra enquanto o JasperReports gera as páginas.
+- **Importar uma versão do JasperReports** (Compilar → Gerenciar versões) não trava mais a janela: a cópia das bibliotecas roda em segundo plano, com a barra girando e os botões desabilitados até terminar.
+
 ## 0.14.0 — 2026-12-04
 
 ### Perguntar ao Aprendiz

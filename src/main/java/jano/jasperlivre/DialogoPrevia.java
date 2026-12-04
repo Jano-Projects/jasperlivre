@@ -39,6 +39,7 @@ public class DialogoPrevia extends JDialog {
     private final JLabel pagina = new JLabel(" ");
     private final JComboBox<String> zoom = new JComboBox<>(new String[]{"Largura da janela", "Página inteira", "50%", "75%", "100%", "150%", "200%"});
     private final JLabel status = new JLabel(" ");
+    private final JProgressBar gerando = new JProgressBar();
     private final JTextArea log = new JTextArea(5, 60);
     private final Folha folha = new Folha();
     private final Map<String, String> parametros = new LinkedHashMap<>();
@@ -104,7 +105,14 @@ public class DialogoPrevia extends JDialog {
         JPanel baixo = new JPanel(new BorderLayout(0, 4));
         baixo.setBorder(new EmptyBorder(4, 6, 6, 6));
         status.setFont(status.getFont().deriveFont(Font.BOLD));
-        baixo.add(status, BorderLayout.NORTH);
+        // Barra de trabalho (0.15): gira enquanto o JasperReports gera a prévia.
+        gerando.setIndeterminate(true);
+        gerando.setVisible(false);
+        gerando.setPreferredSize(new Dimension(110, 12));
+        JPanel linhaStatus = new JPanel(new BorderLayout(8, 0));
+        linhaStatus.add(gerando, BorderLayout.WEST);
+        linhaStatus.add(status, BorderLayout.CENTER);
+        baixo.add(linhaStatus, BorderLayout.NORTH);
         baixo.add(spLog);
         JLabel aviso = new JLabel("<html>Sem conexão com banco: consultas próprias de sub-relatórios e listas saem vazias. "
             + "O texto, as fontes, as quebras de página e os formatos são os do JasperReports de verdade.</html>");
@@ -239,6 +247,7 @@ public class DialogoPrevia extends JDialog {
         log.setText("");
         status.setText("Gerando com o JasperReports " + v.nome + "…");
         gerar.setEnabled(false); parar.setEnabled(true);
+        gerando.setVisible(true);
         setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
         tarefa = new SwingWorker<>() {
             @Override protected Previa.Resultado doInBackground() throws Exception {
@@ -247,6 +256,7 @@ public class DialogoPrevia extends JDialog {
             @Override protected void process(List<String> l) { for (String s : l) log.append(s + "\n"); }
             @Override protected void done() {
                 setCursor(Cursor.getDefaultCursor());
+                gerando.setVisible(false);
                 gerar.setEnabled(true); parar.setEnabled(false);
                 try {
                     Previa.Resultado r = get();

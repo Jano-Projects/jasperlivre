@@ -36,7 +36,13 @@ public class DialogoVersoes extends JDialog {
             + "pelo sistema que imprime o relatório. Para usar a versão do seu sistema, importe a pasta onde está o arquivo "
             + "<b>jasperreports-X.Y.Z.jar</b> (todas as bibliotecas daquela pasta são copiadas).</div></html>");
         JPanel botoes = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        // Barra de trabalho (0.15): importar copia todas as bibliotecas da pasta e pode levar alguns segundos.
+        trabalhando.setIndeterminate(true);
+        trabalhando.setVisible(false);
+        trabalhando.setPreferredSize(new Dimension(110, 12));
+        botoes.add(trabalhando);
         botoes.add(importar); botoes.add(remover); botoes.add(fechar);
+        this.botoes = new JButton[]{importar, remover, fechar};
         JPanel p = new JPanel(new BorderLayout(0, 10));
         p.setBorder(new EmptyBorder(12, 12, 4, 12));
         p.add(texto, BorderLayout.NORTH);
@@ -46,6 +52,9 @@ public class DialogoVersoes extends JDialog {
         pack();
         setLocationRelativeTo(dono);
     }
+
+    private final JProgressBar trabalhando = new JProgressBar();
+    private JButton[] botoes = new JButton[0];
 
     private void recarregar() {
         modelo.clear();
@@ -59,15 +68,24 @@ public class DialogoVersoes extends JDialog {
         if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
         Path pasta = fc.getSelectedFile().toPath();
         setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
-        try {
-            Compilador.Versao v = Compilador.importar(pasta);
-            recarregar();
-            JOptionPane.showMessageDialog(this, "Versão " + v.nome + " importada.");
-        } catch (Exception ex) {
-            JOptionPane.showMessageDialog(this, ex.getMessage(), "Não foi possível importar", JOptionPane.WARNING_MESSAGE);
-        } finally {
-            setCursor(Cursor.getDefaultCursor());
-        }
+        trabalhando.setVisible(true);
+        for (JButton b : botoes) b.setEnabled(false);
+        new SwingWorker<Compilador.Versao, Void>() {
+            @Override protected Compilador.Versao doInBackground() throws Exception { return Compilador.importar(pasta); }
+            @Override protected void done() {
+                setCursor(Cursor.getDefaultCursor());
+                trabalhando.setVisible(false);
+                for (JButton b : botoes) b.setEnabled(true);
+                try {
+                    Compilador.Versao v = get();
+                    recarregar();
+                    JOptionPane.showMessageDialog(DialogoVersoes.this, "Versão " + v.nome + " importada.");
+                } catch (Exception ex) {
+                    Throwable causa = ex.getCause() != null ? ex.getCause() : ex;
+                    JOptionPane.showMessageDialog(DialogoVersoes.this, causa.getMessage(), "Não foi possível importar", JOptionPane.WARNING_MESSAGE);
+                }
+            }
+        }.execute();
     }
 
     private void remover() {

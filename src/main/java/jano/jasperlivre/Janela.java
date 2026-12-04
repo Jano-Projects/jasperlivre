@@ -458,9 +458,46 @@ public class Janela extends JFrame {
         p.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Tema.linha()), new EmptyBorder(3, 8, 3, 8)));
         JPanel dir = new JPanel(new FlowLayout(FlowLayout.RIGHT, 16, 0));
         for (JLabel l : new JLabel[]{stPosicao, stZoom, stVersao}) { l.setForeground(Tema.textoSecundario()); dir.add(l); }
-        p.add(stStatus, BorderLayout.CENTER);
+        // Barra de trabalho (0.15): gira enquanto uma tarefa demorada roda (compilar, recuperar, conferir…).
+        progresso.setIndeterminate(true);
+        progresso.setVisible(false);
+        progresso.setPreferredSize(new Dimension(110, 12));
+        JPanel esq = new JPanel(new BorderLayout(8, 0));
+        esq.setOpaque(false);
+        esq.add(progresso, BorderLayout.WEST);
+        esq.add(stStatus, BorderLayout.CENTER);
+        p.add(esq, BorderLayout.CENTER);
         p.add(dir, BorderLayout.EAST);
         return p;
+    }
+
+    private final JProgressBar progresso = new JProgressBar();
+    private int tarefas;
+
+    /**
+     * Mostra que uma tarefa demorada está em andamento (0.15): a barra da linha de status gira e o texto fica
+     * até ela terminar. Devolve o que se chama no fim (uma vez só; pode ser chamado de qualquer thread).
+     */
+    private Runnable ocupado(String texto) {
+        Runnable ligar = () -> {
+            tarefas++;
+            if (limparStatus != null) limparStatus.stop();
+            stStatus.setText(texto);
+            progresso.setVisible(true);
+        };
+        if (SwingUtilities.isEventDispatchThread()) ligar.run(); else SwingUtilities.invokeLater(ligar);
+        java.util.concurrent.atomic.AtomicBoolean feito = new java.util.concurrent.atomic.AtomicBoolean();
+        return () -> {
+            if (!feito.compareAndSet(false, true)) return;
+            Runnable desligar = () -> {
+                tarefas = Math.max(0, tarefas - 1);
+                if (tarefas == 0) {
+                    progresso.setVisible(false);
+                    if (stStatus.getText().equals(texto)) stStatus.setText(" ");
+                }
+            };
+            if (SwingUtilities.isEventDispatchThread()) desligar.run(); else SwingUtilities.invokeLater(desligar);
+        };
     }
 
     private void arrastarESoltar() {
@@ -948,11 +985,12 @@ public class Janela extends JFrame {
         Path saida = destino;
         Compilador.Versao pref = (Compilador.Versao) versao.getSelectedItem();
         log("Recuperando " + base.getFileName() + "…");
-        status("Recuperando o .jrxml…");
+        Runnable fim = ocupado("Recuperando o .jrxml (tentando cada versão do JasperReports)…");
         new SwingWorker<Compilador.Versao, String>() {
             @Override protected Compilador.Versao doInBackground() throws Exception { return Compilador.recuperar(pref, base, saida, this::publish); }
             @Override protected void process(List<String> l) { l.forEach(Janela.this::log); }
             @Override protected void done() {
+                fim.run();
                 try {
                     Compilador.Versao v = get();
                     if (v == null) {
@@ -998,6 +1036,7 @@ public class Janela extends JFrame {
         log("Compilar tudo: " + fila.size() + " relatório(s) com JasperReports " + v.nome + ".");
         for (String n : naoEncontrados) log("  ! sub-relatório sem .jrxml na pasta: " + n);
         aCompilar.setEnabled(false); aCompilarTudo.setEnabled(false);
+        Runnable fim = ocupado("Compilando " + fila.size() + " relatório(s)…");
         new SwingWorker<int[], String>() {
             @Override protected int[] doInBackground() throws Exception {
                 int ok = 0, erro = 0;
@@ -1010,6 +1049,7 @@ public class Janela extends JFrame {
             }
             @Override protected void process(List<String> l) { l.forEach(Janela.this::log); }
             @Override protected void done() {
+                fim.run();
                 aCompilar.setEnabled(true); aCompilarTudo.setEnabled(true);
                 try {
                     int[] r = get();
@@ -1162,8 +1202,8 @@ public class Janela extends JFrame {
         if (v == null) { log("Nenhuma versão do JasperReports instalada."); return; }
         Path destino = Paths.get(arquivo.toString().replaceAll("(?i)\\.jrxml$", "") + ".jasper");
         log("Compilando " + arquivo.getFileName() + " com JasperReports " + v.nome + "…");
-        status("Compilando…");
         aCompilar.setEnabled(false);
+        Runnable fim = ocupado("Compilando " + arquivo.getFileName() + "…");
         Path compilado = arquivo;
         List<String> mensagens = Collections.synchronizedList(new ArrayList<>());
         new SwingWorker<Integer, String>() {
@@ -1172,6 +1212,7 @@ public class Janela extends JFrame {
             }
             @Override protected void process(List<String> linhas) { linhas.forEach(Janela.this::log); }
             @Override protected void done() {
+                fim.run();
                 aCompilar.setEnabled(true);
                 try {
                     int rc = get();
@@ -1236,11 +1277,12 @@ public class Janela extends JFrame {
 
     private void instalarAprendiz() {
         botaoAprendiz.setEnabled(false);
+        Runnable trabalho = ocupado("Instalando o Aprendiz…");
         new Thread(() -> {
             String fim;
             boolean ok;
             try {
-                fim = InstalarAprendiz.instalar(passo -> SwingUtilities.invokeLater(() -> status(passo)));
+                fim = InstalarAprendiz.instalar(passo -> SwingUtilities.invokeLater(() -> stStatus.setText(passo)));
                 ok = true;
             } catch (Exception ex) {
                 fim = "Não consegui instalar o Aprendiz: " + (ex.getMessage() != null ? ex.getMessage() : ex.toString())
@@ -1249,6 +1291,7 @@ public class Janela extends JFrame {
             }
             String mensagem = fim;
             boolean deuCerto = ok;
+            trabalho.run();
             SwingUtilities.invokeLater(() -> {
                 botaoAprendiz.setEnabled(true);
                 status(mensagem);
@@ -1621,6 +1664,7 @@ public class Janela extends JFrame {
         Compilador.Versao v = (Compilador.Versao) alvo[2];
         List<String> saida = Collections.synchronizedList(new ArrayList<>());
         int rc;
+        Runnable fim = ocupado("Compilando " + jrxml.getFileName() + " (pedido pelo Aprendiz)…");
         try {
             rc = Compilador.compilar(v, jrxml, jasper, linha -> { saida.add(linha); SwingUtilities.invokeLater(() -> log(linha)); });
         } catch (IOException e) {
@@ -1628,6 +1672,8 @@ public class Janela extends JFrame {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return Ponte.Resposta.erro(500, "falha_execucao", "A compilação foi interrompida.", null, null);
+        } finally {
+            fim.run();
         }
         ultimaCompilacao = new Compilacao(rc == 0, v.nome, jrxml, List.copyOf(saida));
         if (rc == 0) {
@@ -1718,6 +1764,7 @@ public class Janela extends JFrame {
         if (fc.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
         java.nio.file.Path outro = fc.getSelectedFile().toPath();
         setCursor(Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR));
+        Runnable fim = ocupado("Lendo " + outro.getFileName() + " para comparar…");
         new SwingWorker<Relatorio, Void>() {
             @Override protected Relatorio doInBackground() throws Exception {
                 java.nio.file.Path jrxml = outro;
@@ -1731,6 +1778,7 @@ public class Janela extends JFrame {
             }
             @Override protected void done() {
                 setCursor(Cursor.getDefaultCursor());
+                fim.run();
                 try {
                     Relatorio antes = get();
                     new DialogoComparacao(Janela.this, antes, outro.getFileName().toString(), rel,
@@ -1748,10 +1796,11 @@ public class Janela extends JFrame {
         if (!aplicarXmlPendente()) return;
         Compilador.Versao v = (Compilador.Versao) versao.getSelectedItem();
         List<java.nio.file.Path> cp = Conferencia.classpath(v);
-        status("Conferindo as fórmulas…");
+        Runnable fim = ocupado("Conferindo as fórmulas…");
         new SwingWorker<Conferencia.Resultado, Void>() {
             @Override protected Conferencia.Resultado doInBackground() { return Conferencia.conferir(rel, cp); }
             @Override protected void done() {
+                fim.run();
                 Conferencia.Resultado r;
                 try { r = get(); } catch (Exception e) { log("Não foi possível conferir: " + e.getMessage()); return; }
                 log("── Conferência das fórmulas" + (v != null ? " (JasperReports " + v.nome + ")" : "") + " ──");
