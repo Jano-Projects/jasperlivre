@@ -30,6 +30,7 @@ public final class Ponte {
     private Ponte() {}
 
     public static final String ID = "jasperlivre";
+    public static final String PAGINA_DO_APRENDIZ = "https://github.com/Jano-Projects/aprendiz-dev/releases/latest";
     static final int MAX_CORPO = 64 * 1024;
 
     /** Quem executa: a janela ativa do editor. */
@@ -297,6 +298,15 @@ public final class Ponte {
     }
 
     public static boolean aprendizInstalado() { return comandoDoAprendiz() != null; }
+
+    /** Onde o aviso de instalação do Aprendiz é procurado (o do usuário primeiro), para explicar quando não acha. */
+    public static List<String> ondeProcurei() {
+        List<Path> pastas = new ArrayList<>(pastasFerramentas());
+        Collections.reverse(pastas);
+        List<String> r = new ArrayList<>();
+        for (Path p : pastas) r.add(p.resolve("aprendiz.json").toString());
+        return r;
+    }
 
     /** Abre o Aprendiz ao lado. Devolve null se abriu, ou a mensagem do problema. */
     public static String abrirAprendiz() {

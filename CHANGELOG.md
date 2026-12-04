@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 0.11.2 — 2026-12-04
+
+### Perguntar ao Aprendiz
+- O botão **Perguntar ao Aprendiz** fica sempre visível no canto direito da barra, e também entrou no menu *Ajuda*. Antes ele sumia quando o Aprendiz não era encontrado, sem dizer por quê. Agora, sem o Aprendiz, ele explica o que é, mostra onde procurou e abre a página para baixar.
+- Com o Aprendiz 2.10.4 ou mais novo, o instalador dele avisa a máquina inteira: o botão funciona para todos os usuários do computador, mesmo quando quem instalou foi outra conta (a da TI, por exemplo).
+
 ## 0.11.1 — 2026-12-03
 
 A 0.11.0 não chegou a ser publicada: a homologação do lançamento pegou o defeito abaixo antes da release.

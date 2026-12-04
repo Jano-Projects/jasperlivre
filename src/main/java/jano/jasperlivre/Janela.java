@@ -83,7 +83,6 @@ public class Janela extends JFrame {
             @Override public void windowActivated(WindowEvent e) {
                 Conferencia.classpathPadrao = () -> Conferencia.classpath((Compilador.Versao) versao.getSelectedItem());
                 Ponte.definirExecutor(Janela.this::executarPonte); // o Aprendiz comanda a janela em uso
-                botaoAprendiz.setVisible(Ponte.aprendizInstalado());
             }
         });
 
@@ -277,22 +276,12 @@ public class Janela extends JFrame {
         tema.setEnabled(Tema.temFlatLaf());
         tb.add(tema);
         tb.add(Box.createHorizontalGlue());
-        // Ponte Jano: abre o Aprendiz ao lado (só aparece se ele estiver instalado)
+        // Ponte Jano: abre o Aprendiz ao lado. Sempre visível: sem o Aprendiz, explica onde procurou e como obter.
         botaoAprendiz.setToolTipText("Abre o Aprendiz ao lado. Peça, por exemplo: cria um relatório novo com grupos");
         botaoAprendiz.setFocusable(false);
-        botaoAprendiz.setVisible(Ponte.aprendizInstalado());
-        botaoAprendiz.addActionListener(e -> {
-            botaoAprendiz.setEnabled(false);
-            new Thread(() -> {
-                String problema = Ponte.abrirAprendiz();
-                SwingUtilities.invokeLater(() -> {
-                    botaoAprendiz.setEnabled(true);
-                    if (problema != null) JOptionPane.showMessageDialog(this, problema, "Aprendiz", JOptionPane.WARNING_MESSAGE);
-                    else status("Abrindo o Aprendiz…");
-                });
-            }, "abrir-aprendiz").start();
-        });
+        botaoAprendiz.addActionListener(e -> perguntarAoAprendiz());
         tb.add(botaoAprendiz);
+        tb.addSeparator();
         JLabel lv = new JLabel("JasperReports ");
         lv.setToolTipText("Versão da biblioteca usada para compilar. Deve ser a mesma do sistema que imprime.");
         tb.add(lv);
@@ -430,6 +419,8 @@ public class Janela extends JFrame {
         aj.add(item("Atalhos de teclado", null, null, () -> Ajuda.mostrar(this, "atalhos")));
         aj.add(item("Seções do relatório", null, null, () -> Ajuda.mostrar(this, "secoes")));
         aj.add(item("Expressões e campos", null, null, () -> Ajuda.mostrar(this, "dados")));
+        aj.addSeparator();
+        aj.add(item("Perguntar ao Aprendiz", null, null, this::perguntarAoAprendiz));
         aj.addSeparator();
         aj.add(item("Sobre o JasperLivre", "logo", null, this::sobre));
         mb.add(aj);
@@ -1197,6 +1188,34 @@ public class Janela extends JFrame {
     }
 
     // ------------------------------------------------------------------ Ponte Jano (o Aprendiz comandando o editor)
+
+    /** Botão e menu "Perguntar ao Aprendiz": abre o Aprendiz ou, se ele não estiver instalado, explica e oferece o download. */
+    private void perguntarAoAprendiz() {
+        if (!Ponte.aprendizInstalado()) {
+            String[] opcoes = {"Abrir a página para baixar", "Fechar"};
+            int r = JOptionPane.showOptionDialog(this,
+                "<html><body style='width:420px'>O <b>Aprendiz</b> não foi encontrado neste computador.<br><br>"
+                + "Ele é o assistente do Projeto Jano que executa os seus pedidos aqui no editor: cria relatórios, troca a "
+                + "orientação da página e compila, conversando em português e sem internet.<br><br>"
+                + "Procurei o aviso de instalação em:<br>" + String.join("<br>", Ponte.ondeProcurei())
+                + "<br><br>Se ele já está instalado, abra-o uma vez pelo menu do sistema e tente de novo.</body></html>",
+                "Perguntar ao Aprendiz", JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE, null, opcoes, opcoes[0]);
+            if (r == 0) {
+                try { Desktop.getDesktop().browse(java.net.URI.create(Ponte.PAGINA_DO_APRENDIZ)); }
+                catch (Exception ex) { JOptionPane.showMessageDialog(this, Ponte.PAGINA_DO_APRENDIZ, "Endereço para baixar", JOptionPane.PLAIN_MESSAGE); }
+            }
+            return;
+        }
+        botaoAprendiz.setEnabled(false);
+        new Thread(() -> {
+            String problema = Ponte.abrirAprendiz();
+            SwingUtilities.invokeLater(() -> {
+                botaoAprendiz.setEnabled(true);
+                if (problema != null) JOptionPane.showMessageDialog(this, problema, "Aprendiz", JOptionPane.WARNING_MESSAGE);
+                else status("Abrindo o Aprendiz…");
+            });
+        }, "abrir-aprendiz").start();
+    }
 
     /** Executa uma ação pedida pelo Aprendiz. Chamada pela thread da ponte, fora da thread da interface. */
     Ponte.Resposta executarPonte(String acao, Map<String, Object> p, boolean confirmado) {
