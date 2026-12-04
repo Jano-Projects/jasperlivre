@@ -128,12 +128,34 @@ public class Relatorio {
 
     /** Chamar antes de qualquer alteração. Alterações seguidas com a mesma chave (ex.: girar um spinner) viram um só passo. */
     public void antesDeAlterar(String chave) {
+        if (emLote) return;                       // dentro de um lote, só o primeiro estado é guardado
         long agora = System.currentTimeMillis();
         if (chave != null && chave.equals(ultimaChave) && agora - ultimoTempo < 1200) { ultimoTempo = agora; return; }
         ultimaChave = chave; ultimoTempo = agora;
         pilhaDesfazer.push(xml());
         while (pilhaDesfazer.size() > 100) pilhaDesfazer.removeLast();
         pilhaRefazer.clear();
+    }
+
+    private boolean emLote;
+
+    /** Executa várias alterações como um só passo de desfazer (ex.: uma ação do Aprendiz que cria o campo e a coluna). */
+    public <T> T emUmPasso(java.util.function.Supplier<T> alteracoes) {
+        if (emLote) return alteracoes.get();
+        String antes = xml();
+        emLote = true;
+        try {
+            T r = alteracoes.get();
+            if (!xml().equals(antes)) {
+                pilhaDesfazer.push(antes);
+                while (pilhaDesfazer.size() > 100) pilhaDesfazer.removeLast();
+                pilhaRefazer.clear();
+                ultimaChave = null;
+            }
+            return r;
+        } finally {
+            emLote = false;
+        }
     }
 
     public void alterado() { modificado = true; ouvintes.forEach(Runnable::run); }

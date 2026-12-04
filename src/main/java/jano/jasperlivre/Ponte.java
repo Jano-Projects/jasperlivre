@@ -154,6 +154,37 @@ public final class Ponte {
                   "confirmar": false
                 },
                 {
+                  "nome": "adicionar_campo",
+                  "descricao": "Adiciona um campo ao relatório aberto, com uma coluna (título no cabeçalho, valor no detalhe).",
+                  "parametros": {
+                    "nome": {"tipo": "texto", "obrigatorio": true, "descricao": "Nome do campo"},
+                    "tipo": {"tipo": "escolha", "obrigatorio": false, "opcoes": ["texto", "inteiro", "decimal", "data"], "descricao": "Tipo do campo"}
+                  },
+                  "exemplos": ["adiciona o campo", "inclui um campo no relatório", "põe uma coluna nova com o campo", "acrescenta o campo do tipo"],
+                  "palavras": ["adiciona", "adicionar", "inclui", "incluir", "acrescenta", "coluna nova"],
+                  "confirmar": false
+                },
+                {
+                  "nome": "remover_campo",
+                  "descricao": "Remove um campo do relatório aberto e a coluna dele.",
+                  "parametros": {
+                    "nome": {"tipo": "texto", "obrigatorio": true, "descricao": "Nome do campo"}
+                  },
+                  "exemplos": ["remove o campo", "tira o campo do relatório", "apaga a coluna do campo", "exclui o campo"],
+                  "palavras": ["remove", "remover", "tira", "tirar", "apaga", "apagar", "exclui", "excluir"],
+                  "confirmar": true
+                },
+                {
+                  "nome": "definir_consulta",
+                  "descricao": "Troca a consulta SQL do relatório aberto (escreva a consulta depois de dois-pontos).",
+                  "parametros": {
+                    "sql": {"tipo": "texto", "obrigatorio": true, "descricao": "Consulta SQL, começando com SELECT"}
+                  },
+                  "exemplos": ["usa esta consulta sql", "troca a consulta do relatório", "define a sql do relatório", "muda o select do relatório"],
+                  "palavras": ["consulta", "sql", "select"],
+                  "confirmar": true
+                },
+                {
                   "nome": "descrever_relatorio",
                   "descricao": "Mostra o que tem no relatório aberto: página, consulta SQL, campos, parâmetros, grupos e a última compilação.",
                   "parametros": {},
@@ -361,6 +392,28 @@ public final class Ponte {
         {"(?i)duplicate|already defined|já definid",
          "Há um **nome repetido** (dois campos, parâmetros ou variáveis com o mesmo nome)."},
     };
+
+    /** Nomes das colunas de um SELECT simples ("select a, t.b, c as total from …" → a, b, total). Não é um parser de SQL. */
+    public static List<String> colunasDoSelect(String sql) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?is)^\\s*select\\s+(?:distinct\\s+)?(.*?)\\s+from\\s").matcher(sql);
+        List<String> r = new ArrayList<>();
+        if (!m.find()) return r;
+        int nivel = 0;
+        StringBuilder atual = new StringBuilder();
+        for (char ch : (m.group(1) + ",").toCharArray()) {
+            if (ch == '(') nivel++;
+            if (ch == ')') nivel--;
+            if (ch == ',' && nivel == 0) {
+                String col = atual.toString().strip();
+                atual.setLength(0);
+                if (col.equals("*") || col.endsWith(".*")) continue;
+                java.util.regex.Matcher apelido = java.util.regex.Pattern.compile("(?is)\\s+(?:as\\s+)?\"?([\\w]+)\"?$").matcher(col);
+                String nome = apelido.find() && col.contains(" ") ? apelido.group(1) : col.replaceAll("^.*\\.", "").replace("\"", "");
+                if (nome.matches("\\w+")) r.add(nome);
+            } else atual.append(ch);
+        }
+        return r;
+    }
 
     public static List<String> causasProvaveis(String mensagens) {
         List<String> r = new ArrayList<>();

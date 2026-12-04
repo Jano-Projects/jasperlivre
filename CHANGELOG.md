@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## 0.13.0 — 2026-12-04
+
+### Perguntar ao Aprendiz
+- **O Aprendiz edita o relatório aberto**:
+  - *adiciona o campo valor decimal* cria o campo e a coluna na tabela, copiando a fonte, a borda e o alinhamento da primeira coluna; número e data já vêm com o formato brasileiro (`#,##0.00`, `dd/MM/yyyy`). Quando a nova coluna não cabe, as colunas são estreitadas para caber na largura da página.
+  - *remove o campo cidade* apaga o campo, a coluna do detalhe e o título dela (pede confirmação).
+  - *usa esta consulta: select nome, valor from vendas* troca a consulta SQL (pede confirmação) e avisa as colunas do SELECT que ainda não têm campo.
+- Tudo pode ser desfeito com Ctrl+Z, como uma edição feita à mão.
+- Com o Aprendiz 2.12, o texto depois de dois-pontos vai exatamente como foi escrito, então a consulta mantém vírgulas, aspas e `*`.
+
 ## 0.12.0 — 2026-12-04
 
 ### Perguntar ao Aprendiz

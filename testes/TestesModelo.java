@@ -43,6 +43,10 @@ public class TestesModelo {
         conferir("desfazer volta para retrato", !r.paisagem() && r.larguraColuna() == 555);
         r.refazer();
         conferir("refazer volta para paisagem", r.paisagem());
+        String antesDoLote = r.xml();
+        r.emUmPasso(() -> { r.definirPagina(595, 842, false, 20, 20, 20, 20); r.definirPagina(595, 842, false, 30, 30, 30, 30); return null; });
+        r.desfazer();
+        conferir("várias alterações num lote saem com um só desfazer", r.xml().equals(antesDoLote));
 
         // ---------------------------------------------------------------- elementos
         Element detalhe = r.bandaDaSecao("detail");
@@ -616,8 +620,11 @@ public class TestesModelo {
             && jano.jasperlivre.Ponte.nomeDoRelatorio("2º trimestre").equals("Relatorio2Trimestre")
             && jano.jasperlivre.Ponte.nomeDoRelatorio("!!").equals("NovoRelatorio"));
         Object manifesto = jano.jasperlivre.Ponte.Json.ler(jano.jasperlivre.Ponte.manifesto());
-        conferir("manifesto da ponte é JSON válido, com as cinco ações", manifesto instanceof java.util.Map<?, ?> m
-            && m.get("acoes") instanceof List<?> acoes && acoes.size() == 5 && "jasperlivre".equals(m.get("id")));
+        conferir("manifesto da ponte é JSON válido, com as oito ações", manifesto instanceof java.util.Map<?, ?> m
+            && m.get("acoes") instanceof List<?> acoes && acoes.size() == 8 && "jasperlivre".equals(m.get("id")));
+        conferir("colunas de um SELECT viram nomes de campo", jano.jasperlivre.Ponte.colunasDoSelect(
+            "select v.cliente, sum(v.valor) as total, t.*, cidade from vendas v join t on 1=1").equals(List.of("cliente", "total", "cidade")));
+        conferir("sem FROM não há colunas", jano.jasperlivre.Ponte.colunasDoSelect("select 1").isEmpty());
         conferir("erro de campo inexistente vira explicação", jano.jasperlivre.Ponte.causasProvaveis(
             "Errors : 1. cannot find symbol value = ((java.lang.String)field_CLIENTE.getValue());").get(0).contains("não existe"));
         conferir("compilação sem padrão conhecido não inventa causa", jano.jasperlivre.Ponte.causasProvaveis("algo estranho").isEmpty());
