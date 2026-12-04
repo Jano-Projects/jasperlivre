@@ -154,6 +154,22 @@ public final class Ponte {
                   "confirmar": false
                 },
                 {
+                  "nome": "descrever_relatorio",
+                  "descricao": "Mostra o que tem no relatório aberto: página, consulta SQL, campos, parâmetros, grupos e a última compilação.",
+                  "parametros": {},
+                  "exemplos": ["quais campos tem esse relatório", "descreve o relatório aberto", "o que tem nesse relatório", "qual a consulta sql do relatório"],
+                  "palavras": ["relatório", "campos", "consulta", "sql", "parâmetros", "grupos"],
+                  "confirmar": false
+                },
+                {
+                  "nome": "explicar_compilacao",
+                  "descricao": "Explica o resultado da última compilação e a causa mais provável de um erro.",
+                  "parametros": {},
+                  "exemplos": ["por que a compilação falhou", "qual foi o erro da compilação", "deu erro ao compilar o que fazer", "explica o erro do compilador"],
+                  "palavras": ["erro", "falhou", "falha", "problema", "deu errado"],
+                  "confirmar": false
+                },
+                {
                   "nome": "compilar",
                   "descricao": "Salva e compila o relatório aberto (.jasper) com a versão do JasperReports escolhida.",
                   "parametros": {},
@@ -326,6 +342,30 @@ public final class Ponte {
             Thread.currentThread().interrupt();
             return null;
         }
+    }
+
+    // ------------------------------------------------------------------ erros comuns do compilador → explicação
+
+    /** Padrões de erro do compilador do JasperReports e a explicação em português (o primeiro que casar de cada). */
+    private static final String[][] CAUSAS = {
+        {"(?i)cannot find symbol|cannot be resolved|não pode ser resolvid",
+         "Uma expressão usa um campo, parâmetro ou variável que **não existe** no relatório (ou com o nome escrito diferente, inclusive maiúsculas e minúsculas). Confira no painel Dados."},
+        {"(?i)incompatible types|cannot be cast|tipos incompat",
+         "**Tipo errado**: a expressão devolve um tipo diferente do que o elemento espera (por exemplo, número num texto). Ajuste a classe da expressão ou converta o valor."},
+        {"(?i)ClassNotFoundException|NoClassDefFoundError|package .* does not exist",
+         "Falta uma **biblioteca** (.jar) que o relatório usa, como uma classe do sistema ou um scriptlet. Importe as bibliotecas da pasta do sistema em Compilar → Bibliotecas."},
+        {"(?i)Parse error|SAXParseException|cvc-|not allowed|Content is not allowed",
+         "O **XML do relatório está inválido** (marca não fechada ou elemento fora do lugar). Abra a aba XML: a linha do erro aparece nas mensagens."},
+        {"(?i)is not a valid|Unsupported (major|class|version)",
+         "O relatório usa algo que **esta versão do JasperReports não aceita**. Confira se a versão escolhida na barra é a mesma do sistema que imprime."},
+        {"(?i)duplicate|already defined|já definid",
+         "Há um **nome repetido** (dois campos, parâmetros ou variáveis com o mesmo nome)."},
+    };
+
+    public static List<String> causasProvaveis(String mensagens) {
+        List<String> r = new ArrayList<>();
+        for (String[] c : CAUSAS) if (java.util.regex.Pattern.compile(c[0]).matcher(mensagens).find()) r.add(c[1]);
+        return r;
     }
 
     // ------------------------------------------------------------------ textos do Aprendiz → nomes do relatório

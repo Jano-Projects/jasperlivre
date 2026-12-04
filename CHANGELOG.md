@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 0.12.0 — 2026-12-04
+
+### Perguntar ao Aprendiz
+- **O Aprendiz responde sobre o relatório aberto**: *quais campos tem esse relatório?* mostra a página, a consulta SQL, os campos com os tipos, os parâmetros, os grupos e o resultado da última compilação.
+- **E explica um erro de compilação**: *por que a compilação falhou?* traz as mensagens do compilador e, nos erros comuns (campo inexistente, tipo errado, biblioteca faltando, XML inválido, nome repetido), a causa mais provável em português. O editor passa a guardar o resultado da última compilação, do menu ou do Aprendiz.
+- Com o Aprendiz 2.11, *o que posso pedir aqui?* lista as cinco ações, e as sugestões clicáveis aparecem acima da caixa de mensagem.
+
 ## 0.11.2 — 2026-12-04
 
 ### Perguntar ao Aprendiz

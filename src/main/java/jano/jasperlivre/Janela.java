@@ -65,6 +65,9 @@ public class Janela extends JFrame {
     private final JCheckBoxMenuItem compilarAoSalvar = new JCheckBoxMenuItem("Compilar ao salvar", PREFS.getBoolean("compilarAoSalvar", true));
     private final Map<String, JToggleButton> ferramentas = new LinkedHashMap<>();
     private final JButton botaoAprendiz = new JButton("Perguntar ao Aprendiz");
+    /** A última compilação (do menu ou do Aprendiz): para o Aprendiz explicar um erro. */
+    private record Compilacao(boolean ok, String versao, Path arquivo, List<String> mensagens) {}
+    private volatile Compilacao ultimaCompilacao;
     private final JMenu menuRecentes = new JMenu("Abrir recente");
     private final JMenu menuSecoes = new JMenu("Seções");
     private final List<Action> acoesDeElemento = new ArrayList<>();
@@ -1161,15 +1164,18 @@ public class Janela extends JFrame {
         log("Compilando " + arquivo.getFileName() + " com JasperReports " + v.nome + "…");
         status("Compilando…");
         aCompilar.setEnabled(false);
+        Path compilado = arquivo;
+        List<String> mensagens = Collections.synchronizedList(new ArrayList<>());
         new SwingWorker<Integer, String>() {
             @Override protected Integer doInBackground() throws Exception {
-                return Compilador.compilar(v, arquivo, destino, this::publish);
+                return Compilador.compilar(v, compilado, destino, linha -> { mensagens.add(linha); publish(linha); });
             }
             @Override protected void process(List<String> linhas) { linhas.forEach(Janela.this::log); }
             @Override protected void done() {
                 aCompilar.setEnabled(true);
                 try {
                     int rc = get();
+                    ultimaCompilacao = new Compilacao(rc == 0, v.nome, compilado, List.copyOf(mensagens));
                     if (rc == 0) { log("✔ Concluído: " + destino); status("Compilado: " + destino.getFileName()); }
                     else {
                         log("✘ A compilação falhou. Veja as mensagens acima.");
@@ -1223,6 +1229,8 @@ public class Janela extends JFrame {
             case "criar_relatorio" -> naTela(() -> ponteCriar(p));
             case "mudar_orientacao" -> naTela(() -> ponteOrientacao(p));
             case "compilar" -> ponteCompilar();
+            case "descrever_relatorio" -> naTela(this::ponteDescrever);
+            case "explicar_compilacao" -> ponteExplicarCompilacao();
             default -> Ponte.Resposta.erro(400, "acao_desconhecida", "Ação não declarada.", null, null);
         };
     }
@@ -1295,6 +1303,55 @@ public class Janela extends JFrame {
             Map.of("nome", o.nome, "modelo", modelo, "campos", nomes));
     }
 
+    /** Ação de consulta: o que tem no relatório aberto (só lê, não muda nada). */
+    private Ponte.Resposta ponteDescrever() {
+        if (rel == null) return Ponte.Resposta.erro(400, "falha_execucao", "Nenhum relatório aberto.", null, null);
+        StringBuilder t = new StringBuilder("Relatório **" + rel.nome() + "**");
+        t.append(arquivo == null ? " (ainda não salvo)" : " (" + arquivo + ")").append(":\n");
+        t.append("- Página: ").append(rel.paisagem() ? "paisagem" : "retrato")
+         .append(", ").append(rel.larguraPagina()).append(" × ").append(rel.alturaPagina()).append(" pt\n");
+        String sql = Objects.requireNonNullElse(rel.consulta(), "").strip().replaceAll("\\s+", " ");
+        t.append("- Consulta SQL: ").append(sql.isEmpty() ? "nenhuma" : "`" + (sql.length() > 220 ? sql.substring(0, 220) + "…" : sql) + "`").append("\n");
+        List<String> campos = new ArrayList<>();
+        for (Element c : rel.campos()) campos.add(c.getAttribute("name") + " (" + tipoCurto(c.getAttribute("class")) + ")");
+        t.append("- Campos (").append(campos.size()).append("): ").append(campos.isEmpty() ? "nenhum" : String.join(", ", campos)).append("\n");
+        List<String> params = new ArrayList<>();
+        for (Element pa : rel.parametros()) params.add(pa.getAttribute("name"));
+        t.append("- Parâmetros: ").append(params.isEmpty() ? "nenhum" : String.join(", ", params)).append("\n");
+        List<String> grupos = new ArrayList<>();
+        for (Element g : rel.grupos()) grupos.add(g.getAttribute("name"));
+        t.append("- Grupos: ").append(grupos.isEmpty() ? "nenhum" : String.join(", ", grupos)).append("\n");
+        t.append("- Variáveis: ").append(rel.variaveis().size()).append("\n");
+        Compilacao c = ultimaCompilacao;
+        t.append("- Última compilação: ").append(c == null ? "nenhuma nesta sessão"
+            : (c.ok() ? "concluída" : "**falhou** (peça: por que a compilação falhou?)") + " com JasperReports " + c.versao());
+        return Ponte.Resposta.ok(t.toString(), Map.of("nome", rel.nome(), "campos", campos, "grupos", grupos));
+    }
+
+    private static String tipoCurto(String classe) {
+        for (String[] t : Modelos.TIPOS_CAMPO) if (t[1].equals(classe)) return t[0].toLowerCase(Locale.ROOT);
+        return classe == null || classe.isEmpty() ? "texto" : classe.substring(classe.lastIndexOf('.') + 1);
+    }
+
+    /** Ação de consulta: as mensagens da última compilação e a causa mais provável dos erros comuns. */
+    private Ponte.Resposta ponteExplicarCompilacao() {
+        Compilacao c = ultimaCompilacao;
+        if (c == null) return Ponte.Resposta.ok("Nenhum relatório foi compilado nesta sessão. Peça: compila o relatório.", Map.of());
+        if (c.ok()) return Ponte.Resposta.ok("A última compilação (" + c.arquivo().getFileName() + ", JasperReports " + c.versao()
+            + ") terminou **sem erro**.", Map.of("ok", true));
+        List<String> uteis = c.mensagens().stream().filter(l -> !l.isBlank() && !l.startsWith("Picked up ")).toList();
+        String todas = String.join("\n", uteis);
+        List<String> causas = Ponte.causasProvaveis(todas);
+        StringBuilder t = new StringBuilder("A compilação de **" + c.arquivo().getFileName() + "** com JasperReports " + c.versao() + " falhou.\n");
+        if (!causas.isEmpty()) {
+            t.append("\nCausa mais provável:\n");
+            for (String causa : causas) t.append("- ").append(causa).append("\n");
+        }
+        t.append("\nÚltimas mensagens do compilador:\n```\n")
+         .append(String.join("\n", uteis.subList(Math.max(0, uteis.size() - 8), uteis.size()))).append("\n```");
+        return Ponte.Resposta.ok(t.toString(), Map.of("ok", false, "causas", causas));
+    }
+
     private Ponte.Resposta ponteOrientacao(Map<String, Object> p) {
         if (rel == null) return Ponte.Resposta.erro(400, "falha_execucao", "Nenhum relatório aberto.", null, null);
         if (rel.formato7()) return Ponte.Resposta.erro(400, "falha_execucao", "Relatório no formato do JasperReports 7: mude a página pela aba XML.", null, null);
@@ -1355,6 +1412,7 @@ public class Janela extends JFrame {
             Thread.currentThread().interrupt();
             return Ponte.Resposta.erro(500, "falha_execucao", "A compilação foi interrompida.", null, null);
         }
+        ultimaCompilacao = new Compilacao(rc == 0, v.nome, jrxml, List.copyOf(saida));
         if (rc == 0) {
             SwingUtilities.invokeLater(() -> { log("✔ Concluído: " + jasper); status("Compilado: " + jasper.getFileName()); });
             return Ponte.Resposta.ok("Compilado com JasperReports " + v.nome + ":\n- relatório: " + jrxml + "\n- compilado: " + jasper,

@@ -616,8 +616,11 @@ public class TestesModelo {
             && jano.jasperlivre.Ponte.nomeDoRelatorio("2º trimestre").equals("Relatorio2Trimestre")
             && jano.jasperlivre.Ponte.nomeDoRelatorio("!!").equals("NovoRelatorio"));
         Object manifesto = jano.jasperlivre.Ponte.Json.ler(jano.jasperlivre.Ponte.manifesto());
-        conferir("manifesto da ponte é JSON válido, com as três ações", manifesto instanceof java.util.Map<?, ?> m
-            && m.get("acoes") instanceof List<?> acoes && acoes.size() == 3 && "jasperlivre".equals(m.get("id")));
+        conferir("manifesto da ponte é JSON válido, com as cinco ações", manifesto instanceof java.util.Map<?, ?> m
+            && m.get("acoes") instanceof List<?> acoes && acoes.size() == 5 && "jasperlivre".equals(m.get("id")));
+        conferir("erro de campo inexistente vira explicação", jano.jasperlivre.Ponte.causasProvaveis(
+            "Errors : 1. cannot find symbol value = ((java.lang.String)field_CLIENTE.getValue());").get(0).contains("não existe"));
+        conferir("compilação sem padrão conhecido não inventa causa", jano.jasperlivre.Ponte.causasProvaveis("algo estranho").isEmpty());
         String ida = "{\"a\": [1, 2.5, true, null, \"x\\\"y\\n\u00e7\"], \"b\": {}}";
         conferir("JSON da ponte: ler e escrever de volta", jano.jasperlivre.Ponte.Json.escrever(jano.jasperlivre.Ponte.Json.ler(ida))
             .equals("{\"a\": [1, 2.5, true, null, \"x\\\"y\\nç\"], \"b\": {}}"));
