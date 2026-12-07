@@ -25,8 +25,9 @@ import java.util.regex.Pattern;
  */
 final class InstalarAprendiz {
     // JASPERLIVRE_RELEASE_APRENDIZ: outro endereço, só para testar sem o GitHub (desenvolvimento)
-    static final String RELEASE = System.getenv().getOrDefault("JASPERLIVRE_RELEASE_APRENDIZ",
-            "https://api.github.com/repos/Jano-Projects/aprendiz-dev/releases/latest");
+    static final String RELEASE_OFICIAL = "https://api.github.com/repos/Jano-Projects/aprendiz-dev/releases/latest";
+    static final String RELEASE = System.getenv().getOrDefault("JASPERLIVRE_RELEASE_APRENDIZ", RELEASE_OFICIAL);
+    static final String ORIGEM = "https://github.com/Jano-Projects/aprendiz-dev/releases/download/";
 
     private InstalarAprendiz() {}
 
@@ -55,10 +56,15 @@ final class InstalarAprendiz {
                 .orElseThrow(() -> new IOException("a versão publicada não tem SHA256SUMS.txt"));
         String nome = url.substring(url.lastIndexOf('/') + 1);
         if (!nome.matches("[A-Za-z0-9._-]+")) throw new IOException("nome de arquivo inesperado: " + nome);
+        // Só baixa da página de versões do próprio Aprendiz (o endereço vem da resposta do GitHub).
+        if (RELEASE.equals(RELEASE_OFICIAL) && !(url.startsWith(ORIGEM) && somas.startsWith(ORIGEM)))
+            throw new IOException("endereço de download fora da página de versões do Aprendiz");
 
         progresso.accept("Baixando " + nome + "…");
         Path pasta = Files.createTempDirectory("aprendiz-");
-        Path arquivo = pasta.resolve(nome);
+        // O nome do arquivo local é fixo, escolhido aqui (não vem do que foi baixado): ele entra no comando que
+        // abre o instalador.
+        Path arquivo = pasta.resolve(windows() ? "aprendiz.msi" : sufixo.endsWith(".deb") ? "aprendiz.deb" : "aprendiz.rpm");
         byte[] dados = abrir(url);
         Files.write(arquivo, dados);
         String esperado = new String(abrir(somas), StandardCharsets.UTF_8).lines().map(String::trim)
@@ -73,7 +79,7 @@ final class InstalarAprendiz {
             cmd = List.of("msiexec", "/i", arquivo.toString());
         } else if (Files.isExecutable(Paths.get("/usr/bin/pkexec"))) {
             progresso.accept("Instalando o Aprendiz: o sistema vai pedir a sua senha.");
-            cmd = nome.endsWith(".deb") ? List.of("pkexec", "apt-get", "install", "-y", arquivo.toString())
+            cmd = sufixo.endsWith(".deb") ? List.of("pkexec", "apt-get", "install", "-y", arquivo.toString())
                     : List.of("pkexec", "dnf", "install", "-y", arquivo.toString());
         } else {
             new ProcessBuilder("xdg-open", arquivo.toString()).start();

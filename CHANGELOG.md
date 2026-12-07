@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 0.15.2 — 2026-12-07
+
+### Segurança
+- **Instalar o Aprendiz** (alertas do CodeQL): o instalador baixado é gravado com um nome fixo, escolhido pelo editor, e não com o nome que vem da resposta do GitHub; é esse nome que entra no comando que abre o instalador. E o download só é aceito da página de versões do próprio Aprendiz (`github.com/Jano-Projects/aprendiz-dev/releases/download/`). O SHA-256 continua conferido antes.
+
 ## 0.15.1 — 2026-12-07
 
 ### Corrigido
