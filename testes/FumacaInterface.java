@@ -213,6 +213,25 @@ public class FumacaInterface {
             df.dispose();
             return ok;
         });
+        passo("configurar página: abre, aceita medidas digitadas sem Enter e recusa margens maiores que a página", () -> {
+            jano.jasperlivre.Relatorio r = (jano.jasperlivre.Relatorio) campo(janela, "rel");
+            jano.jasperlivre.DialogoPagina dp = new jano.jasperlivre.DialogoPagina(janela, r);   // antes, nem abria
+            JSpinner largura = (JSpinner) campo(dp, "largura"), altura = (JSpinner) campo(dp, "altura"),
+                esq = (JSpinner) campo(dp, "esq"), dir = (JSpinner) campo(dp, "dir");
+            ((JSpinner.DefaultEditor) largura.getEditor()).getTextField().setText("297");
+            ((JSpinner.DefaultEditor) altura.getEditor()).getTextField().setText("210");
+            Method validar = dp.getClass().getDeclaredMethod("validar");
+            validar.setAccessible(true);
+            boolean aceitou = (boolean) validar.invoke(dp);
+            boolean digitado = Math.abs(((Number) largura.getValue()).doubleValue() - 297) < 0.01
+                && Math.abs(((Number) altura.getValue()).doubleValue() - 210) < 0.01
+                && ((JRadioButton) campo(dp, "paisagem")).isSelected();   // 297 × 210 mm: A4 deitado, paisagem
+            esq.setValue(150.0); dir.setValue(150.0);
+            new javax.swing.Timer(300, e -> { for (Window w : Window.getWindows()) if (w instanceof JDialog j && w != dp && w.isShowing()) j.dispose(); }).start();
+            boolean recusou = !(boolean) validar.invoke(dp);
+            dp.dispose();
+            return aceitou && digitado && recusou;
+        });
         passo("abrir relatório com sub-relatório", () -> {
             Method m = janela.getClass().getMethod("abrir", Path.class);
             m.invoke(janela, Path.of("testes/relatorios/pedido-com-itens.jrxml").toAbsolutePath());

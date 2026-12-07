@@ -1,5 +1,16 @@
 # Histórico de versões
 
+## 0.15.1 — 2026-12-07
+
+### Corrigido
+- **Configurar página não abria.** O diálogo (Relatório → Configurar página e o botão do painel de propriedades) falhava ao montar os campos de medida, e nada aparecia.
+- **Medidas digitadas à mão** passam a valer como estão:
+  - o valor digitado conta mesmo sem Enter ao clicar em Aplicar;
+  - 297 × 210 mm com "Retrato" marcado não vira mais 210 × 297: a orientação e o nome do papel acompanham as medidas digitadas;
+  - margens que não deixam espaço na página são recusadas com um aviso, em vez de gerar um relatório que não compila.
+- Num relatório do formato 7, Configurar página explica que a página se muda pela aba XML, em vez de não fazer nada.
+- O teste de interface passa a abrir o diálogo de página e conferir as medidas digitadas.
+
 ## 0.15.0 — 2026-12-04
 
 ### Feedback das tarefas demoradas

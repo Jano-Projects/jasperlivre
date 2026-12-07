@@ -1157,7 +1157,11 @@ public class Janela extends JFrame {
     }
 
     private void configurarPagina() {
-        if (rel.formato7()) return;
+        if (rel.formato7()) {
+            JOptionPane.showMessageDialog(this, "Este relatório está no formato do JasperReports 7: mude o papel e as margens pela aba XML.",
+                "Configurar página", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
         DialogoPagina.mostrar(this, rel);
     }
 
