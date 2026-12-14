@@ -5,7 +5,7 @@ Por onde começar, conforme o que você quer fazer.
 | Quero... | Leia |
 |---|---|
 | Instalar e usar | [README › Como instalar](../README.md#como-instalar) e a [página de Releases](https://github.com/Jano-Projects/jasperlivre/releases/latest) |
-| Aprender a editar um relatório | Dentro do programa: tecla **F1** (guia completo) e [README › Como usar](../README.md#como-usar) |
+| Aprender a editar um relatório | [Guia de uso](guia-de-uso.md) (o mesmo guia da tecla **F1**, dentro do programa) e [README › Como usar](../README.md#como-usar) |
 | Compilar com a mesma versão do meu sistema | [README › Versões do JasperReports](../README.md#versões-do-jasperreports) |
 | Saber onde ficam as preferências e as versões importadas | [Desenvolvimento › Onde ficam os dados do usuário](desenvolvimento.md#onde-ficam-os-dados-do-usuário) |
 | Entender como o editor funciona por dentro | [Arquitetura](arquitetura.md) |

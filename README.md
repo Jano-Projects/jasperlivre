@@ -228,7 +228,7 @@ O [índice da documentação](docs/README.md) indica por onde começar conforme 
 
 | Para quem usa | Técnico |
 |---|---|
-| [Como usar](#como-usar) e o guia do programa (tecla **F1**) | [Arquitetura](docs/arquitetura.md): o modelo, o designer e a compilação |
+| [Como usar](#como-usar) e o [guia de uso](docs/guia-de-uso.md) (o mesmo da tecla **F1**) | [Arquitetura](docs/arquitetura.md): o modelo, o designer e a compilação |
 | [Versões do JasperReports](#versões-do-jasperreports) | [Desenvolvimento](docs/desenvolvimento.md): compilar, testar, empacotar e publicar |
 | [Mudanças](CHANGELOG.md) | [Homologação](docs/homologacao.md): como cada versão é conferida |
 | [Segurança](SECURITY.md): o que o programa faz no seu computador | [Como contribuir](CONTRIBUTING.md) · [Código de conduta](CODE_OF_CONDUCT.md) |

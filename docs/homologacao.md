@@ -63,6 +63,21 @@ funcionou e anote o que não funcionou.
 - [ ] **O sistema que imprime** (ERP ou visualizador) abre o `.jasper` novo e imprime certo.
 - [ ] Importar uma versão em *Compilar › Gerenciar versões*, a partir da pasta de bibliotecas do sistema.
 
+### Relatórios reais
+
+Os relatórios de teste do repositório não cobrem tudo o que aparece em produção. A cada versão,
+abra no editor, compile e **imprima pelo sistema que usa os relatórios** pelo menos:
+
+- [ ] uma nota fiscal (DANFE) em retrato e uma em paisagem, com informações adicionais longas
+  e com `markup="html"`: o quadro não pode passar para a página seguinte;
+- [ ] um relatório com sub-relatórios encadeados (um sub-relatório dentro de outro);
+- [ ] um relatório com grupos, subtotais e total geral, conferindo os valores contra o sistema;
+- [ ] um relatório com código de barras ou QR Code, lido por um leitor de verdade;
+- [ ] um relatório criado numa versão mais antiga do JasperReports e compilado na versão do sistema.
+
+Anote o nome do relatório e o resultado; um relatório que falhou vira caso de teste em
+`testes/relatorios/` (sem dados reais da empresa).
+
 ### Remoção
 
 - [ ] Windows: *Configurações › Aplicativos › JasperLivre › Desinstalar* remove o programa e os atalhos.

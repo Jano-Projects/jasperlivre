@@ -1,5 +1,12 @@
 # Histórico de versões
 
+## 0.16.0 — 2026-12-14
+
+### Documentação
+- **Guia de uso no GitHub** (`docs/guia-de-uso.md`): a mesma ajuda da tecla **F1**, para quem quer ler antes de instalar. É gerado da ajuda do programa por `ferramentas/gerar_guia.py`, e os testes reprovam se os dois ficarem diferentes.
+- **Ajuda (F1) em ordem**: o índice e as seções estavam em ordens diferentes (*Campos, parâmetros, variáveis e expressões* aparecia depois de *Conferir fórmulas*, e só algumas seções tinham número). A seção foi para o lugar do índice e os números saíram dos títulos.
+- Homologação manual: lista de **relatórios reais** para imprimir pelo sistema a cada versão (DANFE em retrato e paisagem, sub-relatórios encadeados, grupos e totais, códigos de barras, relatório de versão antiga).
+
 ## 0.15.2 — 2026-12-07
 
 ### Segurança

@@ -48,7 +48,7 @@ th { background-color: #F1F3F5; text-align: left; }
 <li><a href="#duvidas">Dúvidas comuns</a></li>
 </ol>
 
-<h2><a name="inicio"></a>1. Primeiros passos</h2>
+<h2><a name="inicio"></a>Primeiros passos</h2>
 <p>Um relatório JasperReports tem dois arquivos:</p>
 <table border="0">
 <tr><th>.jrxml</th><td>O <b>arquivo-fonte</b>, em XML. É ele que você edita no JasperLivre.</td></tr>
@@ -63,7 +63,7 @@ th { background-color: #F1F3F5; text-align: left; }
 </ol>
 <p class="cuidado"><b>Faça sempre uma cópia</b> do .jrxml e do .jasper originais antes de alterar um relatório que já está em uso.</p>
 
-<h2><a name="tela"></a>2. A tela do JasperLivre</h2>
+<h2><a name="tela"></a>A tela do JasperLivre</h2>
 <ul>
 <li><b>Barra de ferramentas</b> (topo): arquivo, desfazer, copiar e colar, alinhar, zoom, prévia, tema e compilação.</li>
 <li><b>Paleta</b> (coluna estreita ao lado da folha): as ferramentas para criar elementos. Passe o mouse sobre um ícone para ver o nome.</li>
@@ -75,7 +75,7 @@ th { background-color: #F1F3F5; text-align: left; }
 <li><b>Abas Designer / XML</b>: o mesmo relatório, visual ou em texto. As duas ficam sempre sincronizadas.</li>
 </ul>
 
-<h2><a name="secoes"></a>3. Seções do relatório</h2>
+<h2><a name="secoes"></a>Seções do relatório</h2>
 <p>O relatório é dividido em seções (faixas). Cada uma é impressa num momento diferente:</p>
 <table border="0">
 <tr><th>Título</th><td>Uma vez, no início do relatório.</td></tr>
@@ -91,7 +91,7 @@ th { background-color: #F1F3F5; text-align: left; }
 <p>Para <b>mudar a altura</b> de uma seção, arraste a linha tracejada de baixo dela, ou clique na seção e ajuste a altura em Propriedades.
 Para <b>mostrar ou esconder seções</b>, use o menu <i>Relatório → Seções</i>.</p>
 
-<h2><a name="elementos"></a>4. Elementos</h2>
+<h2><a name="elementos"></a>Elementos</h2>
 <table border="0">
 <tr><th>Texto fixo</th><td>Um texto que não muda (títulos, rótulos).</td></tr>
 <tr><th>Campo</th><td>Uma <b>expressão</b> calculada na hora da impressão: um campo da consulta, um parâmetro, uma conta. Aparece em azul no designer.</td></tr>
@@ -142,6 +142,26 @@ Para <b>mostrar ou esconder seções</b>, use o menu <i>Relatório → Seções<
 </table>
 <p>Clicando no fundo da folha (fora de seções e elementos), o painel mostra as opções do relatório: o que imprimir quando a consulta não traz dados, título e resumo em páginas separadas, colunas (etiquetas) e imports Java.</p>
 
+<h2><a name="dados"></a>Campos, parâmetros, variáveis e expressões</h2>
+<table border="0">
+<tr><th><code>$F{NOME}</code></th><td><b>Campo</b>: uma coluna retornada pela consulta SQL. O nome do campo precisa ser igual ao da coluna.</td></tr>
+<tr><th><code>$P{EMPRESA}</code></th><td><b>Parâmetro</b>: valor informado pelo sistema ao rodar o relatório (ex.: empresa, período).</td></tr>
+<tr><th><code>$V{PAGE_NUMBER}</code></th><td><b>Variável</b>: valor calculado pelo JasperReports (número da página, contagem, somas).</td></tr>
+</table>
+<p>Expressões são escritas em Java. Exemplos:</p>
+<ul>
+<li><code>$F{NOME}</code> — o valor do campo.</li>
+<li><code>"Página " + $V{PAGE_NUMBER}</code> — texto junto com variável.</li>
+<li><code>$F{QTD} * $F{PRECO}</code> — conta (com campos numéricos).</li>
+<li><code>$F{OBS} == null ? "-" : $F{OBS}</code> — valor alternativo quando vazio.</li>
+</ul>
+<h3>Assistente de expressões</h3>
+<p>O botão <b>fx</b> ao lado de cada expressão (e os dois cliques num campo) abrem o assistente: à esquerda, os campos, parâmetros e variáveis do relatório;
+no meio, funções prontas (texto, lógica, números, datas e máscaras de CNPJ, CPF, CEP, telefone e chave da NF-e). <b>Dois cliques</b> inserem no ponto do cursor.
+O botão <b>Conferir</b> aponta parênteses e aspas sem par e campos, parâmetros ou variáveis que não existem no relatório.</p>
+<p>Em <b>Formato</b> você define como números e datas aparecem: <code>#,##0.00</code> (1.234,56), <code>dd/MM/yyyy</code> (30/11/2026).</p>
+<p>No painel Dados, <b>dois cliques num campo</b> criam a coluna no Detalhe e o título no Cabeçalho da coluna, ao lado das que já existem.</p>
+
 <h2><a name="variaveis"></a>Variáveis, totais e grupos</h2>
 <p>Em Dados, <i>+ Novo → Variável</i>. Uma variável calcula algo ao longo das linhas: <b>soma</b>, <b>contagem</b>, média, menor e maior valor.</p>
 <ul>
@@ -172,27 +192,7 @@ elemento que passa do fim da seção, da largura da moldura ou do item da lista;
 textos um por cima do outro e fontes que só saem iguais no PDF se estiverem instaladas (as DejaVu sempre funcionam).</p>
 <p>O assistente de expressões (fx) faz a mesma conferência enquanto você escreve e mostra o <b>tipo do resultado</b>. Funções como <code>TRIM</code> e <code>IF</code> são conferidas quando há uma versão do JasperReports instalada.</p>
 
-<h2><a name="dados"></a>5. Campos, parâmetros, variáveis e expressões</h2>
-<table border="0">
-<tr><th><code>$F{NOME}</code></th><td><b>Campo</b>: uma coluna retornada pela consulta SQL. O nome do campo precisa ser igual ao da coluna.</td></tr>
-<tr><th><code>$P{EMPRESA}</code></th><td><b>Parâmetro</b>: valor informado pelo sistema ao rodar o relatório (ex.: empresa, período).</td></tr>
-<tr><th><code>$V{PAGE_NUMBER}</code></th><td><b>Variável</b>: valor calculado pelo JasperReports (número da página, contagem, somas).</td></tr>
-</table>
-<p>Expressões são escritas em Java. Exemplos:</p>
-<ul>
-<li><code>$F{NOME}</code> — o valor do campo.</li>
-<li><code>"Página " + $V{PAGE_NUMBER}</code> — texto junto com variável.</li>
-<li><code>$F{QTD} * $F{PRECO}</code> — conta (com campos numéricos).</li>
-<li><code>$F{OBS} == null ? "-" : $F{OBS}</code> — valor alternativo quando vazio.</li>
-</ul>
-<h3>Assistente de expressões</h3>
-<p>O botão <b>fx</b> ao lado de cada expressão (e os dois cliques num campo) abrem o assistente: à esquerda, os campos, parâmetros e variáveis do relatório;
-no meio, funções prontas (texto, lógica, números, datas e máscaras de CNPJ, CPF, CEP, telefone e chave da NF-e). <b>Dois cliques</b> inserem no ponto do cursor.
-O botão <b>Conferir</b> aponta parênteses e aspas sem par e campos, parâmetros ou variáveis que não existem no relatório.</p>
-<p>Em <b>Formato</b> você define como números e datas aparecem: <code>#,##0.00</code> (1.234,56), <code>dd/MM/yyyy</code> (30/11/2026).</p>
-<p>No painel Dados, <b>dois cliques num campo</b> criam a coluna no Detalhe e o título no Cabeçalho da coluna, ao lado das que já existem.</p>
-
-<h2><a name="sql"></a>6. Consulta SQL e banco de dados</h2>
+<h2><a name="sql"></a>Consulta SQL e banco de dados</h2>
 <p>O relatório guarda a <b>consulta SQL</b> e a lista de campos, mas <b>não guarda conexão nem senha</b> do banco.
 Quem fornece a conexão é o sistema que executa o relatório (por exemplo, o visualizador de relatórios do seu ERP).</p>
 <p>Ao rodar, o JasperReports executa a consulta, associa cada coluna ao campo de mesmo nome e imprime o <b>Detalhe</b> uma vez por linha.</p>
@@ -326,13 +326,13 @@ e reinicie o sistema ou o visualizador.</li>
 </ul>
 <p>A conferência (F8) avisa sobre fontes sem extensão na versão escolhida.</p>
 
-<h2><a name="pagina"></a>7. Página, orientação e prévia de impressão</h2>
+<h2><a name="pagina"></a>Página, orientação e prévia de impressão</h2>
 <p>Em <i>Relatório → Configurar página</i> você escolhe o papel (A4, Carta, Ofício…), a <b>orientação</b> (retrato ou paisagem) e as margens.
 O designer mostra a folha no tamanho real (zoom 100%), com as margens em cinza e a área útil delimitada em azul.</p>
 <p>O botão <b>Prévia</b> mostra como uma página impressa ficaria: título, cabeçalhos, o detalhe repetido até encher a página e o rodapé no fim da folha.
 Os valores são fictícios (<code>‹NOME›</code>), pois a prévia não acessa o banco.</p>
 
-<h2><a name="compilar"></a>8. Compilar e versões do JasperReports</h2>
+<h2><a name="compilar"></a>Compilar e versões do JasperReports</h2>
 <p>O .jasper precisa ser compilado com a <b>mesma versão</b> (ou compatível) do JasperReports usada pelo sistema que imprime.
 Escolha a versão na barra de ferramentas. Ao abrir um relatório, o JasperLivre lê a versão registrada no cabeçalho do .jrxml e seleciona a mesma, se estiver instalada.</p>
 <p>Para descobrir a versão usada pelo seu sistema, procure o arquivo <code>jasperreports-X.Y.Z.jar</code> na pasta de instalação dele.</p>
@@ -370,7 +370,7 @@ já com a versão que conseguiu ler selecionada. Sub-relatórios que só têm o 
 <h2><a name="aparencia"></a>Tema claro e escuro</h2>
 <p>Em <i>Exibir → Tema</i>, ou no botão da lua na barra, escolha o tema <b>claro</b> ou <b>escuro</b>. A escolha fica salva. A folha continua branca nos dois, como no papel.</p>
 
-<h2><a name="atalhos"></a>9. Atalhos de teclado</h2>
+<h2><a name="atalhos"></a>Atalhos de teclado</h2>
 <table border="0">
 <tr><th>Ctrl+N / Ctrl+O / Ctrl+S</th><td>Novo (assistente) / Abrir / Salvar</td></tr>
 <tr><th>Ctrl+W</th><td>Fechar a aba</td></tr>
@@ -397,7 +397,7 @@ já com a versão que conseguiu ler selecionada. Sub-relatórios que só têm o 
 <tr><th>F1</th><td>Esta ajuda</td></tr>
 </table>
 
-<h2><a name="duvidas"></a>10. Dúvidas comuns</h2>
+<h2><a name="duvidas"></a>Dúvidas comuns</h2>
 <h3>"Element bottom reaches outside band area"</h3>
 <p>Algum elemento passa da altura da seção. O JasperLivre aumenta a seção automaticamente ao mover elementos; se o erro aparecer, aumente a altura da seção indicada.</p>
 <h3>"Field not found" / "Parameter not found"</h3>

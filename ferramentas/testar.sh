@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Roda os testes do JasperLivre:
+#   0. o guia de uso (docs/guia-de-uso.md) está em dia com a ajuda (F1)       — sempre
 #   1. testes do modelo (ler, editar, desfazer e gravar .jrxml)                 — sempre
 #   2. fumaça da interface: abre a janela, o designer e a prévia               — se houver tela (ou xvfb-run)
 #   3. compilação real: os .jrxml de testes/relatorios e os gerados no passo 1
@@ -13,6 +14,10 @@ cd "$RAIZ"
 
 ok() { printf '\033[32m✓\033[0m %s\n' "$1"; }
 etapa() { printf '\n\033[1m%s\033[0m\n' "$1"; }
+
+etapa "Guia de uso"
+# docs/guia-de-uso.md é gerado da ajuda (F1); se a ajuda mudou, o guia precisa ser gerado de novo.
+python3 ferramentas/gerar_guia.py --conferir
 
 etapa "Compilar"
 bash ferramentas/compilar.sh
