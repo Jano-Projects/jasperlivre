@@ -52,7 +52,25 @@ public class Relatorio {
     private boolean modificado;
     private final List<Runnable> ouvintes = new ArrayList<>();
 
-    public Relatorio(String xml) throws Exception { doc = parse(xml); }
+    public Relatorio(String xml) throws Exception { abrir(parse(xml)); }
+
+    /** O arquivo está no formato do JasperReports 7 (o documento na memória é a tradução para o formato 6). */
+    private boolean origem7;
+    /** Formato 7 que o tradutor não conseguiu traduzir: só a aba XML edita (o documento é o original). */
+    private String motivoSoXml;
+
+    /** Guarda o documento lido; um relatório do formato 7 é traduzido para o formato 6 (ver {@link Formato7}). */
+    private void abrir(Document lido) {
+        origem7 = Formato7.ehFormato7(lido);
+        motivoSoXml = null;
+        if (!origem7) { doc = lido; return; }
+        try {
+            doc = Formato7.para6(lido);
+        } catch (Formato7.NaoConverte e) {
+            doc = lido;
+            motivoSoXml = e.getMessage();
+        }
+    }
 
     // ------------------------------------------------------------------ XML
 
@@ -66,8 +84,20 @@ public class Relatorio {
         return d;
     }
 
-    /** Serializa o documento com indentação limpa. */
-    public String xml() {
+    /**
+     * O texto do arquivo, no formato em que ele foi aberto: é o que se grava, o que a aba XML mostra e o que vai
+     * para a compilação e a prévia. Num relatório do formato 7, é a tradução de volta do documento editado.
+     */
+    public String texto() {
+        if (!origem7 || motivoSoXml != null) return xml();
+        return serializar(Formato7.para7(doc));
+    }
+
+    /** Serializa o documento da memória (no formato 6, mesmo para os relatórios do formato 7). */
+    public String xml() { return serializar(doc); }
+
+    /** Serializa um documento com indentação limpa. */
+    static String serializar(Document doc) {
         try {
             limparEspacos(doc.getDocumentElement());
             doc.setXmlStandalone(true);
@@ -98,11 +128,15 @@ public class Relatorio {
         }
     }
 
-    /** Substitui todo o conteúdo (ex.: edição na aba XML). */
+    /** Substitui todo o conteúdo (ex.: edição na aba XML, no formato do arquivo). */
     public void substituir(String xml) throws Exception {
         Document novo = parse(xml);
         antesDeAlterar(null);
-        doc = novo;
+        boolean era7 = origem7;
+        String eraSoXml = motivoSoXml;
+        abrir(novo);
+        // desfazer volta ao documento anterior, que é do formato de antes
+        if (era7 != origem7 || (eraSoXml == null) != (motivoSoXml == null)) { pilhaDesfazer.clear(); pilhaRefazer.clear(); }
         alterado();
     }
 
@@ -121,8 +155,21 @@ public class Relatorio {
         return m.find() ? m.group(1) : null;
     }
 
-    /** Relatórios no formato do JasperReports 7 usam &lt;element kind="..."&gt;. */
-    public boolean formato7() { return doc.getElementsByTagName("element").getLength() > 0; }
+    /** O arquivo está no formato do JasperReports 7 (&lt;element kind="..."&gt;): é gravado de volta nesse formato. */
+    public boolean formato7() { return origem7; }
+
+    /**
+     * Relatório do formato 7 com algo que o tradutor não conhece fora dos elementos: o designer e os painéis não
+     * editam, só a aba XML. Devolve o motivo, ou null quando o designer edita normalmente.
+     */
+    public String soXml() { return motivoSoXml; }
+
+    /** Há elementos do formato 7 que o editor só move e redimensiona (gráficos, tabelas, componentes...)? */
+    public boolean temReservados() {
+        org.w3c.dom.NodeList l = doc.getElementsByTagName("genericElement");
+        for (int i = 0; i < l.getLength(); i++) if (Formato7.ehReservado((Element) l.item(i))) return true;
+        return false;
+    }
 
     // ------------------------------------------------------------------ desfazer / ouvintes
 
@@ -313,6 +360,17 @@ public class Relatorio {
         return m;
     }
 
+    /** Nome, para a tela, de um elemento do formato 7 que o editor só move e redimensiona. */
+    static String nomeReservado(String kind) {
+        switch (kind) {
+            case "chart": return "Gráfico (formato 7)";
+            case "crosstab": return "Tabela cruzada (formato 7)";
+            case "component": return "Componente (formato 7)";
+            case "generic": return "Elemento genérico (formato 7)";
+            default: return "Elemento do formato 7 (" + kind + ")";
+        }
+    }
+
     public static String tipoAmigavel(Element el) {
         switch (tipo(el)) {
             case "staticText": return "Texto fixo";
@@ -331,6 +389,7 @@ public class Relatorio {
             case "crosstab": return "Tabela cruzada";
             case "chart": return nomeGrafico(el.getTagName());
             case "component": return "Componente";
+            case "genericElement": return Formato7.ehReservado(el) ? nomeReservado(Formato7.tipoReservado(el)) : "Elemento genérico";
             default: return el.getTagName();
         }
     }

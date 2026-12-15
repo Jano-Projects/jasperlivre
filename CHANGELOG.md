@@ -1,5 +1,15 @@
 # Histórico de versões
 
+## 0.17.0 — 2026-12-15
+
+### Novo
+- **Designer visual para o formato do JasperReports 7.** Um relatório no formato 7 (`<element kind="...">`) agora abre no designer, nos painéis e na conferência das fórmulas, como os do formato 6, e é gravado de volta no formato 7. Na memória, o editor trabalha com uma tradução para o formato 6. Ao gravar, mostrar a aba XML, compilar ou gerar a prévia, a tradução volta para o 7.
+  - Textos, campos, imagens, linhas, retângulos, elipses, molduras, sub-relatórios, quebras, estilos, parâmetros, campos, variáveis, grupos e conjuntos de dados são editados normalmente.
+  - Gráficos, tabelas, listas, tabelas cruzadas, códigos de barras e qualquer elemento com um detalhe que o editor ainda não conhece aparecem como caixas com o nome do tipo. Dá para movê-los e redimensioná-los, e o conteúdo é editado pela aba XML. Eles são gravados de volta sem perder nada.
+  - Nesses relatórios, as ferramentas que criariam gráficos, tabelas, listas, tabelas cruzadas e códigos de barras ficam desligadas.
+  - Se o relatório usar algo que o editor não conhece fora dos elementos (por exemplo, partes de um livro de relatórios), ele abre só pela aba XML, como antes, e a barra de status diz o que faltou.
+- **Teste de ida e volta com relatórios reais**: os exemplos do próprio JasperReports (cerca de 140 do formato 6 e 136 do formato 7, das tags em `empacotar/exemplos-jasperreports.txt`) e os do projeto. Cada relatório é aberto, desenhado, gravado sem mexer, editado e desfeito. O teste confere que o XML gravado tem o mesmo conteúdo, que a comparação de versões não vê diferença, que o JasperReports chega ao mesmo relatório e que o gravado compila sempre que o original compila. No formato 7, confere também que o JasperReports 6 aceita a tradução. Dos 136 exemplos do formato 7, 134 abrem no designer. Os exemplos são LGPL e não entram no repositório: `ferramentas/baixar-exemplos-jasperreports.sh` os baixa do GitHub do JasperReports para `build/exemplos-jr/`, e a etapa 7 de `ferramentas/testar.sh` os usa.
+
 ## 0.16.0 — 2026-12-14
 
 ### Documentação

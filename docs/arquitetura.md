@@ -53,7 +53,11 @@ título → cabeçalho da página → cabeçalho da coluna → cabeçalhos dos g
 - **Copiar e colar**: a área de transferência recebe o XML dos elementos, marcado com um comentário, e as declarações dos campos e parâmetros usados. Ao colar, o que falta é criado no relatório de destino.
 - **Código de barras e QR Code** são `componentElement` (`jr:barbecue` e `jr:QRCode`); o designer desenha uma imagem ilustrativa, e a compilação usa o Barbecue e o ZXing que vão junto com cada versão do JasperReports.
 - **Texto com marcação** (`markup` html, styled ou rtf) é desenhado por um `JLabel` com HTML, que se aproxima do que o JasperReports imprime.
-- Formato 7 do JasperReports (`<element kind="…">`): o designer mostra um aviso, e a edição é feita na aba XML.
+- **Formato 7 do JasperReports** (`<element kind="…">`): `Formato7` traduz o arquivo para o formato 6 ao abrir, e `Relatorio.texto()` o traduz de volta ao gravar, ao mostrar a aba XML e ao compilar. Todo o resto do editor (designer, painéis, conferência, desfazer) trabalha com o formato 6 na memória.
+  - Um elemento que o tradutor não conhece por inteiro (gráfico, tabela cruzada, componentes, ou algum atributo novo) vira um **elemento reservado**: um `genericElement` com a posição, o tamanho e as propriedades comuns no `reportElement`, e o resto do XML do formato 7 guardado na propriedade `net.sf.jasperlivre.formato7`. Ele é desenhado como uma caixa, pode ser movido e redimensionado, e volta igual.
+  - Fora dos elementos, algo desconhecido faz a tradução desistir (`Formato7.NaoConverte`): o relatório abre como antes, só pela aba XML (`Relatorio.soXml()` diz o motivo).
+  - A volta segue a ordem em que o próprio JasperReports 7 grava os filhos (que não é a da documentação dele). O teste de ida e volta confere a tradução com os ~136 exemplos do formato 7 do JasperReports: abrir e gravar sem mexer dá o mesmo XML, mover todos os elementos chega ao formato 7, e o JasperReports 6 aceita a tradução.
+  - Ferramentas que criariam elementos que a volta ainda não sabe gravar ficam desligadas nesses relatórios (`Designer.SO_FORMATO_6`).
 
 ## A conferência das fórmulas: `Conferencia`
 

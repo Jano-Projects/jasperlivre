@@ -1,6 +1,6 @@
 # JasperLivre
 
-Versão 0.16.0 — editor livre de relatórios JasperReports (.jrxml → .jasper).
+Versão 0.17.0 — editor livre de relatórios JasperReports (.jrxml → .jasper).
 
 > Este guia é a mesma ajuda que o JasperLivre mostra na tecla **F1**, convertida para o GitHub.
 > Gerado por `ferramentas/gerar_guia.py` a partir de `src/main/resources/jano/jasperlivre/ajuda.html`:
@@ -329,7 +329,9 @@ Para descobrir a versão usada pelo seu sistema, procure o arquivo `jasperreport
 
 Em *Compilar → Gerenciar versões* você pode **importar** uma versão a partir de uma pasta que tenha o `jasperreports-X.Y.Z.jar` e suas dependências (por exemplo, a pasta do visualizador de relatórios do seu sistema).
 
-> **Atenção:** Relatórios no formato do JasperReports 7 podem ser editados na aba XML, mas o designer visual ainda trabalha só com o formato 6.x.
+**Formato do JasperReports 7.** Um relatório no formato 7 (`<element kind="...">`) abre no designer como qualquer outro e é gravado de volta no formato 7. Textos, campos, imagens, linhas, retângulos, elipses, molduras, sub-relatórios e quebras são editados normalmente. Gráficos, tabelas, listas, tabelas cruzadas e códigos de barras aparecem como caixas com o nome do tipo: dá para movê-los e redimensioná-los, e o conteúdo deles é editado pela aba XML. Nesses relatórios, as ferramentas que criam esses elementos ficam desligadas. Para compilar e gerar a prévia, escolha uma versão 7.x do JasperReports.
+
+> **Atenção:** Se o relatório usar algo que o editor ainda não conhece fora dos elementos (por exemplo, partes de um livro de relatórios), ele abre só para editar pela aba XML, como antes, e a barra de status diz o que faltou.
 
 **Compilar tudo** (Ctrl+F9) compila o relatório aberto e todos os sub-relatórios `.jrxml` que ele usa, inclusive os sub-relatórios dos sub-relatórios.
 

@@ -73,7 +73,9 @@ abra no editor, compile e **imprima pelo sistema que usa os relatórios** pelo m
 - [ ] um relatório com sub-relatórios encadeados (um sub-relatório dentro de outro);
 - [ ] um relatório com grupos, subtotais e total geral, conferindo os valores contra o sistema;
 - [ ] um relatório com código de barras ou QR Code, lido por um leitor de verdade;
-- [ ] um relatório criado numa versão mais antiga do JasperReports e compilado na versão do sistema.
+- [ ] um relatório criado numa versão mais antiga do JasperReports e compilado na versão do sistema;
+- [ ] um relatório do formato 7 (de preferência salvo pelo Jaspersoft Studio 7): mover um campo, gravar,
+  compilar com uma versão 7.x e conferir no Studio (ou na impressão) que nada mais mudou.
 
 Anote o nome do relatório e o resultado; um relatório que falhou vira caso de teste em
 `testes/relatorios/` (sem dados reais da empresa).

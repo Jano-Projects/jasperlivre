@@ -152,7 +152,7 @@ imprime. Para descobrir qual é, procure o arquivo `jasperreports-X.Y.Z.jar` na 
 
 - O instalador já traz as versões listadas em [`empacotar/versoes-jasperreports.txt`](empacotar/versoes-jasperreports.txt).
 - Qualquer outra pode ser **importada** em *Compilar › Gerenciar versões*, a partir da pasta onde está o `jasperreports-X.Y.Z.jar`. Todas as bibliotecas daquela pasta são copiadas.
-- O designer visual trabalha com o formato **6.x**. Relatórios no formato 7.x podem ser editados na aba XML e compilados com uma versão 7.x.
+- Relatórios no **formato 7.x** abrem no designer e são gravados de volta no formato 7. Textos, campos, imagens, formas, molduras, sub-relatórios e quebras são editados normalmente. Gráficos, tabelas, listas, tabelas cruzadas e códigos de barras desse formato são movidos e redimensionados no designer, e o conteúdo deles é editado na aba XML. Para compilar, use uma versão 7.x.
 
 ## Como funciona
 
@@ -181,6 +181,7 @@ src/main/java/jano/jasperlivre/
 ├── Janela.java               janela principal: menus, barra, abas, arquivos
 ├── Designer.java             a folha: seções, elementos, réguas, prévia
 ├── Relatorio.java            modelo do .jrxml (XML em árvore) + desfazer/refazer
+├── Formato7.java             tradução do formato 7 do JasperReports (ida e volta)
 ├── PainelPropriedades.java   painel da direita (um ou vários elementos)
 ├── DialogoExpressao.java     assistente de expressões
 ├── Conferencia.java          conferência das fórmulas (compilador Java embutido)

@@ -241,7 +241,7 @@ public class DialogoPrevia extends JDialog {
             dadosArg = csv.toAbsolutePath().toString();
         } else dadosArg = "exemplo:" + linhas.getValue();
         salvarPreferencias();
-        String xml = relatorio.get().xml();
+        String xml = relatorio.get().texto();
         Path pasta = arquivo.get() == null ? null : arquivo.get().toAbsolutePath().getParent();
         Map<String, String> params = new LinkedHashMap<>(parametros);
         log.setText("");

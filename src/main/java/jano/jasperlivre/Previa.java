@@ -126,7 +126,7 @@ public final class Previa {
                 listas++;
             }
             if (listas > 0) log.accept("(na prévia, listas, tabelas, gráficos e sub-relatórios com consulta própria mostram " + LINHAS_LISTA + " linhas de exemplo, já que não há banco)");
-            return n + listas > 0 ? r.xml() : xml;
+            return n + listas > 0 ? r.texto() : xml;
         } catch (Exception e) {
             return xml;
         }

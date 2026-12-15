@@ -32,11 +32,14 @@ import org.w3c.dom.Node;
  *  6. com o JasperReports no classpath: o JasperReports lê os dois e chega ao mesmo relatório
  *     (o JRXML que ele mesmo escreve é igual) e, se o original compila, o gravado também compila.
  *
+ * Relatórios do formato 7 são abertos traduzidos para o formato 6 (Formato7) e gravados de volta no 7: as
+ * mesmas conferências valem para eles, e o JasperReports 6 (quando presente) tem de aceitar a tradução.
+ *
  * Uso: java -cp "jasperlivre.jar:classes[:jars do JasperReports]" IdaEVolta [--sem-compilar] pasta-ou-arquivo…
  */
 public class IdaEVolta {
 
-    private static int falhas, total, compilados, lidosPeloJr, pulados;
+    private static int falhas, total, compilados, lidosPeloJr, pulados, formato7, soXml, traducoesLidas;
     private static final List<String> erros = new ArrayList<>();
     private static boolean compilar = true;
     private static Method carregar, escrever, compilarRelatorio;
@@ -60,6 +63,8 @@ public class IdaEVolta {
         for (String e : erros) System.out.println("  ✘ " + e);
         System.out.println(total + " relatórios · " + (total - falhas) + " ok · " + falhas + " com falha"
             + (pulados > 0 ? " · " + pulados + " pulados (não são relatórios)" : "")
+            + (formato7 > 0 ? " · " + formato7 + " no formato 7 (" + (formato7 - soXml) + " no designer, " + soXml + " só pela aba XML"
+                + (carregar != null ? ", " + traducoesLidas + " traduções aceitas pelo JasperReports 6" : "") + ")" : "")
             + (carregar == null ? " · sem o JasperReports no classpath (só ida e volta do XML)"
                 : " · " + lidosPeloJr + " conferidos pelo JasperReports · " + compilados + " compilados"));
         System.exit(falhas == 0 ? 0 : 1);
@@ -78,12 +83,17 @@ public class IdaEVolta {
         List<String> problemas = new ArrayList<>();
         try {
             Relatorio r = new Relatorio(original);
+            if (r.formato7()) { formato7++; if (r.soXml() != null) soXml++; }
             exercitarModelo(r, problemas);
-            String salvo = r.xml();
+            String salvo = r.texto();
             String diferenca = diferenca(documento(original).getDocumentElement(), documento(salvo).getDocumentElement(), "");
             if (diferenca != null) problemas.add("o XML gravado mudou: " + diferenca);
-            if (!new Relatorio(salvo).xml().equals(salvo)) problemas.add("gravar de novo muda o texto");
-            if (!r.formato7()) editarEDesfazer(r, salvo, problemas);
+            if (!new Relatorio(salvo).texto().equals(salvo)) problemas.add("gravar de novo muda o texto");
+            if (r.soXml() == null) editarEDesfazer(r, salvo, problemas);
+            if (carregar != null && r.formato7() && r.soXml() == null) {
+                try { ler(r.xml()); traducoesLidas++; }
+                catch (Throwable e) { problemas.add("o JasperReports 6 não aceita a tradução para o formato 6: " + causa(e)); }
+            }
             List<Comparacao.Mudanca> mudancas = Comparacao.comparar(new Relatorio(original), new Relatorio(salvo));
             if (!mudancas.isEmpty()) problemas.add("a comparação vê " + mudancas.size() + " mudança(s): " + mudancas.get(0));
             if (carregar != null && !r.formato7()) conferirNoJasperReports(p, original, salvo, problemas);
@@ -103,7 +113,7 @@ public class IdaEVolta {
         try {
             r.versaoDeclarada(r.xml());
             r.campos(); r.parametros(); r.variaveis(); r.grupos(); r.estilos(); r.conjuntos();
-            if (!r.formato7()) {
+            if (r.soXml() == null) {
                 for (Relatorio.Faixa f : r.faixas()) Relatorio.elementos(f.banda);
                 r.larguraPagina(); r.alturaPagina(); r.larguraColuna();
                 Designer d = new Designer();
@@ -135,14 +145,36 @@ public class IdaEVolta {
             }
             return null;
         });
-        String editado = r.xml();
+        String editado = r.texto();
         if (editado.equals(salvo)) { problemas.add("mover os elementos não mudou o XML"); return; }
+        if (r.formato7()) {
+            // no formato 7, cada elemento movido tem de sair com x + 1 (inclusive gráficos, tabelas e componentes)
+            int antes = contarX(salvo), depois = contarX(editado);
+            if (depois != antes + todos.size()) problemas.add("mover os elementos mudou a soma das posições de " + antes + " para " + depois + " (esperado " + antes + " + " + todos.size() + ")");
+        }
         r.desfazer();
-        if (!r.xml().equals(salvo)) { problemas.add("desfazer a edição não volta ao XML gravado"); return; }
+        if (!r.texto().equals(salvo)) { problemas.add("desfazer a edição não volta ao XML gravado"); return; }
         r.refazer();
-        if (!r.xml().equals(editado)) { problemas.add("refazer não repete a edição"); return; }
+        if (!r.texto().equals(editado)) { problemas.add("refazer não repete a edição"); return; }
         r.desfazer();
-        if (!r.xml().equals(salvo)) problemas.add("desfazer depois de refazer não volta ao XML gravado");
+        if (!r.texto().equals(salvo)) problemas.add("desfazer depois de refazer não volta ao XML gravado");
+    }
+
+    /** Soma dos x dos &lt;element&gt; de primeiro nível em cada banda do formato 7 (para conferir o "mover"). */
+    private static int contarX(String xml) {
+        try {
+            Document d = documento(xml);
+            int soma = 0;
+            org.w3c.dom.NodeList l = d.getElementsByTagName("element");
+            for (int i = 0; i < l.getLength(); i++) {
+                Element e = (Element) l.item(i);
+                if (e.getAttribute("kind").equals("elementGroup")) continue;
+                soma += e.getAttribute("x").isEmpty() ? 0 : (int) Math.round(Double.parseDouble(e.getAttribute("x")));
+            }
+            return soma;
+        } catch (Exception e) {
+            return -1;
+        }
     }
 
     // ------------------------------------------------------------------ comparação do XML
@@ -160,6 +192,8 @@ public class IdaEVolta {
         String aqui = caminho + "/" + a.getTagName();
         if (!a.getTagName().equals(b.getTagName())) return aqui + ": virou <" + b.getTagName() + ">";
         TreeMap<String, String> atA = atributos(a), atB = atributos(b);
+        if (a.getTagName().equals("element") && !a.getAttribute("kind").equals("elementGroup"))
+            for (String xy : new String[]{"x", "y"}) { atA.putIfAbsent(xy, "0"); atB.putIfAbsent(xy, "0"); } // o formato 7 pode omitir x="0"
         if (!atA.equals(atB)) return aqui + ": atributos " + atA + " → " + atB;
         List<Element> fa = filhos(a), fb = filhos(b);
         if (fa.isEmpty() && fb.isEmpty()) {

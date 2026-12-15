@@ -66,7 +66,7 @@ public class PainelPropriedades extends JPanel {
         linha = 0;
         contexto = null;
         Relatorio rel = d.relatorio();
-        if (rel == null || rel.formato7()) { titulo("Propriedades", null); dica("Nada para editar aqui."); }
+        if (rel == null || rel.soXml() != null) { titulo("Propriedades", null); dica("Nada para editar aqui."); }
         else if (d.selecionados().size() > 1) multiplos(rel, d.selecionados());
         else if (d.selecionado() != null) elemento(rel, d.selecionado());
         else if (d.bandaSelecionada() != null) banda(rel, d.bandaSelecionada());
@@ -220,6 +220,8 @@ public class PainelPropriedades extends JPanel {
         String tipo = tipo(el);
         titulo(tipoAmigavel(el), iconeDe(el));
         Element re = reportElement(el);
+        if (Formato7.ehReservado(el))
+            dica("Elemento do formato do JasperReports 7 que o editor visual ainda não detalha: mova e redimensione aqui no designer, e edite o conteúdo pela aba XML. Ele é gravado de volta sem perder nada.");
         if (ehTexto(el)) {
             boolean campo = tipo.equals("textField");
             if (campo) expressaoComAssistente("Expressão", conteudo(el), v -> rel.definirConteudo(el, v), "Expressão do campo",

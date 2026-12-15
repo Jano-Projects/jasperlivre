@@ -273,6 +273,38 @@ public class FumacaInterface {
             return voltou && semDuplicar && docs.getTabCount() == n - 1 && desenhar((JComponent) designer);
         });
 
+        passo("formato do JasperReports 7: designer, elemento reservado, ferramentas e aba XML", () -> {
+            // build/testes/formato7/vendas.jrxml é gravado pelo TestesModelo (etapa 1)
+            Path f7 = Path.of("build/testes/formato7/vendas.jrxml").toAbsolutePath();
+            if (!java.nio.file.Files.exists(f7)) return true;
+            ((jano.jasperlivre.Janela) janela).abrir(f7);
+            jano.jasperlivre.Relatorio r7 = (jano.jasperlivre.Relatorio) campo(janela, "rel");
+            if (r7 == null || !r7.formato7() || r7.soXml() != null) return false;
+            jano.jasperlivre.Designer dz = (jano.jasperlivre.Designer) designer;
+            if (!desenhar(dz)) return false;
+            org.w3c.dom.Element reservado = null;
+            for (jano.jasperlivre.Relatorio.Faixa fx : r7.faixas())
+                for (org.w3c.dom.Element el : jano.jasperlivre.Relatorio.elementos(fx.banda))
+                    if (jano.jasperlivre.Formato7.ehReservado(el)) reservado = el;
+            if (reservado == null) return false;
+            dz.selecionar(reservado);
+            if (!desenhar(dz)) return false;
+            @SuppressWarnings("unchecked")
+            java.util.Map<String, JToggleButton> fer = (java.util.Map<String, JToggleButton>) campo(janela, "ferramentas");
+            boolean bloqueadas = !fer.get("grafico").isEnabled() && !fer.get("tabela").isEnabled() && fer.get("texto").isEnabled();
+            JTabbedPane abas = (JTabbedPane) campo(janela, "abas");
+            abas.setSelectedIndex(1);
+            String xml = ((javax.swing.text.JTextComponent) campo(janela, "xml")).getText();
+            abas.setSelectedIndex(0);
+            boolean xml7 = xml.contains("kind=\"chart\"") && !xml.contains("<reportElement");
+            JTabbedPane docs = (JTabbedPane) campo(janela, "abasDocumentos");
+            Method f = janela.getClass().getDeclaredMethod("fecharDocumento", Class.forName("jano.jasperlivre.Janela$Documento"));
+            f.setAccessible(true);
+            int n = docs.getTabCount();
+            f.invoke(janela, campo(janela, "atual"));
+            return bloqueadas && xml7 && docs.getTabCount() == n - 1;
+        });
+
         Thread.sleep(1500);
         SwingUtilities.invokeAndWait(() -> { });
         synchronized (erros) {

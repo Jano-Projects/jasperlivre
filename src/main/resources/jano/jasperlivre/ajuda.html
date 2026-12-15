@@ -338,7 +338,13 @@ Escolha a versão na barra de ferramentas. Ao abrir um relatório, o JasperLivre
 <p>Para descobrir a versão usada pelo seu sistema, procure o arquivo <code>jasperreports-X.Y.Z.jar</code> na pasta de instalação dele.</p>
 <p>Em <i>Compilar → Gerenciar versões</i> você pode <b>importar</b> uma versão a partir de uma pasta que tenha o <code>jasperreports-X.Y.Z.jar</code>
 e suas dependências (por exemplo, a pasta do visualizador de relatórios do seu sistema).</p>
-<p class="cuidado">Relatórios no formato do JasperReports 7 podem ser editados na aba XML, mas o designer visual ainda trabalha só com o formato 6.x.</p>
+<p><b>Formato do JasperReports 7.</b> Um relatório no formato 7 (<code>&lt;element kind="..."&gt;</code>) abre no designer como qualquer outro
+e é gravado de volta no formato 7. Textos, campos, imagens, linhas, retângulos, elipses, molduras, sub-relatórios e quebras são editados
+normalmente. Gráficos, tabelas, listas, tabelas cruzadas e códigos de barras aparecem como caixas com o nome do tipo: dá para movê-los e
+redimensioná-los, e o conteúdo deles é editado pela aba XML. Nesses relatórios, as ferramentas que criam esses elementos ficam desligadas.
+Para compilar e gerar a prévia, escolha uma versão 7.x do JasperReports.</p>
+<p class="cuidado">Se o relatório usar algo que o editor ainda não conhece fora dos elementos (por exemplo, partes de um livro de relatórios),
+ele abre só para editar pela aba XML, como antes, e a barra de status diz o que faltou.</p>
 
 <p><b>Compilar tudo</b> (Ctrl+F9) compila o relatório aberto e todos os sub-relatórios <code>.jrxml</code> que ele usa, inclusive os sub-relatórios dos sub-relatórios.</p>
 

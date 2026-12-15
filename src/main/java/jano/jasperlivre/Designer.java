@@ -157,7 +157,7 @@ public class Designer extends JComponent {
 
     private void calcularFaixas() {
         posFaixas.clear();
-        if (rel == null || rel.formato7()) return;
+        if (rel == null || rel.soXml() != null) return;
         int y = rel.margem("top");
         Object[] fundo = null;
         for (Faixa f : rel.faixas()) {
@@ -324,7 +324,7 @@ public class Designer extends JComponent {
 
     private void pressionar(MouseEvent e) {
         requestFocusInWindow();
-        if (rel == null || previa || rel.formato7() || !SwingUtilities.isLeftMouseButton(e)) return;
+        if (rel == null || previa || rel.soXml() != null || !SwingUtilities.isLeftMouseButton(e)) return;
         Point p = e.getPoint();
         double px = ptX(p.x), py = ptY(p.y);
         inicioX = px; inicioY = py; inicioTela = p; alterouNoArrasto = false; modo = 0;
@@ -611,7 +611,11 @@ public class Designer extends JComponent {
         }
     }
 
+    /** Ferramentas que criam elementos que o editor ainda não sabe gravar no formato do JasperReports 7. */
+    public static final java.util.Set<String> SO_FORMATO_6 = java.util.Set.of("lista", "tabela", "cruzada", "grafico", "codigobarras", "qrcode");
+
     private void criarElemento(double px, double py) {
+        if (rel.formato7() && SO_FORMATO_6.contains(ferramenta)) { Toolkit.getDefaultToolkit().beep(); setFerramenta("selecao"); return; }
         Object[] m = modelo(ferramenta);
         boolean quebra = ferramenta.equals("quebra");
         Element container = quebra ? bandaEm(py) : containerEm(px, py, null);
@@ -747,7 +751,7 @@ public class Designer extends JComponent {
         g.setColor(Tema.fundoDaFolha());
         g.fillRect(0, 0, getWidth(), getHeight());
         if (rel == null) { g.dispose(); return; }
-        if (rel.formato7()) { avisoFormato7(g); g.dispose(); return; }
+        if (rel.soXml() != null) { avisoFormato7(g); g.dispose(); return; }
 
         int fx = telaX(0), fy = telaY(0), fw = telaX(rel.larguraPagina()) - fx, fh = telaY(alturaFolhaPt()) - fy;
         for (int i = 1; i <= 4; i++) { g.setColor(new Color(0, 0, 0, 14)); g.fillRoundRect(fx - i + 3, fy - i + 4, fw + 2 * i, fh + 2 * i, 6, 6); }
@@ -1152,7 +1156,7 @@ public class Designer extends JComponent {
     private boolean desenharConteudoDoSub(Graphics2D g, Element el, Rectangle r) {
         if (profundidadeSub > 2 || rel == null) return false;
         Relatorio sub = rel.subrelatorio(el);
-        if (sub == null || sub.formato7()) return false;
+        if (sub == null || sub.soXml() != null) return false;
         double esc = escala();
         Shape clip = g.getClip();
         g.clip(r);
@@ -1364,7 +1368,7 @@ public class Designer extends JComponent {
         g.drawString("Relatório no formato do JasperReports 7", 64, 80);
         g.setColor(Color.DARK_GRAY);
         g.setFont(getFont().deriveFont(13f));
-        g.drawString("O editor visual ainda trabalha somente com o formato 6.x.", 64, 110);
+        g.drawString("O editor visual ainda não conhece tudo o que este arquivo usa: " + rel.soXml() + ".", 64, 110);
         g.drawString("Você pode editar este arquivo na aba \"XML\" e compilá-lo normalmente", 64, 132);
         g.drawString("com uma versão 7.x do JasperReports.", 64, 152);
     }

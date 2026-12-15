@@ -157,10 +157,14 @@ for dir in "$VERSOES_DIR"/*/; do
     ida_e_volta "$CP:$dir*" "$ex"
   done
 done
+# formato 7: traduzido para o 6 ao abrir e de volta ao gravar; com um JasperReports 6.x no classpath, ele também
+# tem de aceitar a tradução (é o que o designer e a conferência usam)
+jr6=""
+for dir in "$VERSOES_DIR"/6.*/; do [ -d "$dir" ] && jr6=":$dir*"; done
 for ex in build/exemplos-jr/7.*/; do
   [ -f "$ex/.completo" ] || continue
   printf '  formato 7 · exemplos da %s: ' "$(basename "$ex")"
-  ida_e_volta "$CP" --sem-compilar "$ex"
+  ida_e_volta "$CP$jr6" --sem-compilar "$ex"
 done
 if ! ls build/exemplos-jr/*/.completo >/dev/null 2>&1; then
   echo "  (exemplos não baixados: rode antes  bash ferramentas/baixar-exemplos-jasperreports.sh)"

@@ -635,6 +635,94 @@ public class TestesModelo {
         try { jano.jasperlivre.Ponte.Json.ler("{\"a\": 1,}"); } catch (IllegalArgumentException e) { jsonRecusado = true; }
         conferir("JSON da ponte: recusa texto malformado", jsonRecusado);
 
+        // ---------------------------------------------------------------- formato do JasperReports 7
+        System.out.println("\nFormato do JasperReports 7");
+        String r7 = """
+            <jasperReport name="Vendas" language="java" pageWidth="595" pageHeight="842" columnWidth="555" leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20" uuid="11111111-2222-3333-4444-555555555555">
+            \t<style name="Base" default="true" fontName="DejaVu Sans" fontSize="9.0"/>
+            \t<parameter name="TITULO" class="java.lang.String">
+            \t\t<defaultValueExpression><![CDATA["Vendas do mês"]]></defaultValueExpression>
+            \t</parameter>
+            \t<query language="sql"><![CDATA[select cliente, valor from vendas]]></query>
+            \t<field name="cliente" class="java.lang.String"/>
+            \t<field name="valor" class="java.math.BigDecimal"/>
+            \t<variable name="TOTAL" calculation="Sum" class="java.math.BigDecimal">
+            \t\t<expression><![CDATA[$F{valor}]]></expression>
+            \t</variable>
+            \t<title height="40">
+            \t\t<element kind="textField" uuid="aaaaaaaa-0000-0000-0000-000000000001" x="0" y="0" width="555" height="30" fontSize="16.0" bold="true" hTextAlign="Center">
+            \t\t\t<expression><![CDATA[$P{TITULO}]]></expression>
+            \t\t</element>
+            \t</title>
+            \t<detail>
+            \t\t<band height="20">
+            \t\t\t<element kind="textField" uuid="aaaaaaaa-0000-0000-0000-000000000002" x="0" y="0" width="300" height="20">
+            \t\t\t\t<expression><![CDATA[$F{cliente}]]></expression>
+            \t\t\t</element>
+            \t\t\t<element kind="chart" chartType="pie" uuid="aaaaaaaa-0000-0000-0000-000000000003" x="320" y="0" width="200" height="20" evaluationTime="Report">
+            \t\t\t\t<dataset kind="pie"><series><keyExpression><![CDATA[$F{cliente}]]></keyExpression><valueExpression><![CDATA[$F{valor}]]></valueExpression></series></dataset>
+            \t\t\t\t<plot/>
+            \t\t\t</element>
+            \t\t</band>
+            \t</detail>
+            \t<summary height="25">
+            \t\t<element kind="textField" uuid="aaaaaaaa-0000-0000-0000-000000000004" x="400" y="0" width="155" height="20" pattern="#,##0.00" hTextAlign="Right">
+            \t\t\t<expression><![CDATA[$V{TOTAL}]]></expression>
+            \t\t</element>
+            \t</summary>
+            </jasperReport>
+            """;
+        Relatorio f7 = new Relatorio(r7);
+        conferir("formato 7 reconhecido e traduzido para o designer", f7.formato7() && f7.soXml() == null);
+        conferir("gravar sem mexer devolve o mesmo formato 7", f7.texto().equals(new Relatorio(f7.texto()).texto())
+            && f7.texto().contains("kind=\"textField\"") && !f7.texto().contains("<reportElement"));
+        conferir("na memória, os elementos estão no formato 6", f7.xml().contains("<textFieldExpression>") && f7.xml().contains("<queryString language=\"sql\">"));
+        conferir("seções, campos e variável traduzidos", f7.faixas().size() == 3 && f7.campos().size() == 2 && f7.variaveis().size() == 1);
+        Element grafico7 = null;
+        for (Element e7 : Relatorio.elementos(f7.faixas().get(1).banda)) if (jano.jasperlivre.Formato7.ehReservado(e7)) grafico7 = e7;
+        conferir("o gráfico vira um elemento reservado, com posição e tamanho", grafico7 != null
+            && "320".equals(Relatorio.reportElement(grafico7).getAttribute("x")) && "Gráfico (formato 7)".equals(Relatorio.tipoAmigavel(grafico7)));
+        f7.definirAtributo(Relatorio.reportElement(grafico7), "width", "180", null);
+        conferir("redimensionar o gráfico chega ao formato 7 sem perder o resto", f7.texto().contains("chartType=\"pie\"")
+            && f7.texto().contains("width=\"180\"") && f7.texto().contains("<keyExpression><![CDATA[$F{cliente}]]></keyExpression>"));
+        Element det7 = f7.faixas().get(1).banda;
+        Element novoTexto = f7.novoElemento(det7, "staticText", 0, 0, 80, 20, "Cliente:");
+        f7.definirFonte(novoTexto, "isBold", "true");
+        f7.novoElemento(det7, "line", 0, 19, 555, 1, null);
+        f7.novoElemento(det7, "rectangle", 0, 0, 555, 20, null);
+        f7.novoElemento(det7, "ellipse", 530, 2, 16, 16, null);
+        f7.novoElemento(det7, "image", 530, 0, 20, 20, "\"logo.png\"");
+        f7.novoElemento(det7, "frame", 0, 0, 100, 20, null);
+        f7.novoElemento(det7, "subreport", 0, 0, 100, 20, "\"itens.jasper\"");
+        f7.novoElemento(det7, "break", 0, 0, 555, 1, null);
+        String gravado7 = f7.texto();
+        conferir("elementos novos gravados no formato 7", gravado7.contains("kind=\"staticText\"") && gravado7.contains("bold=\"true\"")
+            && gravado7.contains("kind=\"line\"") && gravado7.contains("kind=\"rectangle\"") && gravado7.contains("kind=\"ellipse\"")
+            && gravado7.contains("kind=\"image\"") && gravado7.contains("hImageAlign=\"Center\"") && gravado7.contains("kind=\"frame\"")
+            && gravado7.contains("kind=\"subreport\"") && gravado7.contains("kind=\"break\"") && gravado7.contains("vTextAlign=\"Middle\"")
+            && !gravado7.contains("<reportElement") && !gravado7.contains("textElement") && !gravado7.contains("graphicElement"));
+        Relatorio relido7 = new Relatorio(gravado7);
+        int reservados = 0;
+        for (Element e7 : Relatorio.elementos(relido7.faixas().get(1).banda)) if (jano.jasperlivre.Formato7.ehReservado(e7)) reservados++;
+        conferir("o formato 7 gravado é lido de volta pelo tradutor (só o gráfico fica reservado)", relido7.soXml() == null && reservados == 1
+            && Relatorio.elementos(relido7.faixas().get(1).banda).size() == 10);
+        Element tabela7 = null;
+        try {
+            tabela7 = f7.novoElemento(det7, "table", 0, 0, 300, 38, null);
+            f7.texto();
+            conferir("o editor recusa gravar no formato 7 o que ainda não sabe", false);
+        } catch (IllegalStateException e) {
+            conferir("o editor recusa gravar no formato 7 o que ainda não sabe (com o motivo)", e.getMessage().contains("formato do JasperReports 7"));
+        }
+        if (tabela7 != null) f7.excluir(tabela7);
+        conferir("depois de tirar o elemento, grava normalmente", f7.texto().contains("kind=\"subreport\""));
+        String quebrado7 = r7.replace("<title height=\"40\">", "<title height=\"40\" algoNovo=\"1\">");
+        Relatorio so7 = new Relatorio(quebrado7);
+        conferir("algo desconhecido fora dos elementos: abre só pela aba XML, sem perder nada", so7.formato7() && so7.soXml() != null
+            && so7.texto().contains("algoNovo=\"1\""));
+        Files.createDirectories(Path.of("build/testes/formato7"));
+        Files.writeString(Path.of("build/testes/formato7/vendas.jrxml"), gravado7); // fora de build/testes/*.jrxml, que a etapa 3 compila com o JasperReports 6
+
         System.out.println("\n" + (total - falhas) + " de " + total + " testes passaram.");
         System.exit(falhas == 0 ? 0 : 1);
     }

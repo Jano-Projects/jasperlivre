@@ -544,7 +544,10 @@ public class Janela extends JFrame {
         ativar(d);
         selecionarVersaoDeclarada(Relatorio.versaoDeclarada(conteudo));
         d.versao = (Compilador.Versao) versao.getSelectedItem();
-        if (rel.formato7()) status("Relatório no formato do JasperReports 7: edite pela aba XML.");
+        if (rel.soXml() != null) status("Relatório no formato do JasperReports 7 com algo que o editor visual ainda não conhece ("
+            + rel.soXml() + "): edite pela aba XML.");
+        else if (rel.formato7()) status("Relatório no formato do JasperReports 7: o editor grava de volta nesse formato."
+            + (rel.temReservados() ? " Gráficos, tabelas e outros componentes aparecem como caixas: mova e redimensione no designer e edite o conteúdo pela aba XML." : ""));
     }
 
     /** Passa a editar o relatório de uma aba: designer, painéis, XML e versão escolhida. */
@@ -668,7 +671,7 @@ public class Janela extends JFrame {
         String n = JOptionPane.showInputDialog(this, "Nome do modelo (aparece em Arquivo → Novo…):", arquivo == null ? rel.nome() : arquivo.getFileName().toString().replaceAll("(?i)\\.jrxml$", ""));
         if (n == null || n.isBlank()) return;
         try {
-            Path p = Modelos.guardar(n.trim(), rel.xml());
+            Path p = Modelos.guardar(n.trim(), rel.texto());
             status("Modelo guardado: " + p.getFileName() + " (em " + p.getParent() + ").");
         } catch (Exception e) { erro("Não foi possível guardar o modelo", e); }
     }
@@ -718,7 +721,7 @@ public class Janela extends JFrame {
         try {
             Compilador.Versao v = (Compilador.Versao) versao.getSelectedItem();
             rel.marcarVersao(App.VERSAO, v == null ? null : v.nome);
-            Files.writeString(arquivo, rel.xml(), StandardCharsets.UTF_8);
+            Files.writeString(arquivo, rel.texto(), StandardCharsets.UTF_8);
             rel.marcarSalvo();
             atualizarAba(atual);
             lembrarRecente(arquivo);
@@ -806,6 +809,12 @@ public class Janela extends JFrame {
         acaoRefazer.setEnabled(naXml ? desfazerXml.canRedo() : rel != null && rel.podeRefazer());
         boolean temSel = !designer.selecionados().isEmpty() && !naXml;
         for (Action a : acoesDeElemento) a.setEnabled(temSel);
+        // no formato 7, o editor ainda não grava gráficos, tabelas, listas, tabelas cruzadas nem códigos de barras novos
+        boolean f7 = rel != null && rel.formato7();
+        for (String f : Designer.SO_FORMATO_6) {
+            JToggleButton b = ferramentas.get(f);
+            if (b != null) b.setEnabled(!f7);
+        }
     }
 
     private void lembrarRecente(Path p) {
@@ -842,7 +851,14 @@ public class Janela extends JFrame {
     private void mostrarXml() {
         carregandoXml = true;
         int pos = xml.getCaretPosition();
-        xml.setText(rel.xml());
+        String texto;
+        try {
+            texto = rel.texto();
+        } catch (IllegalStateException e) {
+            // há um elemento que o formato 7 ainda não recebe (ex.: colado de um relatório do formato 6)
+            texto = "<!-- " + e.getMessage().replace("--", "- -") + " -->\n" + rel.xml();
+        }
+        xml.setText(texto);
         xml.setCaretPosition(Math.min(pos, xml.getDocument().getLength()));
         desfazerXml.discardAllEdits();
         carregandoXml = false;
@@ -1157,8 +1173,8 @@ public class Janela extends JFrame {
     }
 
     private void configurarPagina() {
-        if (rel.formato7()) {
-            JOptionPane.showMessageDialog(this, "Este relatório está no formato do JasperReports 7: mude o papel e as margens pela aba XML.",
+        if (rel.soXml() != null) {
+            JOptionPane.showMessageDialog(this, "Este relatório está no formato do JasperReports 7 e só pode ser editado pela aba XML: mude o papel e as margens por lá.",
                 "Configurar página", JOptionPane.INFORMATION_MESSAGE);
             return;
         }
@@ -1422,7 +1438,7 @@ public class Janela extends JFrame {
     /** Cria o campo e uma coluna: o valor no Detalhe e o título no Cabeçalho da coluna, à direita das que já existem. */
     private Ponte.Resposta ponteAdicionarCampo(Map<String, Object> p) {
         if (rel == null) return Ponte.Resposta.erro(400, "falha_execucao", "Nenhum relatório aberto. Peça antes: cria um relatório novo.", null, null);
-        if (rel.formato7()) return Ponte.Resposta.erro(400, "falha_execucao", "Relatório no formato do JasperReports 7: adicione o campo pelo painel Dados.", null, null);
+        if (rel.soXml() != null) return Ponte.Resposta.erro(400, "falha_execucao", "Relatório no formato do JasperReports 7 que só a aba XML edita: adicione o campo pelo painel Dados.", null, null);
         List<String> nomes = Ponte.camposDaFrase(textoDe(p, "nome"));
         if (nomes.isEmpty()) return Ponte.Resposta.erro(400, "parametro_ausente", "Falta o nome do campo.", "nome", null);
         String nome = nomes.get(0);
@@ -1618,7 +1634,7 @@ public class Janela extends JFrame {
 
     private Ponte.Resposta ponteOrientacao(Map<String, Object> p) {
         if (rel == null) return Ponte.Resposta.erro(400, "falha_execucao", "Nenhum relatório aberto.", null, null);
-        if (rel.formato7()) return Ponte.Resposta.erro(400, "falha_execucao", "Relatório no formato do JasperReports 7: mude a página pela aba XML.", null, null);
+        if (rel.soXml() != null) return Ponte.Resposta.erro(400, "falha_execucao", "Relatório no formato do JasperReports 7 que só a aba XML edita: mude a página por lá.", null, null);
         String pedido = textoDe(p, "orientacao");
         if (!pedido.equals("paisagem") && !pedido.equals("retrato"))
             return Ponte.Resposta.erro(400, "parametro_invalido", "Use retrato ou paisagem.", "orientacao", List.of("retrato", "paisagem"));

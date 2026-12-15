@@ -78,7 +78,7 @@ public class PainelEstrutura extends JPanel {
         Relatorio rel = d.relatorio();
         raiz.removeAllChildren();
         String f = filtro.getText().trim().toLowerCase();
-        if (rel != null && !rel.formato7()) {
+        if (rel != null && rel.soXml() == null) {
             for (Faixa fx : rel.faixas()) {
                 DefaultMutableTreeNode s = new DefaultMutableTreeNode(new No(fx.banda, fx.rotulo + "  ·  " + elementos(fx.banda).size(), "pagina", true));
                 adicionar(s, fx.banda, f);
