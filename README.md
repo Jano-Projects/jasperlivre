@@ -200,7 +200,8 @@ ferramentas/
 ├── compilar.sh               gera build/entrada/jasperlivre.jar (versão do arquivo VERSAO)
 ├── baixar-dependencias.sh    baixa o FlatLaf para build/dependencias/
 ├── baixar-jasperreports.sh   baixa as versões da biblioteca para build/conteudo/
-├── testar.sh                 modelo, interface e compilação real
+├── baixar-exemplos-jasperreports.sh  exemplos do JasperReports para o teste de ida e volta
+├── testar.sh                 modelo, interface, compilação real e ida e volta
 ├── notas-da-versao.py        texto da página de Releases, tirado do CHANGELOG.md
 └── configurar-github.sh      proteções, segurança e rótulos do repositório no GitHub
 testes/                       testes do modelo, fumaça da interface e relatórios de exemplo
@@ -217,7 +218,8 @@ bash ferramentas/baixar-dependencias.sh          # uma vez: FlatLaf (Maven)
 bash ferramentas/compilar.sh                     # gera build/entrada/jasperlivre.jar (JDK 17+)
 bash ferramentas/baixar-jasperreports.sh         # uma vez: versões do JasperReports (Maven)
 java -jar build/entrada/jasperlivre.jar          # abre o editor
-bash ferramentas/testar.sh                       # modelo, interface e compilação real
+bash ferramentas/baixar-exemplos-jasperreports.sh  # uma vez: exemplos do JasperReports (git)
+bash ferramentas/testar.sh                       # modelo, interface, compilação real e ida e volta
 ```
 
 Empacotar, publicar uma versão e o passo a passo completo: [docs/desenvolvimento.md](docs/desenvolvimento.md).

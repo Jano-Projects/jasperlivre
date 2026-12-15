@@ -31,5 +31,12 @@ jobs:
         run: |
           bash ferramentas/baixar-dependencias.sh
           bash ferramentas/baixar-jasperreports.sh
+      - name: Exemplos do JasperReports (teste de ida e volta)
+        uses: actions/cache@v6
+        with:
+          path: build/exemplos-jr
+          key: exemplos-jr-${{ hashFiles('empacotar/exemplos-jasperreports.txt') }}
+      - name: Baixar os exemplos que faltarem
+        run: bash ferramentas/baixar-exemplos-jasperreports.sh
       - name: Testes (modelo, interface e compilação real)
         run: bash ferramentas/testar.sh

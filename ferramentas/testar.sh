@@ -141,3 +141,30 @@ if [ -f build/testes/fontes-liberation.jar ] && [ -f build/testes/fonte-extensao
   done
 fi
 
+
+etapa "7. Ida e volta com relatórios reais (os exemplos do próprio JasperReports)"
+# Abre, grava sem mexer e confere: mesmo XML, mesma leitura pelo JasperReports e compila se o original compila.
+# Os exemplos ficam em build/exemplos-jr/ (bash ferramentas/baixar-exemplos-jasperreports.sh).
+ida_e_volta() { java -Dstdout.encoding=UTF-8 -Djava.awt.headless=true -cp "$1" IdaEVolta "${@:2}" > build/testes/ida-e-volta.log 2>&1 \
+  || { grep -v "^  ✓" build/testes/ida-e-volta.log | grep -v "^Picked"; exit 1; }; tail -1 build/testes/ida-e-volta.log; }
+for dir in "$VERSOES_DIR"/*/; do
+  v="$(basename "$dir")"
+  printf '  JasperReports %s · relatórios do projeto: ' "$v"
+  ida_e_volta "$CP:$dir*" testes/relatorios build/testes
+  for ex in build/exemplos-jr/6.*/; do
+    [ -f "$ex/.completo" ] || continue
+    printf '  JasperReports %s · exemplos da %s: ' "$v" "$(basename "$ex")"
+    ida_e_volta "$CP:$dir*" "$ex"
+  done
+done
+for ex in build/exemplos-jr/7.*/; do
+  [ -f "$ex/.completo" ] || continue
+  printf '  formato 7 · exemplos da %s: ' "$(basename "$ex")"
+  ida_e_volta "$CP" --sem-compilar "$ex"
+done
+if ! ls build/exemplos-jr/*/.completo >/dev/null 2>&1; then
+  echo "  (exemplos não baixados: rode antes  bash ferramentas/baixar-exemplos-jasperreports.sh)"
+fi
+
+echo
+ok "Todos os testes passaram."

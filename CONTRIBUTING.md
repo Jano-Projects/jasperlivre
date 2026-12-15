@@ -19,7 +19,8 @@ Falhas de segurança seguem a [política de segurança](SECURITY.md), e não vã
 3. Antes do *pull request*, rode:
    ```bash
    bash ferramentas/baixar-jasperreports.sh   # uma vez: as versões do JasperReports (precisa de Maven)
-   bash ferramentas/testar.sh                 # modelo, interface e compilação real
+   bash ferramentas/baixar-exemplos-jasperreports.sh  # uma vez: exemplos do JasperReports (git)
+   bash ferramentas/testar.sh                 # modelo, interface, compilação real e ida e volta
    ```
 4. Atualize o `CHANGELOG.md`, a ajuda do programa (`ajuda.html`) e a documentação que o seu ajuste afeta. O modelo de *pull request* tem a lista.
 5. O *pull request* só pode ser mesclado com a verificação **Testes do JasperLivre** aprovada. A mesclagem é sempre por *squash* (um commit por pull request), e o ramo é apagado em seguida: o repositório mantém só a `main`.

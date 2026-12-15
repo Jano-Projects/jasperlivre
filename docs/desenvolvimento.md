@@ -18,6 +18,7 @@ No Debian/Ubuntu: `sudo apt install openjdk-21-jdk maven xvfb fakeroot rpm`.
 bash ferramentas/baixar-dependencias.sh      # uma vez: FlatLaf em build/dependencias/
 bash ferramentas/compilar.sh                 # gera build/entrada/jasperlivre.jar (+ FlatLaf ao lado)
 bash ferramentas/baixar-jasperreports.sh     # uma vez: versões em build/conteudo/jasperreports/
+bash ferramentas/baixar-exemplos-jasperreports.sh  # uma vez: exemplos do JasperReports em build/exemplos-jr/ (git)
 java -jar build/entrada/jasperlivre.jar testes/relatorios/pedidos.jrxml
 ```
 
@@ -39,8 +40,13 @@ bash ferramentas/testar.sh
 | 5. Conferência × compilação | Todo relatório compilado na etapa 3 passa pela conferência das fórmulas (`--conferir`) sem nenhum erro |
 | 5b. Erros de layout | O JasperReports recusa os relatórios de `build/testes/com-erros/` com os mesmos erros que a conferência aponta (seção, moldura, item da lista, célula da tabela e da tabela cruzada, parâmetro da consulta) |
 | 6. Prévia real | Gera PDF e páginas (`--prever`) com cada versão: dados de exemplo, CSV (`testes/dados/pedidos.csv`), código de barras, QR Code, grupos, subDataset, lista, tabela, gráficos, tabela cruzada, sub-relatório compilado na hora, os modelos do assistente e uma fonte com extensão (se a Liberation Sans estiver instalada) |
+| 7. Ida e volta | `testes/IdaEVolta.java` com os relatórios do projeto e com os **exemplos do próprio JasperReports** (`demo/samples`, ~140 do formato 6 e ~136 do formato 7, tags em `empacotar/exemplos-jasperreports.txt`): abre no editor, desenha a folha, grava sem mexer e confere que o XML tem o mesmo conteúdo, que gravar de novo dá o mesmo texto, que a comparação de versões não vê diferença e que editar tudo e desfazer volta ao gravado. Com cada versão do JasperReports: ele lê o original e o gravado e chega ao mesmo relatório, e o gravado compila sempre que o original compila. Os exemplos são LGPL e não entram no repositório: ficam só em `build/exemplos-jr/` |
 
-Ao achar um relatório que o editor não trata bem, coloque uma cópia **sem dados sensíveis** em `testes/relatorios/`. Ele passa a ser compilado em todos os testes.
+Ao achar um relatório que o editor não trata bem, coloque uma cópia **sem dados sensíveis** em `testes/relatorios/`. Ele passa a ser compilado em todos os testes e entra na ida e volta. Para testar a ida e volta com uma pasta sua (sem copiar nada para o repositório):
+
+```bash
+java -cp "build/entrada/jasperlivre.jar:build/testes/classes:build/conteudo/jasperreports/6.21.3/*" IdaEVolta /caminho/dos/relatorios
+```
 
 ## Empacotar
 

@@ -4,7 +4,7 @@
 
 ## Como foi testado
 
-- [ ] `bash ferramentas/testar.sh` passou (modelo, interface e compilação real)
+- [ ] `bash ferramentas/testar.sh` passou (modelo, interface, compilação real e ida e volta)
 - [ ] Abri e salvei pelo menos um relatório real com `java -jar build/entrada/jasperlivre.jar`
 - [ ] Conferi o resultado no designer **e** na prévia (retrato e paisagem, se mexeu no desenho)
 - [ ] Testei no Windows / Linux (diga qual)

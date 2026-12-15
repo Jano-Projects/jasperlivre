@@ -1,0 +1,5 @@
+# Tags do JasperReports cujos relatórios de exemplo (demo/samples) entram no teste de ida e volta.
+# Os exemplos são baixados para build/exemplos-jr/ por ferramentas/baixar-exemplos-jasperreports.sh.
+# Uma do formato 6.x e uma do formato 7.x.
+6.20.6
+7.0.3

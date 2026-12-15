@@ -57,6 +57,7 @@ jobs:
         run: |
           bash ferramentas/baixar-dependencias.sh
           bash ferramentas/baixar-jasperreports.sh
+          bash ferramentas/baixar-exemplos-jasperreports.sh
           bash ferramentas/testar.sh
 
       - name: Pacotes .deb e .rpm
