@@ -11,7 +11,10 @@ RAIZ="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$RAIZ"
 
 REPO="${JR_EXEMPLOS_REPO:-https://github.com/TIBCOSoftware/jasperreports.git}"
-if [ $# -gt 0 ]; then versoes=("$@"); else mapfile -t versoes < <(grep -vE '^\s*(#|$)' empacotar/exemplos-jasperreports.txt); fi
+versoes=("$@")
+if [ $# -eq 0 ]; then  # sem mapfile: funciona também no bash 3 do macOS
+  while IFS= read -r v; do versoes+=("$v"); done < <(grep -vE '^[[:space:]]*(#|$)' empacotar/exemplos-jasperreports.txt)
+fi
 
 for v in "${versoes[@]}"; do
   destino="build/exemplos-jr/$v"

@@ -7,6 +7,8 @@
 #    3. gera os pacotes Linux (.deb e .rpm) e abre o programa instalado numa tela virtual
 #    4. gera o instalador do Windows (.exe) numa máquina Windows e confere o aplicativo
 #       montado: arquivos, versão e compilação real de um relatório com o Java embutido
+#    4b. gera o .dmg do macOS (Apple Silicon) num Mac, monta e confere arquivos, versão e
+#       compilação real com cada versão do JasperReports
 #    5. homologa os pacotes Linux em sistemas limpos (Debian, Ubuntu e Fedora):
 #       instala, confere arquivos, atalho do menu e versão, compila um relatório
 #       com o Java e as bibliotecas instaladas, e desinstala
@@ -126,6 +128,52 @@ jobs:
       - uses: actions/upload-artifact@v7
         with: { name: instalador-windows, path: "saida/*.exe" }
 
+  macos:
+    name: Instalador do macOS (Apple Silicon)
+    needs: linux
+    # macos-15 é arm64 (Apple Silicon, todos os Macs desde 2020). O aplicativo não é assinado pela Apple.
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+      - name: Gerar o .dmg
+        run: bash empacotar/macos.sh
+      - name: Homologar (montar o .dmg, conferir arquivos e versão, compilar de verdade)
+        run: |
+          set -euo pipefail
+          dmg="$(ls saida/*.dmg)"
+          hdiutil attach "$dmg" -nobrowse -readonly -mountpoint /tmp/jl
+          app=/tmp/jl/JasperLivre.app/Contents
+          for f in MacOS/JasperLivre app/jasperlivre.jar runtime/Contents/Home/bin/java Resources/JasperLivre.icns Info.plist; do
+            [ -e "$app/$f" ] || { echo "faltou $f"; exit 1; }
+          done
+          ls "$app"/app/flatlaf-*.jar >/dev/null || { echo "faltou o FlatLaf"; exit 1; }
+          grep -q jrxml "$app/Info.plist" || { echo "faltou a associação do .jrxml no Info.plist"; exit 1; }
+          java="$app/runtime/Contents/Home/bin/java"
+          lida="$("$java" -cp "$app/app/jasperlivre.jar" jano.jasperlivre.App --versao | tr -d '[:space:]')"
+          [ "$lida" = "$(tr -d '[:space:]' < VERSAO)" ] || { echo "versão $lida, esperada $(cat VERSAO)"; exit 1; }
+          n=0
+          jr="$(find "$app" -maxdepth 2 -type d -name jasperreports | head -1)"
+          [ -n "$jr" ] || { echo "faltou a pasta jasperreports dentro do .app"; exit 1; }
+          for d in "$jr"/*/; do
+            v="$(basename "$d")"
+            # --compilar-arquivo percorre o mesmo código do botão Compilar: acha as versões dentro do .app
+            "$java" -Djava.awt.headless=true -cp "$app/app/jasperlivre.jar" jano.jasperlivre.App \
+              --compilar-arquivo testes/relatorios/pedidos.jrxml "$RUNNER_TEMP/pedidos-$v.jasper" "$v"
+            [ -f "$RUNNER_TEMP/pedidos-$v.jasper" ] || { echo "não compilou com JasperReports $v"; exit 1; }
+            echo "compilado com JasperReports $v"; n=$((n + 1))
+          done
+          [ "$n" -gt 0 ] || { echo "nenhuma versão do JasperReports dentro do .app"; exit 1; }
+          hdiutil detach /tmp/jl
+          echo "| macOS (Apple Silicon, .dmg) | success |" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with: { name: instalador-macos, path: "saida/*.dmg" }
+
   # ---------------- homologação: instalar, conferir e remover em sistemas limpos ----------------
   homologar-linux:
     name: Homologação · ${{ matrix.nome }}
@@ -186,7 +234,7 @@ jobs:
     name: Publicar na página de Releases
     # Só publica se todas as homologações passaram.
     if: github.ref_type == 'tag'
-    needs: [linux, windows, homologar-linux]
+    needs: [linux, windows, macos, homologar-linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -196,7 +244,7 @@ jobs:
       - name: Somas de conferência (SHA256SUMS.txt)
         run: |
           cd arquivos
-          sha256sum *.exe *.deb *.rpm > SHA256SUMS.txt
+          sha256sum *.exe *.deb *.rpm *.dmg > SHA256SUMS.txt
           cat SHA256SUMS.txt
       - uses: softprops/action-gh-release@v3
         with:
@@ -206,4 +254,5 @@ jobs:
             arquivos/*.exe
             arquivos/*.deb
             arquivos/*.rpm
+            arquivos/*.dmg
             arquivos/SHA256SUMS.txt

@@ -118,6 +118,14 @@ Baixe o instalador do seu sistema na [página de lançamentos](https://github.co
 | **Windows 10/11** | `JasperLivre-…-instalador-windows.exe` | Dois cliques e siga as telas. Instala para todos os usuários, com atalhos no Menu Iniciar e na Área de Trabalho. |
 | **Debian / Ubuntu / Mint** | `jasperlivre_…_amd64.deb` | Dois cliques, ou `sudo apt install ./jasperlivre_…_amd64.deb` |
 | **Fedora** | `jasperlivre-…-1.x86_64.rpm` | Dois cliques, ou `sudo dnf install ./jasperlivre-…-1.x86_64.rpm` |
+| **macOS** (Apple Silicon, experimental) | `JasperLivre-…-macos-arm64.dmg` | Abra o `.dmg` e arraste o JasperLivre para **Aplicativos**. Na primeira vez, clique nele com o botão direito (ou Control + clique) e escolha **Abrir** (veja abaixo). |
+
+**macOS:** o aplicativo ainda não é assinado nem autenticado pela Apple (isso exige uma conta paga de desenvolvedor),
+então o macOS avisa que não pode verificar o desenvolvedor. Abrir pelo botão direito > **Abrir** libera o programa
+uma vez; se o aviso disser que o aplicativo "está danificado", rode no Terminal
+`xattr -dr com.apple.quarantine /Applications/JasperLivre.app`. O instalador é testado automaticamente (o `.dmg` é
+montado, os arquivos e a versão são conferidos e um relatório é compilado com cada versão do JasperReports), mas
+ainda não foi usado num Mac de verdade: por isso, "experimental". Relatos são bem-vindos nas issues.
 
 O instalador traz **tudo**: o Java, o editor e as versões do JasperReports. Não é preciso instalar nada antes,
 e o programa funciona **sem internet**. Os arquivos `.jrxml` passam a abrir com o JasperLivre em dois cliques.
@@ -208,7 +216,7 @@ ferramentas/
 ├── notas-da-versao.py        texto da página de Releases, tirado do CHANGELOG.md
 └── configurar-github.sh      proteções, segurança e rótulos do repositório no GitHub
 testes/                       testes do modelo, fumaça da interface e relatórios de exemplo
-empacotar/                    ícone e instaladores (linux.sh: .deb e .rpm · windows.ps1: .exe)
+empacotar/                    ícone e instaladores (linux.sh: .deb e .rpm · windows.ps1: .exe · macos.sh: .dmg)
 .github/                      testes a cada envio; instaladores, homologação e release a cada tag;
                               modelos de issue e de pull request; Dependabot
 docs/                         arquitetura, desenvolvimento, homologação e capturas

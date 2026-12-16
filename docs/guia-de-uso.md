@@ -1,6 +1,6 @@
 # JasperLivre
 
-Versão 0.17.0 — editor livre de relatórios JasperReports (.jrxml → .jasper).
+Versão 0.18.0 — editor livre de relatórios JasperReports (.jrxml → .jasper).
 
 > Este guia é a mesma ajuda que o JasperLivre mostra na tecla **F1**, convertida para o GitHub.
 > Gerado por `ferramentas/gerar_guia.py` a partir de `src/main/resources/jano/jasperlivre/ajuda.html`:

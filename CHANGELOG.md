@@ -1,6 +1,13 @@
 # Histórico de versões
 
-## Não lançado
+## 0.18.0 — 2026-12-16
+
+### Novo
+- **Instalador do macOS** (`JasperLivre-…-macos-arm64.dmg`, para Macs com Apple Silicon), **experimental**.
+  - Traz o Java, o editor e as versões do JasperReports. Abre os `.jrxml` em dois cliques, usa o menu na barra do sistema e os atalhos com Command (⌘).
+  - O aplicativo não é assinado pela Apple: na primeira vez, abra pelo botão direito > Abrir (detalhes no README).
+  - O workflow de lançamento gera o `.dmg` num Mac, monta, confere arquivos, versão e associação do `.jrxml`, e compila um relatório com cada versão do JasperReports antes de publicar.
+- No macOS, as versões do JasperReports importadas ficam em `~/Library/Application Support/JasperLivre`.
 
 ### Por dentro
 - `Relatorio.java` (quase 3.000 linhas) foi dividido em seis camadas por assunto (`RelatorioBase`, `RelatorioDados`, `RelatorioCriacao`, `RelatorioTabelas`, `RelatorioGraficos` e `Relatorio`), e as ações da Ponte Jano saíram da `Janela` para `AcoesDaPonte`. Para quem usa, nada muda.

@@ -54,13 +54,15 @@ public final class Compilador {
     public static Path pastaDoUsuario() {
         String so = System.getProperty("os.name").toLowerCase();
         if (so.contains("win") && System.getenv("APPDATA") != null) return Paths.get(System.getenv("APPDATA"), "JasperLivre");
+        if (so.contains("mac")) return Paths.get(System.getProperty("user.home"), "Library", "Application Support", "JasperLivre");
         String xdg = System.getenv("XDG_CONFIG_HOME");
         return (xdg != null ? Paths.get(xdg) : Paths.get(System.getProperty("user.home"), ".config")).resolve("jasperlivre");
     }
 
     /**
      * Onde procurar as versões que vêm com o programa: no instalador ficam ao lado da pasta do jar
-     * (Linux: /opt/jasperlivre/lib/jasperreports; Windows: ...\JasperLivre\jasperreports);
+     * (Linux: /opt/jasperlivre/lib/jasperreports; Windows: ...\JasperLivre\jasperreports;
+     * macOS: JasperLivre.app/Contents/jasperreports, ou Contents/Resources/jasperreports);
      * em desenvolvimento, em build/conteudo/jasperreports.
      */
     static List<Path> pastasDeVersoes() {
@@ -68,6 +70,7 @@ public final class Compilador {
         Path p = pastaDoApp();
         for (int i = 0; i < 4 && p != null; i++, p = p.getParent()) {
             l.add(p.resolve("jasperreports"));
+            l.add(p.resolve("Resources/jasperreports"));
             l.add(p.resolve("build/conteudo/jasperreports"));
         }
         l.add(Paths.get("build/conteudo/jasperreports").toAbsolutePath());

@@ -74,6 +74,8 @@ abra no editor, compile e **imprima pelo sistema que usa os relatórios** pelo m
 - [ ] um relatório com grupos, subtotais e total geral, conferindo os valores contra o sistema;
 - [ ] um relatório com código de barras ou QR Code, lido por um leitor de verdade;
 - [ ] um relatório criado numa versão mais antiga do JasperReports e compilado na versão do sistema;
+- [ ] no macOS (se tiver um Mac): instalar o `.dmg`, abrir pelo botão direito > Abrir, abrir e compilar um
+  relatório, e conferir os atalhos com Command (⌘) e o menu na barra do sistema;
 - [ ] um relatório do formato 7 (de preferência salvo pelo Jaspersoft Studio 7): mover um campo, gravar,
   compilar com uma versão 7.x e conferir no Studio (ou na impressão) que nada mais mudou.
 
