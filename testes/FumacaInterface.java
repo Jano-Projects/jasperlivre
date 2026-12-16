@@ -273,6 +273,37 @@ public class FumacaInterface {
             return voltou && semDuplicar && docs.getTabCount() == n - 1 && desenhar((JComponent) designer);
         });
 
+        // Ponte Jano: as ações que o Aprendiz pede rodam fora da thread da interface (como na ponte de verdade)
+        {
+            Method ex = janela.getClass().getDeclaredMethod("executarPonte", String.class, java.util.Map.class, boolean.class);
+            ex.setAccessible(true);
+            java.util.function.BiFunction<String, java.util.Map<String, Object>, Integer> pedir = (acao, p) -> {
+                try { return ((jano.jasperlivre.Ponte.Resposta) ex.invoke(janela, acao, p, false)).status(); }
+                catch (Exception e) { synchronized (erros) { erros.add(e); } return -1; }
+            };
+            int criar = pedir.apply("criar_relatorio", java.util.Map.of("titulo", "Clientes da ponte", "campos", "nome, cidade"));
+            int campo = pedir.apply("adicionar_campo", java.util.Map.of("nome", "valor"));
+            int descrever = pedir.apply("descrever_relatorio", java.util.Map.of());
+            int remover = pedir.apply("remover_campo", java.util.Map.of("nome", "valor"));
+            int desconhecida = pedir.apply("voar", java.util.Map.of());
+            boolean ok = criar == 200 && campo == 200 && descrever == 200 && remover == 200 && desconhecida == 400;
+            System.out.println((ok ? "  ✓ " : "  ✘ ") + "Ponte Jano: criar relatório, adicionar e remover campo, descrever ("
+                + criar + ", " + campo + ", " + descrever + ", " + remover + ", " + desconhecida + ")");
+            if (!ok) synchronized (erros) { erros.add(new AssertionError("Ponte Jano")); }
+            passo("Ponte Jano: fechar o relatório criado", () -> {
+                JTabbedPane docs = (JTabbedPane) campo(janela, "abasDocumentos");
+                Object atual = campo(janela, "atual");
+                java.lang.reflect.Field mod = atual.getClass().getDeclaredField("rel");
+                mod.setAccessible(true);
+                ((jano.jasperlivre.Relatorio) mod.get(atual)).marcarSalvo();
+                Method f = janela.getClass().getDeclaredMethod("fecharDocumento", Class.forName("jano.jasperlivre.Janela$Documento"));
+                f.setAccessible(true);
+                int n = docs.getTabCount();
+                f.invoke(janela, atual);
+                return docs.getTabCount() == n - 1;
+            });
+        }
+
         passo("formato do JasperReports 7: designer, elemento reservado, ferramentas e aba XML", () -> {
             // build/testes/formato7/vendas.jrxml é gravado pelo TestesModelo (etapa 1)
             Path f7 = Path.of("build/testes/formato7/vendas.jrxml").toAbsolutePath();

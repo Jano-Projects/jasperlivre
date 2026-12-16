@@ -22,60 +22,63 @@ import org.w3c.dom.Node;
 /** Janela principal do JasperLivre. */
 public class Janela extends JFrame {
 
-    private static final Preferences PREFS = Preferences.userNodeForPackage(Janela.class);
-    private static final int MENU = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
+    static final Preferences PREFS = Preferences.userNodeForPackage(Janela.class);
+    static final int MENU = Toolkit.getDefaultToolkit().getMenuShortcutKeyMaskEx();
     /** Janelas abertas (o principal e os sub-relatórios): o programa só encerra quando a última fecha. */
-    private static int janelasAbertas;
+    static int janelasAbertas;
 
-    private Relatorio rel;
-    private Path arquivo;
+    Relatorio rel;
+    Path arquivo;
 
     /** Um relatório aberto numa aba: o modelo, o arquivo e a versão do JasperReports escolhida para ele. */
-    private static final class Documento {
+    static final class Documento {
         Relatorio rel;
         Path arquivo;
         Compilador.Versao versao;
         boolean ouvindo;
     }
-    private final List<Documento> documentos = new ArrayList<>();
-    private Documento atual;
+    final List<Documento> documentos = new ArrayList<>();
+    Documento atual;
     /** Abas dos relatórios abertos (só a faixa das abas: o editor é um só, trocado ao mudar de aba). */
-    private final JTabbedPane abasDocumentos = new JTabbedPane(JTabbedPane.TOP, JTabbedPane.SCROLL_TAB_LAYOUT);
-    private boolean trocandoDocumento;
+    final JTabbedPane abasDocumentos = new JTabbedPane(JTabbedPane.TOP, JTabbedPane.SCROLL_TAB_LAYOUT);
+    boolean trocandoDocumento;
 
-    private final Designer designer = new Designer();
-    private final PainelPropriedades propriedades = new PainelPropriedades(designer, this::configurarPagina);
-    private final PainelDados dados = new PainelDados(designer, this::status);
-    private final PainelEstrutura estrutura = new PainelEstrutura(designer);
-    private final JTabbedPane esquerda = new JTabbedPane();
+    final Designer designer = new Designer();
+    final PainelPropriedades propriedades = new PainelPropriedades(designer, this::configurarPagina);
+    final PainelDados dados = new PainelDados(designer, this::status);
+    final PainelEstrutura estrutura = new PainelEstrutura(designer);
+    final JTabbedPane esquerda = new JTabbedPane();
     /** Linhas das mensagens que levam a algum lugar ao clicar: posição inicial e fim no texto → ação. */
-    private final TreeMap<Integer, Object[]> acoesMensagem = new TreeMap<>();
-    private final JTabbedPane abas = new JTabbedPane();
-    private final JTextArea xml = new JTextArea();
-    private final UndoManager desfazerXml = new UndoManager();
-    private boolean xmlSujo, carregandoXml;
-    private int abaAnterior;
+    final TreeMap<Integer, Object[]> acoesMensagem = new TreeMap<>();
+    final JTabbedPane abas = new JTabbedPane();
+    final JTextArea xml = new JTextArea();
+    final UndoManager desfazerXml = new UndoManager();
+    boolean xmlSujo, carregandoXml;
+    int abaAnterior;
 
-    private final JTextArea mensagens = new JTextArea(5, 80);
-    private final JSplitPane divisaoMensagens;
-    private final JLabel stStatus = new JLabel(" "), stPosicao = new JLabel(" "), stZoom = new JLabel(), stVersao = new JLabel();
-    private final JComboBox<Compilador.Versao> versao = new JComboBox<>();
-    private final JComboBox<String> zoom = new JComboBox<>(new String[]{"Página inteira", "Largura", "50%", "75%", "100%", "125%", "150%", "200%"});
-    private final JToggleButton botaoPrevia = new JToggleButton("Prévia", Icones.de("pagina"));
-    private final JCheckBoxMenuItem compilarAoSalvar = new JCheckBoxMenuItem("Compilar ao salvar", PREFS.getBoolean("compilarAoSalvar", true));
-    private final Map<String, JToggleButton> ferramentas = new LinkedHashMap<>();
-    private final JButton botaoAprendiz = new JButton("Perguntar ao Aprendiz");
+    final JTextArea mensagens = new JTextArea(5, 80);
+    final JSplitPane divisaoMensagens;
+    final JLabel stStatus = new JLabel(" "), stPosicao = new JLabel(" "), stZoom = new JLabel(), stVersao = new JLabel();
+    final JComboBox<Compilador.Versao> versao = new JComboBox<>();
+    final JComboBox<String> zoom = new JComboBox<>(new String[]{"Página inteira", "Largura", "50%", "75%", "100%", "125%", "150%", "200%"});
+    final JToggleButton botaoPrevia = new JToggleButton("Prévia", Icones.de("pagina"));
+    final JCheckBoxMenuItem compilarAoSalvar = new JCheckBoxMenuItem("Compilar ao salvar", PREFS.getBoolean("compilarAoSalvar", true));
+    final Map<String, JToggleButton> ferramentas = new LinkedHashMap<>();
+    final JButton botaoAprendiz = new JButton("Perguntar ao Aprendiz");
     /** A última compilação (do menu ou do Aprendiz): para o Aprendiz explicar um erro. */
-    private record Compilacao(boolean ok, String versao, Path arquivo, List<String> mensagens) {}
-    private volatile Compilacao ultimaCompilacao;
-    private final JMenu menuRecentes = new JMenu("Abrir recente");
-    private final JMenu menuSecoes = new JMenu("Seções");
-    private final List<Action> acoesDeElemento = new ArrayList<>();
-    private Action acaoDesfazer, acaoRefazer;
-    private javax.swing.Timer limparStatus;
-    private final JPanel barraBusca = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 3));
-    private final JTextField campoBusca = new JTextField(22), campoTroca = new JTextField(16);
-    private final JCheckBox buscaMaiusculas = new JCheckBox("Maiúsc./minúsc.");
+    record Compilacao(boolean ok, String versao, Path arquivo, List<String> mensagens) {}
+    volatile Compilacao ultimaCompilacao;
+    final JMenu menuRecentes = new JMenu("Abrir recente");
+    final JMenu menuSecoes = new JMenu("Seções");
+    final List<Action> acoesDeElemento = new ArrayList<>();
+    Action acaoDesfazer, acaoRefazer;
+    javax.swing.Timer limparStatus;
+    final JPanel barraBusca = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 3));
+    final JTextField campoBusca = new JTextField(22), campoTroca = new JTextField(16);
+    final JCheckBox buscaMaiusculas = new JCheckBox("Maiúsc./minúsc.");
+
+    /** As ações que o Aprendiz pede pela Ponte Jano. */
+    final AcoesDaPonte acoesDaPonte = new AcoesDaPonte(this);
 
     public Janela() {
         super("JasperLivre");
@@ -206,7 +209,7 @@ public class Janela extends JFrame {
 
     // ------------------------------------------------------------------ construção da interface
 
-    private Action acao(String nome, String icone, KeyStroke tecla, String dica, Runnable r) {
+    Action acao(String nome, String icone, KeyStroke tecla, String dica, Runnable r) {
         Action a = new AbstractAction(nome, icone == null ? null : Icones.de(icone, 16)) {
             @Override public void actionPerformed(ActionEvent e) { r.run(); }
         };
@@ -216,30 +219,30 @@ public class Janela extends JFrame {
         return a;
     }
 
-    private static KeyStroke tecla(int codigo, int mod) { return KeyStroke.getKeyStroke(codigo, mod); }
+    static KeyStroke tecla(int codigo, int mod) { return KeyStroke.getKeyStroke(codigo, mod); }
 
-    private final Action aNovo = acao("Novo…", "novo", tecla(KeyEvent.VK_N, MENU), "Novo relatório a partir de um modelo (Ctrl+N)", this::novoComAssistente);
-    private final Action aAbrir = acao("Abrir…", "abrir", tecla(KeyEvent.VK_O, MENU), "Abrir um .jrxml (Ctrl+O)", this::abrir);
-    private final Action aSalvar = acao("Salvar", "salvar", tecla(KeyEvent.VK_S, MENU), "Salvar (Ctrl+S)", () -> salvar(false));
-    private final Action aSalvarComo = acao("Salvar como…", null, tecla(KeyEvent.VK_S, MENU | InputEvent.SHIFT_DOWN_MASK), null, () -> salvar(true));
-    private final Action aCompilar = acao("Compilar", "compilar", tecla(KeyEvent.VK_F9, 0), "Gerar o .jasper (F9)", this::compilar);
-    private final Action aAjuda = acao("Guia de uso", "ajuda", tecla(KeyEvent.VK_F1, 0), "Ajuda (F1)", () -> Ajuda.mostrar(this, null));
-    private final Action aCompilarTudo = acao("Compilar tudo (com sub-relatórios)", "compilartudo", tecla(KeyEvent.VK_F9, MENU),
+    final Action aNovo = acao("Novo…", "novo", tecla(KeyEvent.VK_N, MENU), "Novo relatório a partir de um modelo (Ctrl+N)", this::novoComAssistente);
+    final Action aAbrir = acao("Abrir…", "abrir", tecla(KeyEvent.VK_O, MENU), "Abrir um .jrxml (Ctrl+O)", this::abrir);
+    final Action aSalvar = acao("Salvar", "salvar", tecla(KeyEvent.VK_S, MENU), "Salvar (Ctrl+S)", () -> salvar(false));
+    final Action aSalvarComo = acao("Salvar como…", null, tecla(KeyEvent.VK_S, MENU | InputEvent.SHIFT_DOWN_MASK), null, () -> salvar(true));
+    final Action aCompilar = acao("Compilar", "compilar", tecla(KeyEvent.VK_F9, 0), "Gerar o .jasper (F9)", this::compilar);
+    final Action aAjuda = acao("Guia de uso", "ajuda", tecla(KeyEvent.VK_F1, 0), "Ajuda (F1)", () -> Ajuda.mostrar(this, null));
+    final Action aCompilarTudo = acao("Compilar tudo (com sub-relatórios)", "compilartudo", tecla(KeyEvent.VK_F9, MENU),
         "Compilar este relatório e todos os sub-relatórios que ele usa (Ctrl+F9)", this::compilarTudo);
-    private final Action aRecortar = acao("Recortar", "recortar", tecla(KeyEvent.VK_X, MENU), "Recortar (Ctrl+X)", () -> { if (copiar()) designer.excluirSelecionados(); });
-    private final Action aCopiar = acao("Copiar", "copiar", tecla(KeyEvent.VK_C, MENU), "Copiar (Ctrl+C) — dá para colar em outro relatório", this::copiar);
-    private final Action aColar = acao("Colar", "colar", tecla(KeyEvent.VK_V, MENU), "Colar (Ctrl+V)", this::colar);
-    private final Action aConferir = acao("Conferir fórmulas", "expressao", tecla(KeyEvent.VK_F8, 0),
+    final Action aRecortar = acao("Recortar", "recortar", tecla(KeyEvent.VK_X, MENU), "Recortar (Ctrl+X)", () -> { if (copiar()) designer.excluirSelecionados(); });
+    final Action aCopiar = acao("Copiar", "copiar", tecla(KeyEvent.VK_C, MENU), "Copiar (Ctrl+C) — dá para colar em outro relatório", this::copiar);
+    final Action aColar = acao("Colar", "colar", tecla(KeyEvent.VK_V, MENU), "Colar (Ctrl+V)", this::colar);
+    final Action aConferir = acao("Conferir fórmulas", "expressao", tecla(KeyEvent.VK_F8, 0),
         "Conferir todas as expressões do relatório: erros de tipo, campos que não existem e armadilhas (F8)", this::conferirRelatorio);
-    private final Action aPreviaReal = acao("Prévia real (PDF)…", "pagina", tecla(KeyEvent.VK_F6, 0),
+    final Action aPreviaReal = acao("Prévia real (PDF)…", "pagina", tecla(KeyEvent.VK_F6, 0),
         "Gerar o relatório com o JasperReports, com dados de exemplo ou de um CSV, sem banco (F6)", this::previaReal);
-    private final Action aComparar = acao("Comparar com…", "buscar", null,
+    final Action aComparar = acao("Comparar com…", "buscar", null,
         "Comparar este relatório com outra versão (.jrxml ou .jasper) e ver o que mudou", this::comparar);
-    private DialogoPrevia dialogoPrevia;
-    private final Action aRecuperar = acao("Recuperar .jrxml de um .jasper…", "jasper", null,
+    DialogoPrevia dialogoPrevia;
+    final Action aRecuperar = acao("Recuperar .jrxml de um .jasper…", "jasper", null,
         "Abre um relatório que só existe compilado (.jasper)", this::recuperarEscolhendo);
 
-    private JToolBar criarBarra() {
+    JToolBar criarBarra() {
         acaoDesfazer = acao("Desfazer", "desfazer", tecla(KeyEvent.VK_Z, MENU), "Desfazer (Ctrl+Z)", this::desfazer);
         acaoRefazer = acao("Refazer", "refazer", tecla(KeyEvent.VK_Y, MENU), "Refazer (Ctrl+Y)", this::refazer);
         JToolBar tb = new JToolBar();
@@ -308,7 +311,7 @@ public class Janela extends JFrame {
         return tb;
     }
 
-    private static JButton botao(Action a) {
+    static JButton botao(Action a) {
         JButton b = new JButton(a);
         b.setHideActionText(true);
         b.setFocusable(false);
@@ -316,7 +319,7 @@ public class Janela extends JFrame {
         return b;
     }
 
-    private JMenuBar criarMenus() {
+    JMenuBar criarMenus() {
         JMenuBar mb = new JMenuBar();
 
         JMenu arq = new JMenu("Arquivo");
@@ -430,11 +433,11 @@ public class Janela extends JFrame {
         return mb;
     }
 
-    private JMenuItem item(String nome, String icone, KeyStroke tecla, Runnable r) {
+    JMenuItem item(String nome, String icone, KeyStroke tecla, Runnable r) {
         return new JMenuItem(acao(nome, icone, tecla, null, r));
     }
 
-    private void montarMenuSecoes() {
+    void montarMenuSecoes() {
         menuSecoes.removeAll();
         for (String[] s : Relatorio.SECOES) {
             if (s[0].equals("detail")) continue;
@@ -453,7 +456,7 @@ public class Janela extends JFrame {
         }
     }
 
-    private JPanel criarStatus() {
+    JPanel criarStatus() {
         JPanel p = new JPanel(new BorderLayout(12, 0));
         p.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, Tema.linha()), new EmptyBorder(3, 8, 3, 8)));
         JPanel dir = new JPanel(new FlowLayout(FlowLayout.RIGHT, 16, 0));
@@ -471,14 +474,14 @@ public class Janela extends JFrame {
         return p;
     }
 
-    private final JProgressBar progresso = new JProgressBar();
-    private int tarefas;
+    final JProgressBar progresso = new JProgressBar();
+    int tarefas;
 
     /**
      * Mostra que uma tarefa demorada está em andamento (0.15): a barra da linha de status gira e o texto fica
      * até ela terminar. Devolve o que se chama no fim (uma vez só; pode ser chamado de qualquer thread).
      */
-    private Runnable ocupado(String texto) {
+    Runnable ocupado(String texto) {
         Runnable ligar = () -> {
             tarefas++;
             if (limparStatus != null) limparStatus.stop();
@@ -500,7 +503,7 @@ public class Janela extends JFrame {
         };
     }
 
-    private void arrastarESoltar() {
+    void arrastarESoltar() {
         setTransferHandler(new TransferHandler() {
             @Override public boolean canImport(TransferSupport s) { return s.isDataFlavorSupported(DataFlavor.javaFileListFlavor); }
             @Override @SuppressWarnings("unchecked") public boolean importData(TransferSupport s) {
@@ -519,7 +522,7 @@ public class Janela extends JFrame {
      * Abre o conteúdo numa aba nova (ou no lugar do "Novo relatório" vazio e sem alterações, se for a aba atual)
      * e passa a editá-lo.
      */
-    private void carregar(String conteudo, Path origem) throws Exception {
+    void carregar(String conteudo, Path origem) throws Exception {
         Relatorio novo = new Relatorio(conteudo);
         novo.definirPasta(origem == null ? null : origem.getParent());
         if (atual != null && !aplicarXmlPendente()) throw new IllegalStateException("O XML da aba atual tem um erro: corrija ou desfaça antes.");
@@ -551,7 +554,7 @@ public class Janela extends JFrame {
     }
 
     /** Passa a editar o relatório de uma aba: designer, painéis, XML e versão escolhida. */
-    private void ativar(Documento d) {
+    void ativar(Documento d) {
         if (d == atual) return;
         if (atual != null) {
             if (!aplicarXmlPendente()) { trocandoDocumento = true; abasDocumentos.setSelectedIndex(documentos.indexOf(atual)); trocandoDocumento = false; return; }
@@ -591,7 +594,7 @@ public class Janela extends JFrame {
     }
 
     /** Cabeçalho da aba: nome do arquivo (• quando alterado) e o × para fechar. */
-    private JComponent cabecalhoDaAba(Documento d) {
+    JComponent cabecalhoDaAba(Documento d) {
         JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
         p.setOpaque(false);
         JLabel nome = new JLabel();
@@ -616,7 +619,7 @@ public class Janela extends JFrame {
         return p;
     }
 
-    private void atualizarAba(Documento d) {
+    void atualizarAba(Documento d) {
         int i = documentos.indexOf(d);
         if (i < 0 || i >= abasDocumentos.getTabCount()) return;
         Component c = abasDocumentos.getTabComponentAt(i);
@@ -628,7 +631,7 @@ public class Janela extends JFrame {
     }
 
     /** Fecha a aba (perguntando se há alterações). A última aba fechada vira um relatório novo. */
-    private void fecharDocumento(Documento d) {
+    void fecharDocumento(Documento d) {
         if (d != atual) ativar(d);
         if (atual != d || !confirmarDescarte()) return;
         int i = documentos.indexOf(d);
@@ -641,24 +644,24 @@ public class Janela extends JFrame {
         else ativar(documentos.get(Math.min(i, documentos.size() - 1)));
     }
 
-    private Documento documentoDe(Path p) {
+    Documento documentoDe(Path p) {
         for (Documento d : documentos) if (d.arquivo != null && d.arquivo.equals(p.toAbsolutePath())) return d;
         return null;
     }
 
-    private void trocarDocumento(int delta) {
+    void trocarDocumento(int delta) {
         if (documentos.size() < 2) return;
         int i = (documentos.indexOf(atual) + delta + documentos.size()) % documentos.size();
         ativar(documentos.get(i));
     }
 
-    private void novo() {
+    void novo() {
         try { carregar(Relatorio.modeloNovo(), null); status("Novo relatório (A4, retrato)."); }
         catch (Exception e) { throw new IllegalStateException(e); }
     }
 
     /** Assistente: lista, lista com grupos, etiquetas, ficha, em branco ou um modelo guardado. */
-    private void novoComAssistente() {
+    void novoComAssistente() {
         String xml = DialogoNovo.mostrar(this);
         if (xml == null) return;
         try { carregar(xml, null); rel.alterado(); status("Relatório novo criado. Salve (Ctrl+S) para escolher o nome do arquivo."); }
@@ -666,7 +669,7 @@ public class Janela extends JFrame {
     }
 
     /** Guarda o relatório atual como modelo (aparece no assistente de relatório novo). */
-    private void salvarComoModelo() {
+    void salvarComoModelo() {
         if (rel == null || !aplicarXmlPendente()) return;
         String n = JOptionPane.showInputDialog(this, "Nome do modelo (aparece em Arquivo → Novo…):", arquivo == null ? rel.nome() : arquivo.getFileName().toString().replaceAll("(?i)\\.jrxml$", ""));
         if (n == null || n.isBlank()) return;
@@ -676,7 +679,7 @@ public class Janela extends JFrame {
         } catch (Exception e) { erro("Não foi possível guardar o modelo", e); }
     }
 
-    private void abrir() {
+    void abrir() {
         JFileChooser fc = new JFileChooser(PREFS.get("pasta", System.getProperty("user.home")));
         fc.addChoosableFileFilter(new FileNameExtensionFilter("Relatórios compilados (*.jasper) — recupera o .jrxml", "jasper"));
         fc.setFileFilter(new FileNameExtensionFilter("Relatórios JasperReports (*.jrxml, *.jasper)", "jrxml", "jasper"));
@@ -701,7 +704,7 @@ public class Janela extends JFrame {
         }
     }
 
-    private boolean salvar(boolean comoNovo) {
+    boolean salvar(boolean comoNovo) {
         if (!aplicarXmlPendente()) return false;
         if (arquivo == null || comoNovo) {
             JFileChooser fc = new JFileChooser(PREFS.get("pasta", System.getProperty("user.home")));
@@ -736,14 +739,14 @@ public class Janela extends JFrame {
         }
     }
 
-    private boolean confirmarDescarte() {
+    boolean confirmarDescarte() {
         if (rel == null || (!rel.isModificado() && !xmlSujo)) return true;
         int r = JOptionPane.showConfirmDialog(this, "Há alterações não salvas em " + nomeArquivo() + ". Deseja salvar?",
             "Alterações não salvas", JOptionPane.YES_NO_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE);
         return r == JOptionPane.NO_OPTION || (r == JOptionPane.YES_OPTION && salvar(false));
     }
 
-    private void sair() {
+    void sair() {
         for (Documento d : new ArrayList<>(documentos)) {
             if (!d.rel.isModificado() && !(d == atual && xmlSujo)) continue;
             ativar(d);
@@ -760,7 +763,7 @@ public class Janela extends JFrame {
      * Abre o .jrxml de um sub-relatório numa janela nova. Procura, na pasta do relatório atual,
      * o arquivo com o mesmo nome do .jasper da expressão; se não achar, pergunta onde ele está.
      */
-    private void abrirSubrelatorio(org.w3c.dom.Element el) {
+    void abrirSubrelatorio(org.w3c.dom.Element el) {
         String arq = Relatorio.arquivoSubrelatorio(el);
         Path pasta = arquivo != null ? arquivo.getParent() : Paths.get(PREFS.get("pasta", System.getProperty("user.home")));
         String base = arq == null ? null : arq.replaceAll("(?i)\\.(jasper|jrxml)$", "");
@@ -797,13 +800,13 @@ public class Janela extends JFrame {
         status("Sub-relatório aberto numa aba: " + achado.getFileName() + ". Salve lá e compile tudo (Ctrl+F9) daqui.");
     }
 
-    private String nomeArquivo() { return arquivo == null ? "Novo relatório" : arquivo.getFileName().toString(); }
+    String nomeArquivo() { return arquivo == null ? "Novo relatório" : arquivo.getFileName().toString(); }
 
-    private void atualizarTitulo() {
+    void atualizarTitulo() {
         setTitle((rel != null && rel.isModificado() ? "• " : "") + nomeArquivo() + " — JasperLivre");
     }
 
-    private void atualizarAcoes() {
+    void atualizarAcoes() {
         boolean naXml = abas.getSelectedIndex() == 1;
         acaoDesfazer.setEnabled(naXml ? desfazerXml.canUndo() || rel.podeDesfazer() : rel != null && rel.podeDesfazer());
         acaoRefazer.setEnabled(naXml ? desfazerXml.canRedo() : rel != null && rel.podeRefazer());
@@ -817,7 +820,7 @@ public class Janela extends JFrame {
         }
     }
 
-    private void lembrarRecente(Path p) {
+    void lembrarRecente(Path p) {
         List<String> l = new ArrayList<>(Arrays.asList(PREFS.get("recentes", "").split("\n")));
         l.removeIf(s -> s.isBlank() || s.equals(p.toString()));
         l.add(0, p.toString());
@@ -826,7 +829,7 @@ public class Janela extends JFrame {
         montarRecentes();
     }
 
-    private void montarRecentes() {
+    void montarRecentes() {
         menuRecentes.removeAll();
         for (String s : PREFS.get("recentes", "").split("\n")) {
             if (s.isBlank()) continue;
@@ -840,7 +843,7 @@ public class Janela extends JFrame {
 
     // ------------------------------------------------------------------ abas Designer / XML
 
-    private void trocarAba() {
+    void trocarAba() {
         int nova = abas.getSelectedIndex();
         if (abaAnterior == 1 && nova == 0 && !aplicarXmlPendente()) { abas.setSelectedIndex(1); return; }
         if (nova == 1) mostrarXml();
@@ -848,7 +851,7 @@ public class Janela extends JFrame {
         atualizarAcoes();
     }
 
-    private void mostrarXml() {
+    void mostrarXml() {
         carregandoXml = true;
         int pos = xml.getCaretPosition();
         String texto;
@@ -866,7 +869,7 @@ public class Janela extends JFrame {
     }
 
     /** Aplica o texto da aba XML no relatório. Retorna false se o XML for inválido. */
-    private boolean aplicarXmlPendente() {
+    boolean aplicarXmlPendente() {
         if (!xmlSujo) return true;
         try {
             rel.substituir(xml.getText());
@@ -879,13 +882,13 @@ public class Janela extends JFrame {
         }
     }
 
-    private void desfazer() {
+    void desfazer() {
         if (abas.getSelectedIndex() == 1 && desfazerXml.canUndo()) desfazerXml.undo();
         else if (rel.podeDesfazer()) { rel.desfazer(); if (abas.getSelectedIndex() == 1) mostrarXml(); }
         atualizarAcoes();
     }
 
-    private void refazer() {
+    void refazer() {
         if (abas.getSelectedIndex() == 1 && desfazerXml.canRedo()) desfazerXml.redo();
         else if (rel.podeRefazer()) { rel.refazer(); if (abas.getSelectedIndex() == 1) mostrarXml(); }
         atualizarAcoes();
@@ -896,7 +899,7 @@ public class Janela extends JFrame {
     // ------------------------------------------------------------------ paleta, alinhar, área de transferência, tema
 
     /** Paleta vertical com as ferramentas de criação (à esquerda da folha). */
-    private JComponent criarPaleta() {
+    JComponent criarPaleta() {
         JToolBar p = new JToolBar(JToolBar.VERTICAL);
         p.setFloatable(false);
         p.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 0, 1, Tema.linha()), new EmptyBorder(4, 3, 4, 3)));
@@ -924,7 +927,7 @@ public class Janela extends JFrame {
     }
 
     /** Menu de alinhar, igualar e distribuir (barra de ferramentas e menu Formatar). */
-    private JPopupMenu menuAlinhar() {
+    JPopupMenu menuAlinhar() {
         JPopupMenu m = new JPopupMenu();
         Object[][] itens = {
             {"Alinhar à esquerda", "esquerda", "al-esquerda", KeyEvent.VK_LEFT}, {"Centralizar na horizontal", "centro", "al-centro", null},
@@ -947,7 +950,7 @@ public class Janela extends JFrame {
     }
 
     /** Copia os elementos selecionados (como texto: dá para colar em outra janela/relatório). */
-    private boolean copiar() {
+    boolean copiar() {
         if (abas.getSelectedIndex() != 0) return false;
         String t = designer.copiar();
         if (t == null) return false;
@@ -956,7 +959,7 @@ public class Janela extends JFrame {
         return true;
     }
 
-    private void colar() {
+    void colar() {
         if (abas.getSelectedIndex() != 0) return;
         try {
             String t = (String) Toolkit.getDefaultToolkit().getSystemClipboard().getData(DataFlavor.stringFlavor);
@@ -968,7 +971,7 @@ public class Janela extends JFrame {
         }
     }
 
-    private void trocarTema(String tema) {
+    void trocarTema(String tema) {
         Tema.aplicar(tema, true);
         designer.repaint();
         propriedades.atualizar();
@@ -979,7 +982,7 @@ public class Janela extends JFrame {
 
     // ------------------------------------------------------------------ recuperar .jrxml de .jasper
 
-    private void recuperarEscolhendo() {
+    void recuperarEscolhendo() {
         JFileChooser fc = new JFileChooser(PREFS.get("pasta", System.getProperty("user.home")));
         fc.setDialogTitle("Relatório compilado (.jasper) a recuperar");
         fc.setFileFilter(new FileNameExtensionFilter("Relatórios compilados (*.jasper)", "jasper"));
@@ -987,7 +990,7 @@ public class Janela extends JFrame {
     }
 
     /** Gera o .jrxml a partir do .jasper (ao lado dele) e abre. Descobre sozinho a versão que o compilou. */
-    private void recuperar(Path jasper) {
+    void recuperar(Path jasper) {
         Path base = jasper.toAbsolutePath();
         String nome = base.getFileName().toString().replaceAll("(?i)\\.jasper$", "");
         Path destino = base.resolveSibling(nome + ".jrxml");
@@ -1027,7 +1030,7 @@ public class Janela extends JFrame {
     // ------------------------------------------------------------------ compilar tudo
 
     /** Compila o relatório e, em seguida, todos os sub-relatórios que ele usa (e os deles), na mesma versão. */
-    private void compilarTudo() {
+    void compilarTudo() {
         if (arquivo == null || rel.isModificado() || xmlSujo) {
             boolean antes = compilarAoSalvar.isSelected();
             compilarAoSalvar.setSelected(false);
@@ -1079,7 +1082,7 @@ public class Janela extends JFrame {
 
     // ------------------------------------------------------------------ busca na aba XML
 
-    private JComponent criarBusca() {
+    JComponent criarBusca() {
         barraBusca.setVisible(false);
         barraBusca.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Tema.linha()));
         JButton prox = new JButton("Próximo"), ant = new JButton("Anterior"), trocar = new JButton("Substituir todos"), fechar = new JButton("✕");
@@ -1100,7 +1103,7 @@ public class Janela extends JFrame {
         return barraBusca;
     }
 
-    private void mostrarBusca() {
+    void mostrarBusca() {
         if (abas.getSelectedIndex() != 1) abas.setSelectedIndex(1);
         barraBusca.setVisible(true);
         if (xml.getSelectedText() != null && !xml.getSelectedText().contains("\n")) campoBusca.setText(xml.getSelectedText());
@@ -1109,7 +1112,7 @@ public class Janela extends JFrame {
         barraBusca.revalidate();
     }
 
-    private void buscar(boolean frente) {
+    void buscar(boolean frente) {
         String t = campoBusca.getText();
         if (t.isEmpty()) return;
         String doc = xml.getText(), alvo = t;
@@ -1133,7 +1136,7 @@ public class Janela extends JFrame {
         status(total + " ocorrência(s) de \"" + t + "\".");
     }
 
-    private void substituirTodos() {
+    void substituirTodos() {
         String t = campoBusca.getText(), novo = campoTroca.getText();
         if (t.isEmpty()) return;
         String doc = xml.getText();
@@ -1145,7 +1148,7 @@ public class Janela extends JFrame {
         status("Substituído" + (t.length() != novo.length() ? " (" + Math.abs(n) + " ocorrência(s))" : "") + ". Ctrl+Z desfaz.");
     }
 
-    private void definirZoom(double z) {
+    void definirZoom(double z) {
         designer.setZoom(z);
         String s = Math.round(designer.zoom() * 100) + "%";
         stZoom.setText("Zoom " + s);
@@ -1153,7 +1156,7 @@ public class Janela extends JFrame {
     }
 
     /** Zoom para caber a página inteira (ou só a largura) na área visível. */
-    private void ajustarZoom(boolean inteira) {
+    void ajustarZoom(boolean inteira) {
         if (rel == null) return;
         Container vp = designer.getParent();
         if (vp == null || vp.getWidth() == 0) return;
@@ -1163,7 +1166,7 @@ public class Janela extends JFrame {
         definirZoom(Math.max(0.25, inteira ? Math.min(zl, za) : zl));
     }
 
-    private void alternarPrevia(boolean previa) {
+    void alternarPrevia(boolean previa) {
         if (abas.getSelectedIndex() != 0) abas.setSelectedIndex(0);
         designer.setPrevia(previa);
         botaoPrevia.setSelected(previa);
@@ -1172,7 +1175,7 @@ public class Janela extends JFrame {
         if (previa) SwingUtilities.invokeLater(() -> ajustarZoom(true));
     }
 
-    private void configurarPagina() {
+    void configurarPagina() {
         if (rel.soXml() != null) {
             JOptionPane.showMessageDialog(this, "Este relatório está no formato do JasperReports 7 e só pode ser editado pela aba XML: mude o papel e as margens por lá.",
                 "Configurar página", JOptionPane.INFORMATION_MESSAGE);
@@ -1183,7 +1186,7 @@ public class Janela extends JFrame {
 
     // ------------------------------------------------------------------ compilação
 
-    private void carregarVersoes() {
+    void carregarVersoes() {
         Object atual = versao.getSelectedItem();
         versao.removeAllItems();
         List<Compilador.Versao> vs = Compilador.versoes();
@@ -1197,7 +1200,7 @@ public class Janela extends JFrame {
         }
     }
 
-    private void selecionarVersaoDeclarada(String declarada) {
+    void selecionarVersaoDeclarada(String declarada) {
         if (declarada == null) return;
         for (int i = 0; i < versao.getItemCount(); i++)
             if (versao.getItemAt(i).nome.equals(declarada)) {
@@ -1209,7 +1212,7 @@ public class Janela extends JFrame {
             + "Importe essa versão em Compilar → Gerenciar versões para compilar com segurança.");
     }
 
-    private void compilar() {
+    void compilar() {
         if (arquivo == null || rel.isModificado() || xmlSujo) {
             boolean antes = compilarAoSalvar.isSelected();
             compilarAoSalvar.setSelected(true);
@@ -1217,7 +1220,7 @@ public class Janela extends JFrame {
         } else compilarArquivo();
     }
 
-    private void compilarArquivo() {
+    void compilarArquivo() {
         Compilador.Versao v = (Compilador.Versao) versao.getSelectedItem();
         if (v == null) { log("Nenhuma versão do JasperReports instalada."); return; }
         Path destino = Paths.get(arquivo.toString().replaceAll("(?i)\\.jrxml$", "") + ".jasper");
@@ -1269,7 +1272,7 @@ public class Janela extends JFrame {
     }
 
     /** Sem o Aprendiz: explica o que é e oferece instalar (o editor baixa o instalador oficial e o abre) ou a página. */
-    private void oferecerAprendiz(boolean primeiraVez) {
+    void oferecerAprendiz(boolean primeiraVez) {
         List<String> opcoes = new ArrayList<>();
         if (InstalarAprendiz.suportado()) opcoes.add("Instalar o Aprendiz");
         opcoes.add("Abrir a página para baixar");
@@ -1295,7 +1298,7 @@ public class Janela extends JFrame {
         }
     }
 
-    private void instalarAprendiz() {
+    void instalarAprendiz() {
         botaoAprendiz.setEnabled(false);
         Runnable trabalho = ocupado("Instalando o Aprendiz…");
         new Thread(() -> {
@@ -1322,7 +1325,7 @@ public class Janela extends JFrame {
     }
 
     /** Botão e menu "Perguntar ao Aprendiz": abre o Aprendiz ou, se ele não estiver instalado, explica e oferece o download. */
-    private void perguntarAoAprendiz() {
+    void perguntarAoAprendiz() {
         if (!Ponte.aprendizInstalado()) {
             oferecerAprendiz(false);
             return;
@@ -1338,397 +1341,31 @@ public class Janela extends JFrame {
         }, "abrir-aprendiz").start();
     }
 
-    /** Executa uma ação pedida pelo Aprendiz. Chamada pela thread da ponte, fora da thread da interface. */
+    /** Executa uma ação pedida pelo Aprendiz (ver {@link AcoesDaPonte}). Chamada pela thread da ponte. */
     Ponte.Resposta executarPonte(String acao, Map<String, Object> p, boolean confirmado) {
-        return switch (acao) {
-            case "criar_relatorio" -> naTela(() -> ponteCriar(p));
-            case "mudar_orientacao" -> naTela(() -> ponteOrientacao(p));
-            case "compilar" -> ponteCompilar();
-            case "descrever_relatorio" -> naTela(this::ponteDescrever);
-            case "adicionar_campo" -> naTela(() -> rel == null ? ponteAdicionarCampo(p) : rel.emUmPasso(() -> ponteAdicionarCampo(p)));
-            case "remover_campo" -> naTela(() -> rel == null ? ponteRemoverCampo(p) : rel.emUmPasso(() -> ponteRemoverCampo(p)));
-            case "definir_consulta" -> naTela(() -> rel == null ? ponteDefinirConsulta(p) : rel.emUmPasso(() -> ponteDefinirConsulta(p)));
-            case "explicar_compilacao" -> ponteExplicarCompilacao();
-            default -> Ponte.Resposta.erro(400, "acao_desconhecida", "Ação não declarada.", null, null);
-        };
+        return acoesDaPonte.executar(acao, p, confirmado);
     }
 
-    /** Roda na thread da interface, com a janela na frente, e devolve o resultado para a ponte. */
-    private Ponte.Resposta naTela(java.util.function.Supplier<Ponte.Resposta> s) {
-        Ponte.Resposta[] r = new Ponte.Resposta[1];
-        try {
-            SwingUtilities.invokeAndWait(() -> { toFront(); r[0] = s.get(); });
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return Ponte.Resposta.erro(500, "falha_execucao", "O JasperLivre foi interrompido.", null, null);
-        } catch (java.lang.reflect.InvocationTargetException e) {
-            return Ponte.Resposta.erro(500, "falha_execucao", "Erro no JasperLivre: " + e.getCause().getMessage(), null, null);
-        }
-        return r[0];
-    }
-
-    private static String textoDe(Map<String, Object> p, String chave) {
-        Object v = p.get(chave);
-        return v == null ? "" : v.toString().trim();
-    }
-
-    private Ponte.Resposta ponteCriar(Map<String, Object> p) {
-        String titulo = textoDe(p, "titulo");
-        List<String> nomes = Ponte.camposDaFrase(textoDe(p, "campos"));
-        if (titulo.isEmpty()) return Ponte.Resposta.erro(400, "parametro_ausente", "Falta o título.", "titulo", null);
-        if (nomes.isEmpty()) return Ponte.Resposta.erro(400, "parametro_ausente", "Faltam os campos.", "campos", null);
-        String modelo = switch (textoDe(p, "modelo")) {
-            case "grupos" -> Modelos.GRUPO;
-            case "etiquetas" -> Modelos.ETIQUETAS;
-            case "ficha" -> Modelos.FICHA;
-            case "branco" -> Modelos.BRANCO;
-            default -> Modelos.LISTA;
-        };
-        Modelos.Opcoes o = new Modelos.Opcoes();
-        o.modelo = modelo;
-        o.titulo = titulo;
-        o.nome = Ponte.nomeDoRelatorio(titulo);
-        o.paisagem = "paisagem".equals(textoDe(p, "orientacao"));
-        boolean comTotais = modelo.equals(Modelos.LISTA) || modelo.equals(Modelos.GRUPO);
-        for (String n : nomes) {
-            String classe = Modelos.tipoProvavel(n);
-            o.campos.add(new Modelos.Campo(n, classe, Modelos.rotulo(n), comTotais && classe.endsWith("BigDecimal")));
-        }
-        if (modelo.equals(Modelos.GRUPO)) {
-            String pedido = Ponte.camposDaFrase(textoDe(p, "agrupar")).stream().findFirst().orElse("");
-            o.agrupar = nomes.stream().filter(n -> n.equalsIgnoreCase(pedido)).findFirst().orElse(null);
-            if (o.agrupar == null) {
-                return Ponte.Resposta.erro(409, "ambiguo", pedido.isEmpty() ? "Separar os grupos por qual campo?"
-                    : "O campo \"" + pedido + "\" não está na lista. Separar os grupos por qual?", "agrupar", nomes);
-            }
-        }
-        try {
-            carregar(Modelos.gerar(o), null);
-            rel.alterado();
-        } catch (Exception e) {
-            return Ponte.Resposta.erro(500, "falha_execucao", "Não consegui montar o relatório: " + e.getMessage(), null, null);
-        }
-        String nomeModelo = Arrays.stream(Modelos.TIPOS).filter(t -> t[0].equals(modelo)).map(t -> t[1].toLowerCase(Locale.ROOT)).findFirst().orElse(modelo);
-        StringBuilder campos = new StringBuilder();
-        for (Modelos.Campo c : o.campos) {
-            String tipo = Arrays.stream(Modelos.TIPOS_CAMPO).filter(t -> t[1].equals(c.classe)).map(t -> t[0].toLowerCase(Locale.ROOT)).findFirst().orElse(c.classe);
-            campos.append("\n- ").append(c.nome).append(" (").append(tipo).append(c.total ? ", com total" : "").append(")");
-        }
-        status("Relatório criado pelo Aprendiz: " + o.nome);
-        return Ponte.Resposta.ok("Criei o relatório **" + titulo + "** (" + nomeModelo + ", " + (o.paisagem ? "paisagem" : "retrato")
-            + (o.agrupar != null ? ", agrupado por " + o.agrupar : "") + ") numa aba nova do JasperLivre, com os campos:" + campos
-            + "\nOs tipos foram deduzidos pelo nome; ajuste no painel Dados, se precisar. Para gerar o .jasper, peça: compila o relatório.",
-            Map.of("nome", o.nome, "modelo", modelo, "campos", nomes));
-    }
-
-    /** Nome de campo citado pelo usuário → o campo do relatório (sem diferença de maiúsculas, acentos e espaços). */
-    private Element campoCitado(String dito) {
-        List<String> nomes = Ponte.camposDaFrase(dito);
-        if (nomes.isEmpty()) return null;
-        for (Element c : rel.campos()) if (c.getAttribute("name").equalsIgnoreCase(nomes.get(0))) return c;
-        return null;
-    }
-
-    private List<String> nomesDosCampos() {
-        List<String> r = new ArrayList<>();
-        for (Element c : rel.campos()) r.add(c.getAttribute("name"));
-        return r;
-    }
-
-    /** Cria o campo e uma coluna: o valor no Detalhe e o título no Cabeçalho da coluna, à direita das que já existem. */
-    private Ponte.Resposta ponteAdicionarCampo(Map<String, Object> p) {
-        if (rel == null) return Ponte.Resposta.erro(400, "falha_execucao", "Nenhum relatório aberto. Peça antes: cria um relatório novo.", null, null);
-        if (rel.soXml() != null) return Ponte.Resposta.erro(400, "falha_execucao", "Relatório no formato do JasperReports 7 que só a aba XML edita: adicione o campo pelo painel Dados.", null, null);
-        List<String> nomes = Ponte.camposDaFrase(textoDe(p, "nome"));
-        if (nomes.isEmpty()) return Ponte.Resposta.erro(400, "parametro_ausente", "Falta o nome do campo.", "nome", null);
-        String nome = nomes.get(0);
-        if (rel.existe("field", nome) || campoCitado(nome) != null)
-            return Ponte.Resposta.erro(400, "parametro_invalido", "O relatório já tem o campo " + nome + ".", "nome", null);
-        String tipo = textoDe(p, "tipo");
-        String classe = Modelos.tipoProvavel(nome);
-        for (String[] t : Modelos.TIPOS_CAMPO) if (t[0].equalsIgnoreCase(tipo)) classe = t[1];
-        rel.novoDado("field", nome, classe, null);
-        String onde = "";
-        Element detalhe = rel.bandaDaSecao("detail");
-        if (detalhe != null) {
-            int x = 0;
-            for (Element e : Relatorio.elementos(detalhe)) {
-                Element re = Relatorio.reportElement(e);
-                x = Math.max(x, Integer.parseInt(re.getAttribute("x").isEmpty() ? "0" : re.getAttribute("x"))
-                    + Integer.parseInt(re.getAttribute("width").isEmpty() ? "0" : re.getAttribute("width")));
-            }
-            int largura = 100, util = rel.larguraPagina() - rel.margem("left") - rel.margem("right");
-            int altura = Math.max(16, Math.min(20, Relatorio.altura(detalhe)));
-            boolean numero = classe.endsWith("BigDecimal") || classe.endsWith("Integer") || classe.endsWith("Long") || classe.endsWith("Double");
-            String padrao = classe.endsWith("BigDecimal") || classe.endsWith("Double") ? "#,##0.00"
-                : classe.endsWith("Timestamp") ? "dd/MM/yyyy HH:mm" : classe.endsWith("Date") ? "dd/MM/yyyy" : "";
-            // a coluna nova copia o estilo da primeira coluna (fonte, bordas, altura): só muda texto, posição e formato
-            Element valor = colunaModelo(detalhe, "textField");
-            if (valor != null) valor = rel.duplicar(valor);
-            else valor = rel.novoElemento(detalhe, "textField", x, 0, largura, altura, "$F{" + nome + "}");
-            posicionarCopia(valor, x, largura, numero);
-            rel.definirConteudo(valor, "$F{" + nome + "}");
-            if (padrao.isEmpty()) valor.removeAttribute("pattern"); else valor.setAttribute("pattern", padrao);
-            Element cabecalho = rel.bandaDaSecao("columnHeader");
-            if (cabecalho != null) {
-                Element titulo = colunaModelo(cabecalho, "staticText");
-                if (titulo != null) titulo = rel.duplicar(titulo);
-                else titulo = rel.novoElemento(cabecalho, "staticText", x, 0, largura, Math.max(16, Math.min(20, Relatorio.altura(cabecalho))), Modelos.rotulo(nome));
-                posicionarCopia(titulo, x, largura, numero);
-                rel.definirConteudo(titulo, Modelos.rotulo(nome));
-            }
-            boolean apertou = x + largura > util && encaixarColunas(util, x + largura);
-            onde = " e uma coluna" + (cabecalho != null ? " (título no Cabeçalho da coluna, valor no Detalhe)" : " no Detalhe")
-                + (apertou ? ". Para caber na página, estreitei as colunas na mesma proporção; se ficarem apertadas, peça: põe o relatório em paisagem" : "");
-        }
-        rel.alterado();
-        designer.repaint();
-        status("Campo " + nome + " adicionado pelo Aprendiz.");
-        return Ponte.Resposta.ok("Adicionei o campo **" + nome + "** (" + tipoCurto(classe) + ")" + onde + ". Ctrl+Z desfaz.",
-            Map.of("nome", nome, "classe", classe));
-    }
-
-    /** A coluna mais à esquerda daquele tipo na faixa: o modelo de estilo da coluna nova (null se não houver). */
-    private static Element colunaModelo(Element banda, String tag) {
-        Element melhor = null;
-        int menor = Integer.MAX_VALUE;
-        for (Element e : Relatorio.elementos(banda)) {
-            if (!tag.equals(e.getTagName())) continue;
-            String x = Relatorio.reportElement(e).getAttribute("x");
-            int v = x.isEmpty() ? 0 : Integer.parseInt(x);
-            if (v < menor) { menor = v; melhor = e; }
-        }
-        return melhor;
-    }
-
-    /** Põe a cópia na posição da coluna nova (o duplicar desloca 10 pt) e alinha números à direita. */
-    private void posicionarCopia(Element el, int x, int largura, boolean numero) {
-        Element re = Relatorio.reportElement(el);
-        String y = re.getAttribute("y");
-        re.setAttribute("x", String.valueOf(x));
-        re.setAttribute("y", String.valueOf(Math.max(0, (y.isEmpty() ? 10 : Integer.parseInt(y)) - 10)));
-        re.setAttribute("width", String.valueOf(largura));
-        rel.textElement(el, true).setAttribute("textAlignment", numero ? "Right" : "Left");
-    }
-
-    /**
-     * Estreita na mesma proporção as colunas das faixas de tabela (cabeçalho da coluna, detalhe, rodapé da coluna e
-     * resumo) para caberem na largura útil. Título, cabeçalho e rodapé da página não mudam.
-     */
-    private boolean encaixarColunas(int util, int direita) {
-        double f = (double) util / direita;
-        boolean mudou = false;
-        for (String secao : new String[]{"columnHeader", "detail", "columnFooter", "summary"}) {
-            Element banda = rel.bandaDaSecao(secao);
-            if (banda == null) continue;
-            for (Element e : Relatorio.elementos(banda)) {
-                Element re = Relatorio.reportElement(e);
-                int x = re.getAttribute("x").isEmpty() ? 0 : Integer.parseInt(re.getAttribute("x"));
-                int w = re.getAttribute("width").isEmpty() ? 0 : Integer.parseInt(re.getAttribute("width"));
-                re.setAttribute("x", String.valueOf((int) Math.floor(x * f)));
-                re.setAttribute("width", String.valueOf(Math.max(10, (int) Math.floor(w * f))));
-                mudou = true;
-            }
-        }
-        return mudou;
-    }
-
-    /** Tira o campo e as colunas que mostram só ele (o valor no Detalhe e o título na mesma posição do Cabeçalho). */
-    private Ponte.Resposta ponteRemoverCampo(Map<String, Object> p) {
-        if (rel == null) return Ponte.Resposta.erro(400, "falha_execucao", "Nenhum relatório aberto.", null, null);
-        Element campo = campoCitado(textoDe(p, "nome"));
-        if (campo == null) return Ponte.Resposta.erro(409, "ambiguo", "Não achei esse campo no relatório. Qual deles?", "nome", nomesDosCampos());
-        String nome = campo.getAttribute("name");
-        String expr = "$F{" + nome + "}";
-        List<String> posicoes = new ArrayList<>();
-        Element detalhe = rel.bandaDaSecao("detail");
-        int colunas = 0;
-        if (detalhe != null) {
-            for (Element e : Relatorio.elementos(detalhe)) {
-                if (!"textField".equals(e.getTagName()) || !expr.equals(Relatorio.expressao(e, "textFieldExpression").strip())) continue;
-                Element re = Relatorio.reportElement(e);
-                posicoes.add(re.getAttribute("x") + "/" + re.getAttribute("width"));
-                rel.excluir(e);
-                colunas++;
-            }
-            Element cabecalho = rel.bandaDaSecao("columnHeader");
-            if (cabecalho != null) for (Element e : Relatorio.elementos(cabecalho)) {
-                Element re = Relatorio.reportElement(e);
-                if ("staticText".equals(e.getTagName()) && posicoes.contains(re.getAttribute("x") + "/" + re.getAttribute("width"))) rel.excluir(e);
-            }
-        }
-        rel.removerDado(campo);
-        rel.alterado();
-        designer.repaint();
-        status("Campo " + nome + " removido pelo Aprendiz.");
-        return Ponte.Resposta.ok("Removi o campo **" + nome + "**" + (colunas > 0 ? " e a coluna dele" : "")
-            + ". Se alguma fórmula, total ou grupo usava esse campo, a compilação vai apontar. Ctrl+Z desfaz.", Map.of("nome", nome));
-    }
-
-    /** Troca a consulta SQL e avisa quais colunas do SELECT ainda não têm campo no relatório. */
-    private Ponte.Resposta ponteDefinirConsulta(Map<String, Object> p) {
-        if (rel == null) return Ponte.Resposta.erro(400, "falha_execucao", "Nenhum relatório aberto.", null, null);
-        String sql = textoDe(p, "sql");
-        if (sql.isEmpty()) return Ponte.Resposta.erro(400, "parametro_ausente", "Falta a consulta.", "sql", null);
-        if (!sql.matches("(?is)\\s*(select|with)\\b.*"))
-            return Ponte.Resposta.erro(400, "parametro_invalido", "A consulta precisa começar com SELECT (ou WITH). Escreva depois de dois-pontos: usa esta consulta SQL: select ...", "sql", null);
-        rel.definirConsulta(sql);
-        designer.repaint();
-        List<String> semCampo = new ArrayList<>();
-        for (String coluna : Ponte.colunasDoSelect(sql)) if (campoCitado(coluna) == null) semCampo.add(coluna);
-        status("Consulta SQL trocada pelo Aprendiz.");
-        return Ponte.Resposta.ok("Troquei a consulta SQL do relatório **" + rel.nome() + "**. Ctrl+Z desfaz."
-            + (semCampo.isEmpty() ? "" : "\nColunas da consulta que ainda não são campos do relatório: " + String.join(", ", semCampo)
-                + ". Para mostrar uma delas, peça: adiciona o campo " + semCampo.get(0) + "."),
-            Map.of("sem_campo", semCampo));
-    }
-
-    /** Ação de consulta: o que tem no relatório aberto (só lê, não muda nada). */
-    private Ponte.Resposta ponteDescrever() {
-        if (rel == null) return Ponte.Resposta.erro(400, "falha_execucao", "Nenhum relatório aberto.", null, null);
-        StringBuilder t = new StringBuilder("Relatório **" + rel.nome() + "**");
-        t.append(arquivo == null ? " (ainda não salvo)" : " (" + arquivo + ")").append(":\n");
-        t.append("- Página: ").append(rel.paisagem() ? "paisagem" : "retrato")
-         .append(", ").append(rel.larguraPagina()).append(" × ").append(rel.alturaPagina()).append(" pt\n");
-        String sql = Objects.requireNonNullElse(rel.consulta(), "").strip().replaceAll("\\s+", " ");
-        t.append("- Consulta SQL: ").append(sql.isEmpty() ? "nenhuma" : "`" + (sql.length() > 220 ? sql.substring(0, 220) + "…" : sql) + "`").append("\n");
-        List<String> campos = new ArrayList<>();
-        for (Element c : rel.campos()) campos.add(c.getAttribute("name") + " (" + tipoCurto(c.getAttribute("class")) + ")");
-        t.append("- Campos (").append(campos.size()).append("): ").append(campos.isEmpty() ? "nenhum" : String.join(", ", campos)).append("\n");
-        List<String> params = new ArrayList<>();
-        for (Element pa : rel.parametros()) params.add(pa.getAttribute("name"));
-        t.append("- Parâmetros: ").append(params.isEmpty() ? "nenhum" : String.join(", ", params)).append("\n");
-        List<String> grupos = new ArrayList<>();
-        for (Element g : rel.grupos()) grupos.add(g.getAttribute("name"));
-        t.append("- Grupos: ").append(grupos.isEmpty() ? "nenhum" : String.join(", ", grupos)).append("\n");
-        t.append("- Variáveis: ").append(rel.variaveis().size()).append("\n");
-        Compilacao c = ultimaCompilacao;
-        t.append("- Última compilação: ").append(c == null ? "nenhuma nesta sessão"
-            : (c.ok() ? "concluída" : "**falhou** (peça: por que a compilação falhou?)") + " com JasperReports " + c.versao());
-        return Ponte.Resposta.ok(t.toString(), Map.of("nome", rel.nome(), "campos", campos, "grupos", grupos));
-    }
-
-    private static String tipoCurto(String classe) {
-        for (String[] t : Modelos.TIPOS_CAMPO) if (t[1].equals(classe)) return t[0].toLowerCase(Locale.ROOT);
-        return classe == null || classe.isEmpty() ? "texto" : classe.substring(classe.lastIndexOf('.') + 1);
-    }
-
-    /** Ação de consulta: as mensagens da última compilação e a causa mais provável dos erros comuns. */
-    private Ponte.Resposta ponteExplicarCompilacao() {
-        Compilacao c = ultimaCompilacao;
-        if (c == null) return Ponte.Resposta.ok("Nenhum relatório foi compilado nesta sessão. Peça: compila o relatório.", Map.of());
-        if (c.ok()) return Ponte.Resposta.ok("A última compilação (" + c.arquivo().getFileName() + ", JasperReports " + c.versao()
-            + ") terminou **sem erro**.", Map.of("ok", true));
-        List<String> uteis = c.mensagens().stream().filter(l -> !l.isBlank() && !l.startsWith("Picked up ")).toList();
-        String todas = String.join("\n", uteis);
-        List<String> causas = Ponte.causasProvaveis(todas);
-        StringBuilder t = new StringBuilder("A compilação de **" + c.arquivo().getFileName() + "** com JasperReports " + c.versao() + " falhou.\n");
-        if (!causas.isEmpty()) {
-            t.append("\nCausa mais provável:\n");
-            for (String causa : causas) t.append("- ").append(causa).append("\n");
-        }
-        t.append("\nÚltimas mensagens do compilador:\n```\n")
-         .append(String.join("\n", uteis.subList(Math.max(0, uteis.size() - 8), uteis.size()))).append("\n```");
-        return Ponte.Resposta.ok(t.toString(), Map.of("ok", false, "causas", causas));
-    }
-
-    private Ponte.Resposta ponteOrientacao(Map<String, Object> p) {
-        if (rel == null) return Ponte.Resposta.erro(400, "falha_execucao", "Nenhum relatório aberto.", null, null);
-        if (rel.soXml() != null) return Ponte.Resposta.erro(400, "falha_execucao", "Relatório no formato do JasperReports 7 que só a aba XML edita: mude a página por lá.", null, null);
-        String pedido = textoDe(p, "orientacao");
-        if (!pedido.equals("paisagem") && !pedido.equals("retrato"))
-            return Ponte.Resposta.erro(400, "parametro_invalido", "Use retrato ou paisagem.", "orientacao", List.of("retrato", "paisagem"));
-        boolean paisagem = pedido.equals("paisagem");
-        if (rel.paisagem() == paisagem) return Ponte.Resposta.ok("A página já está em " + pedido + ".", Map.of("orientacao", pedido));
-        int w = rel.larguraPagina(), h = rel.alturaPagina();
-        int largura = paisagem ? Math.max(w, h) : Math.min(w, h), altura = paisagem ? Math.min(w, h) : Math.max(w, h);
-        rel.definirPagina(largura, altura, paisagem, rel.margem("left"), rel.margem("right"), rel.margem("top"), rel.margem("bottom"));
-        designer.repaint();
-        status("Página em " + pedido + ".");
-        return Ponte.Resposta.ok("Pronto: a página de **" + rel.nome() + "** agora está em " + pedido + " ("
-            + largura + " × " + altura + " pt). Confira se as colunas cabem na largura nova.", Map.of("orientacao", pedido));
-    }
-
-    /** Salva (numa pasta padrão, se for um relatório novo) e compila, esperando o resultado para responder. */
-    private Ponte.Resposta ponteCompilar() {
-        Object[] alvo = new Object[3]; // arquivo, destino, versão
-        Ponte.Resposta preparo = naTela(() -> {
-            if (rel == null) return Ponte.Resposta.erro(400, "falha_execucao", "Nenhum relatório aberto.", null, null);
-            Compilador.Versao v = (Compilador.Versao) versao.getSelectedItem();
-            if (v == null) return Ponte.Resposta.erro(400, "falha_execucao", "Nenhuma versão do JasperReports instalada (menu Compilar).", null, null);
-            if (arquivo == null) {
-                Path pasta = Paths.get(System.getProperty("user.home"), "JasperLivre");
-                try { Files.createDirectories(pasta); } catch (IOException e) {
-                    return Ponte.Resposta.erro(500, "falha_execucao", "Não consegui criar " + pasta + ": " + e.getMessage(), null, null);
-                }
-                Path p = pasta.resolve(rel.nome() + ".jrxml");
-                for (int n = 2; Files.exists(p); n++) p = pasta.resolve(rel.nome() + "-" + n + ".jrxml");
-                arquivo = p;
-                atual.arquivo = p;
-                rel.definirPasta(p.getParent());
-                designer.setPastaBase(p.getParent());
-            }
-            boolean antes = compilarAoSalvar.isSelected();
-            compilarAoSalvar.setSelected(false); // a ponte compila e espera o resultado
-            try { if (!salvar(false)) return Ponte.Resposta.erro(500, "falha_execucao", "Não consegui salvar o relatório.", null, null); }
-            finally { compilarAoSalvar.setSelected(antes); }
-            alvo[0] = arquivo;
-            alvo[1] = Paths.get(arquivo.toString().replaceAll("(?i)\\.jrxml$", "") + ".jasper");
-            alvo[2] = v;
-            log("Compilando " + arquivo.getFileName() + " com JasperReports " + v.nome + " (pedido pelo Aprendiz)…");
-            status("Compilando…");
-            return null;
-        });
-        if (preparo != null) return preparo;
-        Path jrxml = (Path) alvo[0], jasper = (Path) alvo[1];
-        Compilador.Versao v = (Compilador.Versao) alvo[2];
-        List<String> saida = Collections.synchronizedList(new ArrayList<>());
-        int rc;
-        Runnable fim = ocupado("Compilando " + jrxml.getFileName() + " (pedido pelo Aprendiz)…");
-        try {
-            rc = Compilador.compilar(v, jrxml, jasper, linha -> { saida.add(linha); SwingUtilities.invokeLater(() -> log(linha)); });
-        } catch (IOException e) {
-            return Ponte.Resposta.erro(500, "falha_execucao", "Erro ao executar o compilador: " + e.getMessage(), null, null);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return Ponte.Resposta.erro(500, "falha_execucao", "A compilação foi interrompida.", null, null);
-        } finally {
-            fim.run();
-        }
-        ultimaCompilacao = new Compilacao(rc == 0, v.nome, jrxml, List.copyOf(saida));
-        if (rc == 0) {
-            SwingUtilities.invokeLater(() -> { log("✔ Concluído: " + jasper); status("Compilado: " + jasper.getFileName()); });
-            return Ponte.Resposta.ok("Compilado com JasperReports " + v.nome + ":\n- relatório: " + jrxml + "\n- compilado: " + jasper,
-                Map.of("jrxml", jrxml.toString(), "jasper", jasper.toString(), "versao", v.nome));
-        }
-        SwingUtilities.invokeLater(() -> { log("✘ A compilação falhou. Veja as mensagens acima."); status("A compilação falhou."); mostrarMensagens(); });
-        // só o que o compilador disse (sem avisos da própria JVM, como "Picked up JAVA_TOOL_OPTIONS")
-        List<String> uteis = saida.stream().filter(l -> !l.isBlank() && !l.startsWith("Picked up ")).toList();
-        List<String> ultimas = uteis.subList(Math.max(0, uteis.size() - 4), uteis.size());
-        return Ponte.Resposta.erro(500, "falha_execucao", "A compilação falhou (o relatório foi salvo em " + jrxml + "). Últimas mensagens:\n"
-            + String.join("\n", ultimas), null, null);
-    }
-
-    private void mostrarMensagens() {
+    void mostrarMensagens() {
         if (divisaoMensagens.getHeight() - divisaoMensagens.getDividerLocation() < 80)
             divisaoMensagens.setDividerLocation(divisaoMensagens.getHeight() - 160);
     }
 
     // ------------------------------------------------------------------ mensagens
 
-    private void log(String s) {
+    void log(String s) {
         mensagens.append(s + "\n");
         mensagens.setCaretPosition(mensagens.getDocument().getLength());
     }
 
     /** Mensagem que leva a algum lugar ao clicar (o elemento com problema, a linha do XML…). */
-    private void logComAcao(String s, Runnable acao) {
+    void logComAcao(String s, Runnable acao) {
         int ini = mensagens.getDocument().getLength();
         log(s);
         acoesMensagem.put(ini, new Object[]{mensagens.getDocument().getLength(), acao});
     }
 
-    private Runnable acaoEm(Point p) {
+    Runnable acaoEm(Point p) {
         int pos = mensagens.viewToModel2D(p);
         Map.Entry<Integer, Object[]> e = acoesMensagem.floorEntry(pos);
         if (e != null && pos < (Integer) e.getValue()[0]) return (Runnable) e.getValue()[1];
@@ -1741,7 +1378,7 @@ public class Janela extends JFrame {
         return null;
     }
 
-    private void irParaLinhaXml(int linha) {
+    void irParaLinhaXml(int linha) {
         abas.setSelectedIndex(1);
         try {
             int ini = xml.getLineStartOffset(Math.max(0, Math.min(linha - 1, xml.getLineCount() - 1)));
@@ -1752,7 +1389,7 @@ public class Janela extends JFrame {
     }
 
     /** Leva ao lugar do problema: o elemento na folha, a seção ou o item no painel Dados. */
-    private void irPara(Element alvo) {
+    void irPara(Element alvo) {
         if (alvo == null || rel == null) return;
         Node n = alvo;
         while (n != null && n != rel.raiz()) n = n.getParentNode();
@@ -1765,7 +1402,7 @@ public class Janela extends JFrame {
     }
 
     /** Abre (ou traz para a frente) a prévia real e gera de novo. */
-    private void previaReal() {
+    void previaReal() {
         if (rel == null || !aplicarXmlPendente()) return;
         if (dialogoPrevia == null || !dialogoPrevia.isDisplayable())
             dialogoPrevia = new DialogoPrevia(this, () -> rel, () -> arquivo, () -> (Compilador.Versao) versao.getSelectedItem());
@@ -1776,7 +1413,7 @@ public class Janela extends JFrame {
     }
 
     /** Compara o relatório aberto com outra versão. */
-    private void comparar() {
+    void comparar() {
         if (rel == null || !aplicarXmlPendente()) return;
         JFileChooser fc = new JFileChooser(arquivo == null ? null : arquivo.toAbsolutePath().getParent().toFile());
         fc.setDialogTitle("Comparar com qual versão?");
@@ -1811,7 +1448,7 @@ public class Janela extends JFrame {
     }
 
     /** Confere as fórmulas de todo o relatório e lista os problemas nas mensagens, clicáveis. */
-    private void conferirRelatorio() {
+    void conferirRelatorio() {
         if (rel == null) return;
         if (!aplicarXmlPendente()) return;
         Compilador.Versao v = (Compilador.Versao) versao.getSelectedItem();
@@ -1839,7 +1476,7 @@ public class Janela extends JFrame {
         }.execute();
     }
 
-    private void status(String s) {
+    void status(String s) {
         stStatus.setText(s);
         if (limparStatus != null) limparStatus.stop();
         limparStatus = new javax.swing.Timer(8000, e -> stStatus.setText(" "));
@@ -1847,12 +1484,12 @@ public class Janela extends JFrame {
         limparStatus.start();
     }
 
-    private void erro(String titulo, Exception e) {
+    void erro(String titulo, Exception e) {
         log(titulo + ": " + e.getMessage());
         JOptionPane.showMessageDialog(this, e.getMessage(), titulo, JOptionPane.ERROR_MESSAGE);
     }
 
-    private void sobre() {
+    void sobre() {
         JOptionPane.showMessageDialog(this, "<html><h2 style='color:#2F6FB2'>JasperLivre " + App.VERSAO + "</h2>"
             + "Editor livre de relatórios JasperReports (.jrxml → .jasper).<br><br>"
             + "Licença MIT · Projeto Jano<br>"

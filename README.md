@@ -179,8 +179,10 @@ Detalhes e decisões em [docs/arquitetura.md](docs/arquitetura.md).
 src/main/java/jano/jasperlivre/
 ├── App.java                  ponto de entrada (--compilar, --recuperar, --conferir, --prever, --comparar, --versao)
 ├── Janela.java               janela principal: menus, barra, abas, arquivos
+├── AcoesDaPonte.java         o que o Aprendiz pede ao editor pela Ponte Jano
 ├── Designer.java             a folha: seções, elementos, réguas, prévia
-├── Relatorio.java            modelo do .jrxml (XML em árvore) + desfazer/refazer
+├── Relatorio.java            modelo do .jrxml (XML em árvore) + desfazer/refazer, em camadas:
+│   RelatorioBase → Dados → Criacao → Tabelas → Graficos → Relatorio
 ├── Formato7.java             tradução do formato 7 do JasperReports (ida e volta)
 ├── PainelPropriedades.java   painel da direita (um ou vários elementos)
 ├── DialogoExpressao.java     assistente de expressões

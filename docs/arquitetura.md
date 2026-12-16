@@ -22,6 +22,20 @@ carregada na hora de compilar um relatório, numa JVM separada.
 
 ## O modelo: `Relatorio`
 
+O modelo é uma classe só para quem usa (`Relatorio`), mas o código fica dividido em camadas, uma herdando da outra,
+para nenhum arquivo passar de ~750 linhas:
+
+| Camada | Assunto |
+|---|---|
+| `RelatorioBase` | documento, leitura e gravação do XML (e do formato 7), desfazer/refazer, página, seções, elementos |
+| `RelatorioDados` | campos, parâmetros, variáveis, consulta, grupos, opções, estilos e todas as expressões |
+| `RelatorioCriacao` | criação de elementos, sub-relatórios, molduras e listas (e os utilitários de tabela que eles usam) |
+| `RelatorioTabelas` | listas, conjuntos de dados e tabelas |
+| `RelatorioGraficos` | gráficos e tabelas cruzadas |
+| `Relatorio` | sub-relatórios integrados, alinhar, copiar e colar, prévia |
+
+Quando uma camada de baixo precisa de algo de cima, ela declara o método como `abstract` (com a nota "Definido em ...").
+
 O `.jrxml` é lido como **DOM** (XML em árvore). Todas as telas leem e alteram essa mesma árvore,
 o que traz três vantagens:
 
@@ -153,7 +167,7 @@ grupos, estilos e conjuntos de dados, pelo nome; seções, pela posição (`deta
 `Ponte` segue o contrato da [Ponte Jano](https://github.com/Jano-Projects/aprendiz-dev/blob/main/docs/referencia/ponte.md):
 
 1. **Ao abrir** (`App.main`), grava o manifesto `jasperlivre.json` (ações `criar_relatorio`, `mudar_orientacao` e `compilar`) em `~/.local/share/jano/ferramentas/` (Windows: `%LOCALAPPDATA%\Jano\ferramentas\`) e abre um canal HTTP só em `127.0.0.1`, numa porta escolhida pelo sistema, com um token novo. Porta e token ficam num arquivo privado (`~/.local/state/jano/ponte/`, permissão 600), apagado ao fechar. Se algo falhar, o editor abre normalmente, só sem a ponte.
-2. **Quem executa** é a janela ativa (`Janela.executarPonte`, registrada ao ganhar o foco): as ações mexem na tela pela thread do Swing (`invokeAndWait`), como o usuário faria. `criar_relatorio` usa o mesmo `Modelos.gerar` do assistente de relatório novo; `compilar` usa o mesmo `Compilador.compilar` do menu e espera o resultado para responder.
+2. **Quem executa** é a janela ativa (`Janela.executarPonte`, registrada ao ganhar o foco, que repassa para `AcoesDaPonte`): as ações mexem na tela pela thread do Swing (`invokeAndWait`), como o usuário faria. `criar_relatorio` usa o mesmo `Modelos.gerar` do assistente de relatório novo; `compilar` usa o mesmo `Compilador.compilar` do menu e espera o resultado para responder.
 3. **O JSON** do pedido é lido por `Ponte.Json`, um leitor mínimo (o editor não leva biblioteca de JSON). Os textos ditos ao Aprendiz viram nomes válidos em `Ponte.camposDaFrase` e `Ponte.nomeDoRelatorio`.
 4. **O botão Perguntar ao Aprendiz** só aparece se existir o manifesto `aprendiz.json`; ele roda o comando que o Aprendiz declarou, na pasta de trabalho dele, e mostra o motivo se o Aprendiz não abrir.
 

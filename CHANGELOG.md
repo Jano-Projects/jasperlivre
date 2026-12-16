@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## Não lançado
+
+### Por dentro
+- `Relatorio.java` (quase 3.000 linhas) foi dividido em seis camadas por assunto (`RelatorioBase`, `RelatorioDados`, `RelatorioCriacao`, `RelatorioTabelas`, `RelatorioGraficos` e `Relatorio`), e as ações da Ponte Jano saíram da `Janela` para `AcoesDaPonte`. Para quem usa, nada muda.
+- O teste de interface passou a pedir à Ponte Jano, como o Aprendiz faria: criar um relatório, adicionar, descrever e remover um campo, e uma ação desconhecida.
+
 ## 0.17.0 — 2026-12-15
 
 ### Novo
