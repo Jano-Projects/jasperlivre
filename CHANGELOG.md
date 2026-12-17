@@ -6,6 +6,7 @@
 - **Instalador do macOS** (`JasperLivre-…-macos-arm64.dmg`, para Macs com Apple Silicon), **experimental**.
   - Traz o Java, o editor e as versões do JasperReports. Abre os `.jrxml` em dois cliques, usa o menu na barra do sistema e os atalhos com Command (⌘).
   - O aplicativo não é assinado pela Apple: na primeira vez, abra pelo botão direito > Abrir (detalhes no README).
+  - O `.dmg` abre direto, sem a janela de licença para aceitar.
   - O workflow de lançamento gera o `.dmg` num Mac, monta, confere arquivos, versão e associação do `.jrxml`, e compila um relatório com cada versão do JasperReports antes de publicar.
 - No macOS, as versões do JasperReports importadas ficam em `~/Library/Application Support/JasperLivre`.
 

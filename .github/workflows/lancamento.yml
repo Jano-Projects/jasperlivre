@@ -147,7 +147,8 @@ jobs:
         run: |
           set -euo pipefail
           dmg="$(ls saida/*.dmg)"
-          hdiutil attach "$dmg" -nobrowse -readonly -mountpoint /tmp/jl
+          # "Y" responde a uma eventual janela de licença do .dmg (sem terminal, ela cancela a montagem)
+          echo Y | PAGER=cat hdiutil attach "$dmg" -nobrowse -readonly -mountpoint /tmp/jl
           app=/tmp/jl/JasperLivre.app/Contents
           for f in MacOS/JasperLivre app/jasperlivre.jar runtime/Contents/Home/bin/java Resources/JasperLivre.icns Info.plist; do
             [ -e "$app/$f" ] || { echo "faltou $f"; exit 1; }

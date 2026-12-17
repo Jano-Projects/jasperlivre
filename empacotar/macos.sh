@@ -9,6 +9,9 @@
 # Requisitos de quem gera (num Mac; o usuário final não precisa de nada):
 #   JDK 21+ (jlink e jpackage), Maven 3.6+, e as ferramentas do sistema sips, iconutil e hdiutil
 #
+# Sem --license-file: no .dmg ele vira uma janela de "concordo" antes de montar, que só atrapalha (a licença é MIT
+# e está no repositório). Foi essa janela que travou a homologação automática na primeira tentativa.
+#
 # Uso: bash empacotar/macos.sh
 set -euo pipefail
 export LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8
@@ -56,7 +59,6 @@ jpackage --type dmg \
   --java-options "-Dapple.laf.useScreenMenuBar=true" \
   --java-options "-Dapple.awt.application.name=JasperLivre" \
   --file-associations empacotar/jrxml.properties \
-  --license-file LICENSE \
   --icon build/JasperLivre.icns \
   --mac-package-identifier jano.jasperlivre \
   --mac-package-name JasperLivre \
