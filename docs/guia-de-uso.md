@@ -1,6 +1,6 @@
 # JasperLivre
 
-Versão 0.18.0 — editor livre de relatórios JasperReports (.jrxml → .jasper).
+Versão 0.19.0 — editor livre de relatórios JasperReports (.jrxml → .jasper).
 
 > Este guia é a mesma ajuda que o JasperLivre mostra na tecla **F1**, convertida para o GitHub.
 > Gerado por `ferramentas/gerar_guia.py` a partir de `src/main/resources/jano/jasperlivre/ajuda.html`:
@@ -303,6 +303,12 @@ O botão **Perguntar ao Aprendiz**, no canto direito da barra (e no menu *Ajuda*
 | **adiciona o campo valor decimal** | Cria o campo e a coluna na tabela, no estilo da primeira coluna e com o formato brasileiro; estreita as colunas se a nova não couber. |
 | **remove o campo cidade** | Apaga o campo, a coluna e o título dela. Pede confirmação. |
 | **usa esta consulta: select ...** | Troca a consulta SQL (pede confirmação) e avisa as colunas sem campo. |
+| **agrupa o relatório por cidade** | Cria um grupo pelo valor do campo, com o valor no cabeçalho de cada grupo. Avisa se a consulta não está ordenada por esse campo (sem `ORDER BY`, o mesmo valor aparece em grupos separados). |
+| **adiciona o total de valor** | Soma o campo no fim do relatório (Resumo), abaixo da coluna dele. Com *por grupo*, põe o subtotal no rodapé do grupo. Só soma campo numérico. |
+| **numera as páginas** | Põe *Página X de Y* no rodapé da página, com os dois campos certos (o total de páginas é calculado no fim). |
+| **muda o título para Vendas do mês** | Troca o texto do título do relatório (ou cria o título, se não houver). |
+| **cria o parâmetro data_inicial do tipo data** | Cria o parâmetro, para usar na consulta como `$P{data_inicial}`. |
+| **confere as fórmulas do relatório** | Roda a conferência (F8) e resume os erros e avisos, sem compilar. |
 | **compila o relatório** | Pede confirmação, salva e compila o `.jasper` com a versão escolhida na barra. Um relatório novo, ainda sem arquivo, é salvo na pasta `JasperLivre`, dentro da pasta do usuário. |
 
 ## Fontes no PDF

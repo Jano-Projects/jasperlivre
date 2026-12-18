@@ -40,6 +40,12 @@ final class AcoesDaPonte {
             case "remover_campo" -> naTela(() -> j.rel == null ? ponteRemoverCampo(p) : j.rel.emUmPasso(() -> ponteRemoverCampo(p)));
             case "definir_consulta" -> naTela(() -> j.rel == null ? ponteDefinirConsulta(p) : j.rel.emUmPasso(() -> ponteDefinirConsulta(p)));
             case "explicar_compilacao" -> ponteExplicarCompilacao();
+            case "agrupar_por" -> naTela(() -> emUmPasso(() -> ponteAgrupar(p)));
+            case "adicionar_total" -> naTela(() -> emUmPasso(() -> ponteTotal(p)));
+            case "numerar_paginas" -> naTela(() -> emUmPasso(this::ponteNumerarPaginas));
+            case "mudar_titulo" -> naTela(() -> emUmPasso(() -> ponteTitulo(p)));
+            case "adicionar_parametro" -> naTela(() -> emUmPasso(() -> ponteParametro(p)));
+            case "conferir_formulas" -> ponteConferir();
             default -> Ponte.Resposta.erro(400, "acao_desconhecida", "Ação não declarada.", null, null);
         };
     }
@@ -398,5 +404,214 @@ final class AcoesDaPonte {
         List<String> ultimas = uteis.subList(Math.max(0, uteis.size() - 4), uteis.size());
         return Ponte.Resposta.erro(500, "falha_execucao", "A compilação falhou (o relatório foi salvo em " + jrxml + "). Últimas mensagens:\n"
             + String.join("\n", ultimas), null, null);
+    }
+
+    // ------------------------------------------------------------------ ações da 0.19
+
+    /** Roda a alteração como um passo só de desfazer; sem relatório aberto, ou só na aba XML, responde o erro. */
+    Ponte.Resposta emUmPasso(java.util.function.Supplier<Ponte.Resposta> s) {
+        if (j.rel == null) return Ponte.Resposta.erro(400, "falha_execucao", "Nenhum relatório aberto. Peça antes: cria um relatório novo.", null, null);
+        if (j.rel.soXml() != null) return Ponte.Resposta.erro(400, "falha_execucao", "Relatório no formato do JasperReports 7 que só a aba XML edita: faça a mudança por lá.", null, null);
+        Ponte.Resposta r = j.rel.emUmPasso(s);
+        if (r.status() == 200) { j.rel.alterado(); j.designer.repaint(); }
+        return r;
+    }
+
+    int larguraUtil() { return j.rel.larguraPagina() - j.rel.margem("left") - j.rel.margem("right"); }
+
+    static boolean numerico(String classe) {
+        return classe.endsWith("BigDecimal") || classe.endsWith("Integer") || classe.endsWith("Long")
+            || classe.endsWith("Double") || classe.endsWith("Float") || classe.endsWith("Short");
+    }
+
+    /** Aumenta a faixa, se preciso, para caber um elemento que termina em "fim". */
+    void caber(Element banda, int fim) {
+        if (Relatorio.altura(banda) < fim) { j.rel.antesDeAlterar(null); banda.setAttribute("height", String.valueOf(fim)); }
+    }
+
+    /** O primeiro y livre na faixa entre x e x + largura (abaixo do que já está ali). */
+    static int yLivre(Element banda, int x, int largura) {
+        int y = 0;
+        for (Element e : Relatorio.elementos(banda)) {
+            Element re = Relatorio.reportElement(e);
+            int ex = Relatorio.num(re, "x", 0), ew = Relatorio.num(re, "width", 0);
+            if (ex < x + largura && x < ex + ew) y = Math.max(y, Relatorio.num(re, "y", 0) + Relatorio.num(re, "height", 0));
+        }
+        return y;
+    }
+
+    /** A coluna do campo no Detalhe ({x, largura}), ou null. */
+    int[] colunaDoCampo(String nome) {
+        Element detalhe = j.rel.bandaDaSecao("detail");
+        if (detalhe == null) return null;
+        for (Element e : Relatorio.elementos(detalhe)) {
+            if ("textField".equals(e.getTagName()) && ("$F{" + nome + "}").equals(Relatorio.expressao(e, "textFieldExpression").strip())) {
+                Element re = Relatorio.reportElement(e);
+                return new int[]{Relatorio.num(re, "x", 0), Relatorio.num(re, "width", 100)};
+            }
+        }
+        return null;
+    }
+
+    Ponte.Resposta campoFaltando(String dito) {
+        return Ponte.Resposta.erro(409, "ambiguo", (dito.isEmpty() ? "Qual campo?" : "Não achei o campo \"" + dito + "\" no relatório. Qual deles?"),
+            "campo", nomesDosCampos());
+    }
+
+    /** Separa o relatório em grupos pelo valor de um campo, com o valor no cabeçalho do grupo. */
+    Ponte.Resposta ponteAgrupar(Map<String, Object> p) {
+        String dito = textoDe(p, "campo");
+        Element campo = campoCitado(dito);
+        if (campo == null) return campoFaltando(dito);
+        String nome = campo.getAttribute("name"), expr = "$F{" + nome + "}";
+        for (Element g : j.rel.grupos())
+            if (expr.equals(Relatorio.expressao(g, "groupExpression").strip()))
+                return Ponte.Resposta.ok("O relatório já está agrupado por **" + nome + "** (grupo " + g.getAttribute("name") + ").", Map.of("grupo", g.getAttribute("name")));
+        String nomeGrupo = "Grupo_" + nome;
+        for (int n = 2; j.rel.grupo(nomeGrupo) != null; n++) nomeGrupo = "Grupo_" + nome + "_" + n;
+        Element g = j.rel.novoGrupo(nomeGrupo, expr, 22, 6);
+        Element cab = Relatorio.filho(Relatorio.filho(g, "groupHeader"), "band");
+        String classe = campo.getAttribute("class");
+        String valor = classe.endsWith("Date") || classe.endsWith("Timestamp")
+            ? "(" + expr + " == null ? \"\" : new java.text.SimpleDateFormat(\"dd/MM/yyyy\").format(" + expr + "))"
+            : "String.valueOf(" + expr + ")";
+        Element t = j.rel.novoElemento(cab, "textField", 0, 2, larguraUtil(), 18, "\"" + Modelos.rotulo(nome) + ": \" + " + valor);
+        j.rel.definirFonte(t, "isBold", "true");
+        String sql = Objects.requireNonNullElse(j.rel.consulta(), "");
+        boolean ordenado = sql.toLowerCase(Locale.ROOT).matches("(?s).*order\\s+by\\s+[^;]*\\b" + nome.toLowerCase(Locale.ROOT) + "\\b.*");
+        j.status("Relatório agrupado por " + nome + " (Aprendiz).");
+        return Ponte.Resposta.ok("Agrupei o relatório por **" + nome + "**: cada valor abre um grupo, com o valor no cabeçalho (grupo "
+            + nomeGrupo + ")." + (sql.isBlank() || ordenado ? "" : "\n**Atenção:** a consulta precisa vir ordenada por esse campo (ORDER BY "
+            + nome + "), senão o mesmo valor aparece em grupos separados.")
+            + "\nPara somar por grupo, peça: adiciona o total de <campo> por grupo. Ctrl+Z desfaz.",
+            Map.of("grupo", nomeGrupo, "ordenado", ordenado));
+    }
+
+    /** Soma um campo numérico no fim do relatório (Resumo) ou no rodapé do grupo mais interno. */
+    Ponte.Resposta ponteTotal(Map<String, Object> p) {
+        String dito = textoDe(p, "campo");
+        Element campo = campoCitado(dito);
+        if (campo == null) return campoFaltando(dito);
+        String nome = campo.getAttribute("name"), classe = campo.getAttribute("class");
+        if (!numerico(classe)) return Ponte.Resposta.erro(400, "parametro_invalido", "O campo " + nome + " é do tipo " + tipoCurto(classe)
+            + ": só dá para somar campo numérico (decimal ou inteiro). Mude o tipo no painel Dados, se for o caso.", "campo", null);
+        boolean porGrupo = textoDe(p, "onde").startsWith("grupo");
+        List<Element> grupos = j.rel.grupos();
+        if (porGrupo && grupos.isEmpty()) return Ponte.Resposta.erro(400, "falha_execucao",
+            "O relatório não tem grupos. Peça antes: agrupa o relatório por <campo>.", null, null);
+        Element g = porGrupo ? grupos.get(grupos.size() - 1) : null;
+        String var = porGrupo ? "SUBTOTAL_" + nome + "_" + g.getAttribute("name") : "TOTAL_" + nome;
+        if (j.rel.existe("variable", var)) return Ponte.Resposta.ok("O relatório já tem esse total ($V{" + var + "}).", Map.of("variavel", var));
+        j.rel.salvarVariavel(null, var, classe, "Sum", porGrupo ? "Group" : "Report", porGrupo ? g.getAttribute("name") : null, "$F{" + nome + "}", null);
+        Element banda;
+        if (porGrupo) {
+            j.rel.definirSecaoGrupo(g, "groupFooter", true);
+            banda = Relatorio.filho(Relatorio.filho(g, "groupFooter"), "band");
+        } else {
+            j.rel.criarSecao("summary", 24);
+            banda = j.rel.bandaDaSecao("summary");
+        }
+        int[] col = colunaDoCampo(nome);
+        int largura = col == null ? 100 : col[1], x = col == null ? Math.max(0, larguraUtil() - largura) : col[0];
+        int y = yLivre(banda, x, largura) + 2;
+        caber(banda, y + 18);
+        Element t = j.rel.novoElemento(banda, "textField", x, y, largura, 18, "$V{" + var + "}");
+        if (classe.endsWith("BigDecimal") || classe.endsWith("Double")) t.setAttribute("pattern", "#,##0.00");
+        j.rel.textElement(t, true).setAttribute("textAlignment", "Right");
+        j.rel.definirFonte(t, "isBold", "true");
+        if (x >= 80 && yLivre(banda, 0, 80) <= y) {
+            Element r = j.rel.novoElemento(banda, "staticText", 0, y, Math.min(x, 120), 18, porGrupo ? "Subtotal" : "Total");
+            j.rel.definirFonte(r, "isBold", "true");
+        }
+        j.status("Total de " + nome + " adicionado (Aprendiz).");
+        return Ponte.Resposta.ok("Adicionei o " + (porGrupo ? "subtotal de **" + nome + "** no rodapé do grupo " + g.getAttribute("name")
+            : "total de **" + nome + "** no fim do relatório (Resumo)") + ", com a variável $V{" + var + "} (soma). Ctrl+Z desfaz.",
+            Map.of("variavel", var));
+    }
+
+    /** "Página X de Y" no rodapé da página: o Y é calculado no fim do relatório (evaluationTime Report). */
+    Ponte.Resposta ponteNumerarPaginas() {
+        j.rel.criarSecao("pageFooter", 20);
+        Element banda = j.rel.bandaDaSecao("pageFooter");
+        for (Element e : Relatorio.elementos(banda))
+            if ("textField".equals(e.getTagName()) && Relatorio.expressao(e, "textFieldExpression").contains("PAGE_NUMBER"))
+                return Ponte.Resposta.ok("O rodapé da página já mostra o número da página.", Map.of());
+        int util = larguraUtil(), y = yLivre(banda, util - 200, 200) + 2;
+        caber(banda, y + 16);
+        Element a = j.rel.novoElemento(banda, "textField", util - 200, y, 150, 16, "\"Página \" + $V{PAGE_NUMBER} + \" de\"");
+        j.rel.textElement(a, true).setAttribute("textAlignment", "Right");
+        Element b = j.rel.novoElemento(banda, "textField", util - 50, y, 50, 16, "\" \" + $V{PAGE_NUMBER}");
+        b.setAttribute("evaluationTime", "Report");
+        j.status("Numeração de páginas adicionada (Aprendiz).");
+        return Ponte.Resposta.ok("Pus **Página X de Y** no rodapé da página. O total de páginas é calculado no fim do relatório"
+            + " (o segundo campo avalia em \"Report\"). Ctrl+Z desfaz.", Map.of());
+    }
+
+    /** Troca o texto do título (o maior texto fixo da faixa Título), criando o título se faltar. */
+    Ponte.Resposta ponteTitulo(Map<String, Object> p) {
+        String titulo = textoDe(p, "titulo");
+        if (titulo.isEmpty()) return Ponte.Resposta.erro(400, "parametro_ausente", "Falta o título.", "titulo", null);
+        j.rel.criarSecao("title", 40);
+        Element banda = j.rel.bandaDaSecao("title"), alvo = null;
+        int maior = -1;
+        for (Element e : Relatorio.elementos(banda)) {
+            if (!"staticText".equals(e.getTagName())) continue;
+            Element f = Relatorio.fonte(e);
+            int tam = f == null ? 10 : Relatorio.num(f, "size", 10);
+            if (tam > maior) { maior = tam; alvo = e; }
+        }
+        if (alvo == null) {
+            caber(banda, 34);
+            alvo = j.rel.novoElemento(banda, "staticText", 0, 4, larguraUtil(), 26, titulo);
+            j.rel.definirFonte(alvo, "size", "16");
+            j.rel.definirFonte(alvo, "isBold", "true");
+            j.rel.textElement(alvo, true).setAttribute("textAlignment", "Center");
+        } else j.rel.definirConteudo(alvo, titulo);
+        j.status("Título trocado (Aprendiz).");
+        return Ponte.Resposta.ok("O título agora é **" + titulo + "**. Ctrl+Z desfaz.", Map.of("titulo", titulo));
+    }
+
+    /** Cria um parâmetro (o filtro que o sistema passa ao relatório), para usar na consulta como $P{nome}. */
+    Ponte.Resposta ponteParametro(Map<String, Object> p) {
+        List<String> nomes = Ponte.camposDaFrase(textoDe(p, "nome"));
+        if (nomes.isEmpty()) return Ponte.Resposta.erro(400, "parametro_ausente", "Falta o nome do parâmetro.", "nome", null);
+        String nome = nomes.get(0);
+        for (Element pa : j.rel.parametros())
+            if (pa.getAttribute("name").equalsIgnoreCase(nome)) return Ponte.Resposta.erro(400, "parametro_invalido", "O relatório já tem o parâmetro " + nome + ".", "nome", null);
+        String tipo = textoDe(p, "tipo"), classe = Modelos.tipoProvavel(nome);
+        for (String[] t : Modelos.TIPOS_CAMPO) if (t[0].equalsIgnoreCase(tipo)) classe = t[1];
+        j.rel.novoDado("parameter", nome, classe, null);
+        j.status("Parâmetro " + nome + " criado (Aprendiz).");
+        return Ponte.Resposta.ok("Criei o parâmetro **" + nome + "** (" + tipoCurto(classe) + "). Na consulta, use $P{" + nome
+            + "}, por exemplo: WHERE coluna = $P{" + nome + "}. Quem chama o relatório (o sistema ou a prévia) passa o valor. Ctrl+Z desfaz.",
+            Map.of("nome", nome, "classe", classe));
+    }
+
+    /** Ação de consulta: confere as fórmulas do relatório aberto sem compilar (erros de tipo, campos que não existem…). */
+    Ponte.Resposta ponteConferir() {
+        Object[] alvo = new Object[2];
+        Ponte.Resposta preparo = naTela(() -> {
+            if (j.rel == null) return Ponte.Resposta.erro(400, "falha_execucao", "Nenhum relatório aberto.", null, null);
+            try { alvo[0] = new Relatorio(j.rel.texto()); } catch (Exception e) {
+                return Ponte.Resposta.erro(500, "falha_execucao", "Não consegui ler o relatório: " + e.getMessage(), null, null);
+            }
+            if (j.arquivo != null) ((Relatorio) alvo[0]).definirPasta(j.arquivo.getParent());
+            alvo[1] = j.versao.getSelectedItem();
+            return null;
+        });
+        if (preparo != null) return preparo;
+        Conferencia.Resultado r = Conferencia.conferir((Relatorio) alvo[0], Conferencia.classpath((Compilador.Versao) alvo[1]));
+        StringBuilder t = new StringBuilder("Conferi " + r.tipos.size() + " fórmula(s) de **" + ((Relatorio) alvo[0]).nome() + "**: ");
+        t.append(r.erros()).append(" erro(s) e ").append(r.avisos()).append(" aviso(s).");
+        List<String> itens = new ArrayList<>();
+        for (Conferencia.Problema pr : r.problemas) {
+            if (pr.nivel == Conferencia.Nivel.DICA) continue;
+            if (itens.size() == 8) { itens.add("… e mais " + (r.erros() + r.avisos() - 8) + " (veja na Conferência, menu Compilar)"); break; }
+            itens.add((pr.nivel == Conferencia.Nivel.ERRO ? "**Erro**" : "Atenção") + " · " + pr.onde + ": " + pr.mensagem.split("\n")[0]);
+        }
+        for (String i : itens) t.append("\n- ").append(i);
+        if (r.erros() == 0) t.append(r.avisos() == 0 ? "\nPode compilar." : "\nCompila, mas confira os avisos.");
+        if (!r.tiposConferidos) t.append("\n(Conferência simples: sem o compilador Java do JDK, os tipos não foram conferidos.)");
+        return Ponte.Resposta.ok(t.toString(), Map.of("erros", r.erros(), "avisos", r.avisos()));
     }
 }

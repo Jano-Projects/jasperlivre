@@ -620,8 +620,8 @@ public class TestesModelo {
             && jano.jasperlivre.Ponte.nomeDoRelatorio("2º trimestre").equals("Relatorio2Trimestre")
             && jano.jasperlivre.Ponte.nomeDoRelatorio("!!").equals("NovoRelatorio"));
         Object manifesto = jano.jasperlivre.Ponte.Json.ler(jano.jasperlivre.Ponte.manifesto());
-        conferir("manifesto da ponte é JSON válido, com as oito ações", manifesto instanceof java.util.Map<?, ?> m
-            && m.get("acoes") instanceof List<?> acoes && acoes.size() == 8 && "jasperlivre".equals(m.get("id")));
+        conferir("manifesto da ponte é JSON válido, com as catorze ações", manifesto instanceof java.util.Map<?, ?> m
+            && m.get("acoes") instanceof List<?> acoes && acoes.size() == 14 && "jasperlivre".equals(m.get("id")));
         conferir("colunas de um SELECT viram nomes de campo", jano.jasperlivre.Ponte.colunasDoSelect(
             "select v.cliente, sum(v.valor) as total, t.*, cidade from vendas v join t on 1=1").equals(List.of("cliente", "total", "cidade")));
         conferir("sem FROM não há colunas", jano.jasperlivre.Ponte.colunasDoSelect("select 1").isEmpty());

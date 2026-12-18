@@ -63,7 +63,8 @@ ele abra sem surpresas. Tudo com software livre, rodando no seu computador.
   - *cria um relatório novo com grupos em paisagem*: ele pergunta o título e os campos e monta o relatório pelo mesmo assistente do *Arquivo → Novo…*;
   - *quais campos tem esse relatório?* e *por que a compilação falhou?*: consulta o relatório aberto e explica os erros comuns em português;
   - *adiciona o campo valor decimal*, *remove o campo cidade* e *usa esta consulta: select ...*: edita o relatório aberto (cada pedido se desfaz com um Ctrl+Z);
-  - *põe o relatório em paisagem* e *salva e compila*.
+  - *agrupa por cidade*, *adiciona o total de valor por grupo*, *numera as páginas*, *muda o título para Vendas do mês* e *cria o parâmetro data_inicial do tipo data*;
+  - *confere as fórmulas do relatório*, *põe o relatório em paisagem* e *salva e compila*.
 
   O que grava, apaga ou troca a consulta pede confirmação antes, e *o que posso pedir aqui?* lista as ações.
 - **Listas e conjuntos de dados**: repita linhas de outra consulta dentro do relatório (duplicatas, observações) sem sub-relatório. A consulta, os campos e as variáveis do conjunto ficam no painel Dados; os parâmetros passados e os valores devolvidos, nas propriedades da lista.

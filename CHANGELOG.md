@@ -1,5 +1,19 @@
 # Histórico de versões
 
+## 0.19.0 — 2026-12-18
+
+### Novo
+- **Mais pedidos pelo Aprendiz** (Ponte Jano). Cada um se desfaz com um Ctrl+Z:
+  - *agrupa o relatório por cidade*: cria o grupo, com o valor no cabeçalho, e avisa se a consulta não está ordenada por esse campo;
+  - *adiciona o total de valor* (no fim do relatório) ou *o subtotal de valor por grupo* (no rodapé do grupo), abaixo da coluna do campo;
+  - *numera as páginas*: *Página X de Y* no rodapé, com o total de páginas calculado no fim;
+  - *muda o título para …* e *cria o parâmetro data_inicial do tipo data*;
+  - *confere as fórmulas do relatório*: a conferência da tecla F8, resumida em português, sem compilar.
+- Com o Aprendiz 2.25 e o addon *JasperLivre · dúvidas e uso* 2.0, as dúvidas sobre relatórios trazem um botão com o pedido pronto para o editor.
+
+### Testes
+- O teste de interface pede as ações novas à Ponte, como o Aprendiz faria, e grava o relatório montado em `build/testes/ponte-aprendiz.jrxml`, que a etapa 3 compila com cada versão do JasperReports.
+
 ## 0.18.0 — 2026-12-16
 
 ### Novo

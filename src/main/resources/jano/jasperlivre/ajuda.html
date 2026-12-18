@@ -310,6 +310,14 @@ assistente de relatório novo e abre numa aba nova. Com grupos, pergunta por qua
 <tr><th>adiciona o campo valor decimal</th><td>Cria o campo e a coluna na tabela, no estilo da primeira coluna e com o formato brasileiro; estreita as colunas se a nova não couber.</td></tr>
 <tr><th>remove o campo cidade</th><td>Apaga o campo, a coluna e o título dela. Pede confirmação.</td></tr>
 <tr><th>usa esta consulta: select ...</th><td>Troca a consulta SQL (pede confirmação) e avisa as colunas sem campo.</td></tr>
+<tr><th>agrupa o relatório por cidade</th><td>Cria um grupo pelo valor do campo, com o valor no cabeçalho de cada grupo. Avisa se a consulta não
+está ordenada por esse campo (sem <code>ORDER BY</code>, o mesmo valor aparece em grupos separados).</td></tr>
+<tr><th>adiciona o total de valor</th><td>Soma o campo no fim do relatório (Resumo), abaixo da coluna dele. Com <i>por grupo</i>, põe o subtotal no rodapé do grupo.
+Só soma campo numérico.</td></tr>
+<tr><th>numera as páginas</th><td>Põe <i>Página X de Y</i> no rodapé da página, com os dois campos certos (o total de páginas é calculado no fim).</td></tr>
+<tr><th>muda o título para Vendas do mês</th><td>Troca o texto do título do relatório (ou cria o título, se não houver).</td></tr>
+<tr><th>cria o parâmetro data_inicial do tipo data</th><td>Cria o parâmetro, para usar na consulta como <code>$P{data_inicial}</code>.</td></tr>
+<tr><th>confere as fórmulas do relatório</th><td>Roda a conferência (F8) e resume os erros e avisos, sem compilar.</td></tr>
 <tr><th>compila o relatório</th><td>Pede confirmação, salva e compila o <code>.jasper</code> com a versão escolhida na barra. Um relatório novo,
 ainda sem arquivo, é salvo na pasta <code>JasperLivre</code>, dentro da pasta do usuário.</td></tr>
 </table>

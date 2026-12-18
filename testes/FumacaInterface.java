@@ -290,6 +290,35 @@ public class FumacaInterface {
             System.out.println((ok ? "  ✓ " : "  ✘ ") + "Ponte Jano: criar relatório, adicionar e remover campo, descrever ("
                 + criar + ", " + campo + ", " + descrever + ", " + remover + ", " + desconhecida + ")");
             if (!ok) synchronized (erros) { erros.add(new AssertionError("Ponte Jano")); }
+            // ações da 0.19: grupos, totais, numeração, título, parâmetro e conferência; o resultado tem de compilar (etapa 3)
+            int[] r19 = {
+                pedir.apply("adicionar_campo", java.util.Map.of("nome", "valor_total", "tipo", "decimal")),
+                pedir.apply("agrupar_por", java.util.Map.of("campo", "cidade")),
+                pedir.apply("agrupar_por", java.util.Map.of("campo", "cidade")),
+                pedir.apply("adicionar_total", java.util.Map.of("campo", "valor_total")),
+                pedir.apply("adicionar_total", java.util.Map.of("campo", "valor_total", "onde", "grupo")),
+                pedir.apply("adicionar_total", java.util.Map.of("campo", "nome")),
+                pedir.apply("agrupar_por", java.util.Map.of("campo", "inexistente")),
+                pedir.apply("numerar_paginas", java.util.Map.of()),
+                pedir.apply("numerar_paginas", java.util.Map.of()),
+                pedir.apply("mudar_titulo", java.util.Map.of("titulo", "Clientes por cidade")),
+                pedir.apply("adicionar_parametro", java.util.Map.of("nome", "data_inicial", "tipo", "data")),
+                pedir.apply("conferir_formulas", java.util.Map.of())};
+            int[] esperado = {200, 200, 200, 200, 200, 400, 409, 200, 200, 200, 200, 200};
+            boolean ok19 = java.util.Arrays.equals(r19, esperado);
+            System.out.println((ok19 ? "  ✓ " : "  ✘ ") + "Ponte Jano 0.19: agrupar, totais, numerar páginas, título, parâmetro e conferir "
+                + java.util.Arrays.toString(r19));
+            if (!ok19) synchronized (erros) { erros.add(new AssertionError("Ponte Jano 0.19")); }
+            passo("Ponte Jano 0.19: gravar o relatório montado pelo Aprendiz para a compilação real", () -> {
+                Object atual = campo(janela, "atual");
+                java.lang.reflect.Field mod = atual.getClass().getDeclaredField("rel");
+                mod.setAccessible(true);
+                String xml = ((jano.jasperlivre.Relatorio) mod.get(atual)).texto();
+                java.nio.file.Files.createDirectories(java.nio.file.Paths.get("build/testes"));
+                java.nio.file.Files.writeString(java.nio.file.Paths.get("build/testes/ponte-aprendiz.jrxml"), xml);
+                return xml.contains("Grupo_cidade") && xml.contains("TOTAL_valor_total") && xml.contains("evaluationTime=\"Report\"")
+                    && xml.contains("data_inicial") && xml.contains("Clientes por cidade");
+            });
             passo("Ponte Jano: fechar o relatório criado", () -> {
                 JTabbedPane docs = (JTabbedPane) campo(janela, "abasDocumentos");
                 Object atual = campo(janela, "atual");
