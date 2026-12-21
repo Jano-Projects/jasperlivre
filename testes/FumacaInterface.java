@@ -36,6 +36,25 @@ public class FumacaInterface {
             return desenhar((JComponent) designer);
         });
         passo("prévia da página", () -> { chamar(janela, "alternarPrevia", true); return desenhar((JComponent) designer); });
+        Thread.sleep(300);
+        passo("o cursor começa na folha", () -> ((Component) designer).isFocusOwner());
+        passo("F8 com o cursor na folha", () -> {
+            ((javax.swing.text.JTextComponent) campo(janela, "mensagens")).setText("");
+            ((Component) designer).dispatchEvent(new java.awt.event.KeyEvent((Component) designer, java.awt.event.KeyEvent.KEY_PRESSED,
+                System.currentTimeMillis(), 0, java.awt.event.KeyEvent.VK_F8, java.awt.event.KeyEvent.CHAR_UNDEFINED));
+            return true;
+        });
+        boolean[] conferiu = {false};
+        for (int i = 0; i < 100 && !conferiu[0]; i++) {
+            Thread.sleep(100);
+            SwingUtilities.invokeAndWait(() -> {
+                try { conferiu[0] = !((javax.swing.text.JTextComponent) campo(janela, "mensagens")).getText().isBlank(); } catch (Exception e) { synchronized (erros) { erros.add(e); } }
+            });
+        }
+        passo("F8 confere as fórmulas", () -> {
+            ((javax.swing.text.JTextComponent) campo(janela, "mensagens")).setText("");   // o teste da conferência, adiante, espera a mensagem dela
+            return conferiu[0];
+        });
         passo("prévia de um DANFE: rotação, condições, bordas e imagens", () -> {
             java.nio.file.Path p = java.nio.file.Path.of("testes/relatorios/danfe-paisagem.jrxml").toAbsolutePath();
             jano.jasperlivre.Relatorio dn = new jano.jasperlivre.Relatorio(java.nio.file.Files.readString(p));

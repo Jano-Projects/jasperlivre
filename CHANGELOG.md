@@ -1,5 +1,11 @@
 # Histórico de versões
 
+## 0.20.1 — 2026-12-21
+
+### Corrigido
+- **F6 (prévia real) e F8 (conferir fórmulas)** não faziam nada depois de um clique na folha: as divisões da janela ficavam com essas teclas. O mesmo valia para **Ctrl+PageUp e Ctrl+PageDown** (trocar de aba), que rolavam a folha.
+- **Delete, setas, Ctrl+A, Ctrl+C, Ctrl+X e Ctrl+V** agiam no campo de zoom, onde o cursor ficava ao abrir o programa, ou na área de mensagens, para onde ele ia depois do F5. Agora o cursor vai para a folha ao abrir, trocar de aba, ligar ou desligar a prévia e escolher o zoom.
+
 ## 0.20.0 — 2026-12-21
 
 ### Prévia da página (F5) mais fiel
