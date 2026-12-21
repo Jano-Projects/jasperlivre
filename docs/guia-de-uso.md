@@ -1,6 +1,6 @@
 # JasperLivre
 
-Versão 0.20.1 — editor livre de relatórios JasperReports (.jrxml → .jasper).
+Versão 0.20.2 — editor livre de relatórios JasperReports (.jrxml → .jasper).
 
 > Este guia é a mesma ajuda que o JasperLivre mostra na tecla **F1**, convertida para o GitHub.
 > Gerado por `ferramentas/gerar_guia.py` a partir de `src/main/resources/jano/jasperlivre/ajuda.html`:
@@ -417,5 +417,9 @@ Provavelmente a versão usada para compilar é diferente da versão do sistema. 
 ### Onde ficam as versões importadas?
 
 Na pasta do usuário: `%APPDATA%\JasperLivre` no Windows e `~/.config/jasperlivre` no Linux.
+
+### O programa deu um erro: o que mando no relato?
+
+Os erros ficam registrados, com os detalhes técnicos, no arquivo `erros.log` da mesma pasta. Ele abre pelo menu *Ajuda > Registro de erros*; anexe-o ao relato do problema no GitHub. O registro fica só no seu computador e nunca é enviado.
 
 JasperLivre é software livre (licença MIT). JasperReports® é marca de seus respectivos donos; a biblioteca JasperReports é distribuída sob a licença LGPL. O visual usa o FlatLaf (Apache 2.0); códigos de barras e QR Code usam Barbecue (BSD) e ZXing (Apache 2.0).

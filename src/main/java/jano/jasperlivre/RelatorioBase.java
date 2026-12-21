@@ -4,7 +4,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.transform.OutputKeys;
 import javax.xml.transform.Transformer;
 import javax.xml.transform.TransformerFactory;
@@ -103,13 +102,8 @@ public abstract class RelatorioBase {
     }
 
     static Document parse(String xml) throws Exception {
-        DocumentBuilderFactory f = DocumentBuilderFactory.newInstance();
-        f.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
         // um .jrxml recebido de fora não pode fazer o editor ler outros arquivos do computador (nem da rede)
-        f.setFeature("http://xml.org/sax/features/external-general-entities", false);
-        f.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
-        f.setExpandEntityReferences(false);
-        Document d = f.newDocumentBuilder().parse(new org.xml.sax.InputSource(new java.io.StringReader(xml.startsWith("\uFEFF") ? xml.substring(1) : xml)));   // já é texto: a codificação do cabeçalho não vale mais
+        Document d = Xml.leitor().parse(new org.xml.sax.InputSource(new java.io.StringReader(xml.startsWith("\uFEFF") ? xml.substring(1) : xml)));   // já é texto: a codificação do cabeçalho não vale mais
         if (!"jasperReport".equals(d.getDocumentElement().getTagName()))
             throw new IllegalArgumentException("o elemento raiz não é <jasperReport>");
         return d;

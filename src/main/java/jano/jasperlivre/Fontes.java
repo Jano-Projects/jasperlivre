@@ -9,7 +9,6 @@ import java.util.*;
 import java.util.jar.*;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
-import javax.xml.parsers.DocumentBuilderFactory;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 
@@ -57,11 +56,13 @@ public final class Fontes {
                     ZipEntry xe = z.getEntry(p.getProperty(k).trim().replaceFirst("^/", ""));
                     if (xe == null) continue;
                     try (InputStream in = z.getInputStream(xe)) {
-                        NodeList fs = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(in).getElementsByTagName("fontFamily");
+                        NodeList fs = Xml.leitor().parse(in).getElementsByTagName("fontFamily");
                         for (int i = 0; i < fs.getLength(); i++) m.putIfAbsent(((Element) fs.item(i)).getAttribute("name"), jar);
                     }
                 }
-            } catch (Exception ignorado) { }
+            } catch (Exception e) {
+                Registro.erro("Não foi possível ler a extensão de fonte " + jar, e);
+            }
         }
         return m;
     }

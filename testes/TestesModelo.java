@@ -33,6 +33,7 @@ public class TestesModelo {
     public static void main(String[] args) throws Exception {
         String original = Files.readString(Path.of("testes/relatorios/pedidos.jrxml"));
         Files.createDirectories(Path.of("build/testes"));
+        System.setProperty("jasperlivre.registro", "build/testes/erros.log");   // os erros dos testes não vão para a pasta do usuário
 
         // ---------------------------------------------------------------- leitura e gravação
         Relatorio r = new Relatorio(original);
@@ -785,6 +786,44 @@ public class TestesModelo {
         boolean vazou;
         try { vazou = new Relatorio(comEntidade).raiz().getTextContent().contains("SEGREDO"); } catch (Exception recusado) { vazou = false; }
         conferir("um .jrxml não consegue puxar outro arquivo do computador", !vazou);
+        String antigo = Relatorio.modeloNovo().replaceFirst("<jasperReport",
+            "<!DOCTYPE jasperReport PUBLIC \"-//JasperReports//DTD Report Design//EN\" \"http://jasperreports.sourceforge.net/dtds/jasperreport.dtd\">\n<jasperReport");
+        boolean abriuAntigo;
+        try { abriuAntigo = new Relatorio(antigo).xml().contains("Título do relatório"); } catch (Exception e) { abriuAntigo = false; }
+        conferir(".jrxml antigo com DOCTYPE abre sem buscar o DTD na rede", abriuAntigo);
+        StringBuilder risos = new StringBuilder("<!DOCTYPE jasperReport [<!ENTITY r0 \"hahahahahahahahahaha\">");
+        for (int i = 1; i <= 12; i++) risos.append("<!ENTITY r").append(i).append(" \"").append(("&r" + (i - 1) + ";").repeat(10)).append("\">");
+        risos.append("]>");
+        String bomba = Relatorio.modeloNovo().replaceFirst("<jasperReport", risos + "<jasperReport").replace("<![CDATA[Título do relatório]]>", "&r12;");
+        boolean explodiu;
+        try { explodiu = new Relatorio(bomba).raiz().getTextContent().length() > 1_000_000; } catch (Exception recusado) { explodiu = false; }
+        conferir("um .jrxml com entidades que se multiplicam não trava o editor", !explodiu);
+        Path jarFonte = pastaArq.resolve("fonte-maliciosa.jar");
+        try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(Files.newOutputStream(jarFonte))) {
+            z.putNextEntry(new java.util.zip.ZipEntry("jasperreports_extension.properties"));
+            z.write("net.sf.jasperreports.extension.simple.font.families.x=fonts.xml\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            z.putNextEntry(new java.util.zip.ZipEntry("fonts.xml"));
+            z.write(("<!DOCTYPE fontFamilies [<!ENTITY x SYSTEM \"" + segredo.toUri() + "\">]><fontFamilies><fontFamily name=\"A&x;\"/></fontFamilies>")
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+        java.util.Map<String, Path> fam = jano.jasperlivre.Fontes.nasExtensoes(java.util.List.of(jarFonte));
+        conferir("uma extensão de fonte não consegue puxar outro arquivo do computador", fam.keySet().stream().noneMatch(n -> n.contains("SEGREDO")));
+        Files.delete(jarFonte);
+        Files.delete(segredo);
+
+        // ---------------------------------------------------------------- registro de erros
+        Path reg = Path.of(System.getProperty("jasperlivre.registro"));
+        Files.deleteIfExists(reg);
+        Files.deleteIfExists(reg.resolveSibling(reg.getFileName() + ".1"));
+        jano.jasperlivre.Registro.erro("Abrir relatório", new IllegalStateException("arquivo danificado"));
+        String gravado = Files.readString(reg);
+        conferir("registro de erros guarda o contexto, a versão e o rastro", gravado.contains("Abrir relatório") && gravado.contains("JasperLivre")
+            && gravado.contains("IllegalStateException: arquivo danificado") && gravado.contains("at TestesModelo.main"));
+        Files.writeString(reg, "x".repeat(1024 * 1024 + 1));
+        jano.jasperlivre.Registro.erro("depois do limite", null);
+        conferir("registro passando de 1 MB vira erros.log.1 e recomeça", Files.size(reg) < 1000 && Files.exists(reg.resolveSibling(reg.getFileName() + ".1")));
+        Files.delete(reg);
+        Files.delete(reg.resolveSibling(reg.getFileName() + ".1"));
         Files.delete(latin);   // não é mais um relatório: a ida e volta (etapa 7) percorre build/testes
 
         System.out.println("\n" + (total - falhas) + " de " + total + " testes passaram.");

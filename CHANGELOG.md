@@ -1,5 +1,19 @@
 # Histórico de versões
 
+## 0.20.2 — 2026-12-21
+
+### Novo
+- **Registro de erros** (*Ajuda › Registro de erros*): os erros mostrados na tela e os inesperados ficam no arquivo `erros.log`, na pasta do usuário do JasperLivre, com os detalhes técnicos para anexar a um relato de problema. Fica só no computador, nunca é enviado. Passando de 1 MB, o registro recomeça e o anterior fica em `erros.log.1`.
+
+### Segurança
+- **Todo XML lido pelo editor passa pelas mesmas proteções.** A leitura do `fonts.xml` de uma extensão de fonte (.jar) e a dos trechos guardados do formato 7 não tinham todas elas: agora nenhum desses arquivos consegue incluir outros arquivos do computador, acessar a rede ou travar o editor com entidades que se multiplicam. Os `.jrxml` antigos, com o DOCTYPE do JasperReports 3, continuam abrindo, sem buscar o DTD na rede.
+
+### Por dentro
+- O `pom.xml` dizia 0.2.0; agora acompanha o arquivo `VERSAO`, e o `ferramentas/testar.sh` reprova se os dois forem diferentes.
+
+### Testes
+- Um `.jrxml` com entidades que se multiplicam, um `.jrxml` antigo com DOCTYPE, uma extensão de fonte que tenta ler outro arquivo e o registro de erros (conteúdo e limite de 1 MB).
+
 ## 0.20.1 — 2026-12-21
 
 ### Corrigido

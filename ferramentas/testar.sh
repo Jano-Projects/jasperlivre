@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Roda os testes do JasperLivre:
 #   0. o guia de uso (docs/guia-de-uso.md) está em dia com a ajuda (F1)       — sempre
+#      e a versão do pom.xml é a do arquivo VERSAO                            — sempre
 #   1. testes do modelo (ler, editar, desfazer e gravar .jrxml)                 — sempre
 #   2. fumaça da interface: abre a janela, o designer e a prévia               — se houver tela (ou xvfb-run)
 #   3. compilação real: os .jrxml de testes/relatorios e os gerados no passo 1
@@ -18,6 +19,16 @@ etapa() { printf '\n\033[1m%s\033[0m\n' "$1"; }
 etapa "Guia de uso"
 # docs/guia-de-uso.md é gerado da ajuda (F1); se a ajuda mudou, o guia precisa ser gerado de novo.
 python3 ferramentas/gerar_guia.py --conferir
+
+etapa "Versão"
+# VERSAO é a fonte única; o pom.xml (usado pelas IDEs) precisa dizer a mesma coisa.
+VERSAO="$(tr -d '[:space:]' < VERSAO)"
+VERSAO_POM="$(sed -n '0,/<artifactId>jasperlivre<\/artifactId>/d; s|.*<version>\(.*\)</version>.*|\1|p' pom.xml | head -1)"
+if [ "$VERSAO_POM" != "$VERSAO" ]; then
+  echo "O pom.xml diz $VERSAO_POM, mas o VERSAO diz $VERSAO: atualize a <version> do pom.xml." >&2
+  exit 1
+fi
+ok "pom.xml e VERSAO: $VERSAO"
 
 etapa "Compilar"
 bash ferramentas/compilar.sh

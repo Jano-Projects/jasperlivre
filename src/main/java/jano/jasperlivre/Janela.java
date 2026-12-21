@@ -469,6 +469,7 @@ public class Janela extends JFrame {
         aj.addSeparator();
         aj.add(item("Perguntar ao Aprendiz", null, null, this::perguntarAoAprendiz));
         aj.addSeparator();
+        aj.add(item("Registro de erros", null, null, this::abrirRegistro));
         aj.add(item("Sobre o JasperLivre", "logo", null, this::sobre));
         mb.add(aj);
         return mb;
@@ -1535,7 +1536,22 @@ public class Janela extends JFrame {
 
     void erro(String titulo, Exception e) {
         log(titulo + ": " + e.getMessage());
+        Registro.erro(titulo, e);
         JOptionPane.showMessageDialog(this, e.getMessage(), titulo, JOptionPane.ERROR_MESSAGE);
+    }
+
+    /** Abre o erros.log (para anexar a um relato de problema) ou diz onde ele ficaria. */
+    void abrirRegistro() {
+        Path a = Registro.arquivo();
+        if (!Files.isRegularFile(a)) {
+            JOptionPane.showMessageDialog(this, "Nenhum erro registrado até agora.\n\nQuando houver, ficam em:\n" + a,
+                "Registro de erros", JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        try { Desktop.getDesktop().open(a.toFile()); }
+        catch (Exception e) {
+            JOptionPane.showMessageDialog(this, "O registro de erros fica em:\n" + a, "Registro de erros", JOptionPane.INFORMATION_MESSAGE);
+        }
     }
 
     void sobre() {
