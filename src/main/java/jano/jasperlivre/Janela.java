@@ -85,6 +85,7 @@ public class Janela extends JFrame {
         setIconImage(App.iconeJanela());
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         addWindowListener(new WindowAdapter() {
+            @Override public void windowOpened(WindowEvent e) { focarEditor(); }
             @Override public void windowClosing(WindowEvent e) { sair(); }
             @Override public void windowActivated(WindowEvent e) {
                 Conferencia.classpathPadrao = () -> Conferencia.classpath((Compilador.Versao) versao.getSelectedItem());
@@ -205,6 +206,44 @@ public class Janela extends JFrame {
         });
         definirZoom(PREFS.getDouble("zoom", 1.0));
         novo();
+        KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(teclasDaJanela);
+    }
+
+    // ------------------------------------------------------------------ teclado
+
+    /**
+     * Teclas que valem na janela inteira, onde quer que esteja o cursor. Sem isto, os componentes do Java ficam com
+     * algumas antes do menu: as divisões da janela usam F6 e F8, e as barras de rolagem, Ctrl+PageUp e Ctrl+PageDown.
+     */
+    private static final Set<KeyStroke> DA_JANELA = Set.of(tecla(KeyEvent.VK_F1, 0), tecla(KeyEvent.VK_F5, 0), tecla(KeyEvent.VK_F6, 0),
+        tecla(KeyEvent.VK_F8, 0), tecla(KeyEvent.VK_F9, 0), tecla(KeyEvent.VK_F9, MENU), tecla(KeyEvent.VK_PAGE_UP, MENU), tecla(KeyEvent.VK_PAGE_DOWN, MENU));
+
+    private final KeyEventDispatcher teclasDaJanela = this::teclaDaJanela;
+
+    private boolean teclaDaJanela(KeyEvent e) {
+        if (e.getID() != KeyEvent.KEY_PRESSED || KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusedWindow() != this) return false;
+        KeyStroke k = KeyStroke.getKeyStrokeForEvent(e);
+        if (!DA_JANELA.contains(k) || MenuSelectionManager.defaultManager().getSelectedPath().length > 0) return false;
+        JMenuItem i = itemDoAtalho(getJMenuBar(), k);
+        if (i == null) return false;
+        if (i.isEnabled()) SwingUtilities.notifyAction(i.getAction(), k, e, i, e.getModifiersEx());
+        return true;
+    }
+
+    private static JMenuItem itemDoAtalho(MenuElement m, KeyStroke k) {
+        if (m instanceof JMenuItem && !(m instanceof JMenu) && k.equals(((JMenuItem) m).getAccelerator())) return (JMenuItem) m;
+        for (MenuElement s : m.getSubElements()) { JMenuItem i = itemDoAtalho(s, k); if (i != null) return i; }
+        return null;
+    }
+
+    /** Leva o cursor à folha (ou ao XML), para Delete, setas, Ctrl+A, Ctrl+C e Ctrl+V agirem no relatório. */
+    void focarEditor() {
+        SwingUtilities.invokeLater(() -> (abas.getSelectedIndex() == 1 ? xml : designer).requestFocusInWindow());
+    }
+
+    @Override public void dispose() {
+        KeyboardFocusManager.getCurrentKeyboardFocusManager().removeKeyEventDispatcher(teclasDaJanela);
+        super.dispose();
     }
 
     // ------------------------------------------------------------------ construção da interface
@@ -265,6 +304,8 @@ public class Janela extends JFrame {
         zoom.setMaximumSize(new Dimension(125, 30));
         zoom.setToolTipText("Zoom (100% = tamanho real)");
         zoom.addActionListener(e -> {
+            Component dono = KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
+            if (dono != null && SwingUtilities.isDescendingFrom(dono, zoom)) focarEditor();   // escolhido o zoom, volta à folha
             if ("Página inteira".equals(zoom.getSelectedItem())) { ajustarZoom(true); return; }
             if ("Largura".equals(zoom.getSelectedItem())) { ajustarZoom(false); return; }
             try { definirZoom(Double.parseDouble(((String) zoom.getSelectedItem()).replace("%", "").trim()) / 100); }
@@ -591,6 +632,7 @@ public class Janela extends JFrame {
         atualizarAba(d);
         atualizarTitulo();
         atualizarAcoes();
+        focarEditor();
     }
 
     /** Cabeçalho da aba: nome do arquivo (• quando alterado) e o × para fechar. */
@@ -853,6 +895,7 @@ public class Janela extends JFrame {
         if (nova == 1) mostrarXml();
         abaAnterior = nova;
         atualizarAcoes();
+        focarEditor();
     }
 
     void mostrarXml() {
@@ -1178,6 +1221,7 @@ public class Janela extends JFrame {
         ferramentas.values().forEach(b -> b.setEnabled(!previa));
         status(previa ? "Esboço da página com " + designer.origemDosDados() + ". Para o resultado real, do JasperReports, pressione F6. F5 volta ao designer." : "Designer.");
         if (previa) SwingUtilities.invokeLater(() -> ajustarZoom(true));
+        focarEditor();
     }
 
     void configurarPagina() {
