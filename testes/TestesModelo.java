@@ -19,6 +19,17 @@ public class TestesModelo {
         else { falhas++; System.out.println("  ✘ " + nome); }
     }
 
+    /** Pares expressão, valor esperado. */
+    static boolean calcula(jano.jasperlivre.Avaliador av, Element contexto, int linha, Object... pares) {
+        boolean ok = true;
+        for (int i = 0; i < pares.length; i += 2) {
+            Object v;
+            try { v = av.avaliar((String) pares[i], contexto, linha); } catch (Exception e) { v = e; }
+            if (!java.util.Objects.equals(v, pares[i + 1])) { System.out.println("      " + pares[i] + " → " + v + " (esperado: " + pares[i + 1] + ")"); ok = false; }
+        }
+        return ok;
+    }
+
     public static void main(String[] args) throws Exception {
         String original = Files.readString(Path.of("testes/relatorios/pedidos.jrxml"));
         Files.createDirectories(Path.of("build/testes"));
@@ -305,7 +316,7 @@ public class TestesModelo {
             && csv.get(2).get("CLIENTE").equals("Gama \"Ltda\"") && csv.get(0).get("VALOR").equals("1.234,56"));
         String modelo = jano.jasperlivre.Previa.csvModelo(new Relatorio(Files.readString(Path.of("testes/relatorios/pedidos.jrxml"))));
         conferir("CSV modelo com os campos", modelo.split("\r\n")[0].replace("\uFEFF", "").split(";").length == 4);
-        conferir("dados de exemplo coerentes", jano.jasperlivre.Previa.exemplo("NOT_ST_CNPJEMIT", "java.lang.String", 0).equals("43238138000136")
+        conferir("dados de exemplo coerentes", jano.jasperlivre.Previa.exemplo("NOT_ST_CNPJEMIT", "java.lang.String", 0).equals("11222333000181")
             && ((String) jano.jasperlivre.Previa.exemplo("NOT_ST_CHAVEACESSO", "java.lang.String", 0)).length() >= 44
             && jano.jasperlivre.Previa.exemplo("VALOR", "java.math.BigDecimal", 0) instanceof java.math.BigDecimal);
 
@@ -722,6 +733,59 @@ public class TestesModelo {
             && so7.texto().contains("algoNovo=\"1\""));
         Files.createDirectories(Path.of("build/testes/formato7"));
         Files.writeString(Path.of("build/testes/formato7/vendas.jrxml"), gravado7); // fora de build/testes/*.jrxml, que a etapa 3 compila com o JasperReports 6
+
+        // ---------------------------------------------------------------- prévia da página: valores, condições e rotação
+        Relatorio dn = new Relatorio(Files.readString(Path.of("testes/relatorios/danfe-paisagem.jrxml")));
+        jano.jasperlivre.Avaliador av = new jano.jasperlivre.Avaliador(dn, null, java.util.Map.of("P_PATH", "/x/"), null);
+        Element raizDn = dn.raiz();
+        conferir("prévia: textos, trechos e formatos calculados como no Java", calcula(av, raizDn, 3,
+            "\"Nº \" + new java.text.DecimalFormat(\"#,##0\").format(1234567)", "Nº 1.234.567",
+            "$F{NOT_ST_CNPJDEST}.substring(0,2) + \".\" + $F{NOT_ST_CNPJDEST}.substring(2,5)", "11.222",
+            "$V{V_LOGO}", "/x/logo.png", "$V{REPORT_COUNT} * 2 + 1", 7, "7 / 2", 3, "1 + 2 + \"a\" + 1 + 2", "3a12",
+            "$F{NOT_ST_NATOP} == null ? \"-\" : $F{NOT_ST_NATOP}.trim().toUpperCase()", "NATOP 3",
+            "IF($V{REPORT_COUNT} > 2, \"sim\", \"não\")", "sim", "((String) null) == null", true,
+            "new java.math.BigDecimal(\"10\").divide(new java.math.BigDecimal(\"3\"), 2, java.math.BigDecimal.ROUND_HALF_UP)", new java.math.BigDecimal("3.33"),
+            "((String) null).trim()", null, "$F{NOT_CH_ENTREGA}.equals(\"S\") || $P{NAO_EXISTE} == null || true", true));
+        java.math.BigDecimal somaDn = java.math.BigDecimal.ZERO;
+        for (int i = 0; i < 3; i++) somaDn = somaDn.add((java.math.BigDecimal) jano.jasperlivre.Previa.exemplo("V", "java.math.BigDecimal", i));
+        conferir("prévia: total soma as linhas mostradas", calcula(av, raizDn, 3, "$V{V_TOTAL}", somaDn));
+        conferir("prévia: \"Imprimir quando\" (falso e nulo escondem; o que não dá para saber mostra)",
+            !av.imprime("$F{NOT_CH_ENTREGA}.equals(\"S\")", raizDn, 1) && av.imprime("$F{NOT_CH_ENTREGA}.equals(\"N\")", raizDn, 1)
+            && !av.imprime("((String) null).equals(\"S\")", raizDn, 1) && av.imprime("algumaClasse.metodo($F{NOT_ST_NATOP})", raizDn, 1)
+            && av.imprime("algumaClasse.metodo(1) || ((String) null).isEmpty()", raizDn, 1)
+            && !av.imprime("algumaClasse.metodo(1) && false", raizDn, 1) && av.imprime("", raizDn, 1));
+        conferir("prévia: nada do relatório é executado", av.imprime("System.exit(0) == null", raizDn, 1)
+            && av.imprime("Runtime.getRuntime().exec(\"x\") == null", raizDn, 1) && av.imprime("new java.io.File(\"x\").delete()", raizDn, 1));
+        jano.jasperlivre.Avaliador avCsv = new jano.jasperlivre.Avaliador(dn, List.of(java.util.Map.of("NOT_CH_ENTREGA", "S", "NOT_RE_VPROD", "1.242,56")), null, null);
+        conferir("prévia: com o CSV, valem os dados dele", avCsv.imprime("$F{NOT_CH_ENTREGA}.equals(\"S\")", raizDn, 1)
+            && calcula(avCsv, raizDn, 1, "$F{NOT_RE_VPROD}", new java.math.BigDecimal("1242.56"), "$F{NOT_ST_NATOP}", null));
+        Element girado = Relatorio.elementos(dn.bandaDaSecao("background")).get(1);
+        conferir("rotação lida do elemento", Relatorio.efetivo(girado, "rotation").equals("Left"));
+        String chaveEx = (String) jano.jasperlivre.Previa.exemplo("NOT_ST_CHAVEACESSO", "java.lang.String", 0);
+        conferir("chave de acesso de exemplo com 44 dígitos", chaveEx.matches("\\d{44}"));
+
+        // ---------------------------------------------------------------- abrir e gravar com segurança
+        Path pastaArq = Files.createDirectories(Path.of("build/testes/arquivos"));
+        Path latin = pastaArq.resolve("latin.jrxml");
+        Files.writeString(latin, Relatorio.modeloNovo().replace("UTF-8", "ISO-8859-1"), java.nio.charset.StandardCharsets.ISO_8859_1);
+        conferir("lê .jrxml antigo em ISO-8859-1", new Relatorio(Relatorio.lerArquivo(latin)).xml().contains("Título do relatório"));
+        conferir("cabeçalho ISO-8859-1 num texto já lido não troca os acentos", new Relatorio(Relatorio.modeloNovo().replace("UTF-8", "ISO-8859-1")).xml().contains("Título do relatório"));
+        Relatorio pai = new Relatorio(Relatorio.modeloNovo());
+        pai.definirPasta(pastaArq);
+        Element subLatin = pai.novoElemento(pai.bandaDaSecao("title"), "subreport", 0, 0, 100, 20, "\"latin.jasper\"");
+        conferir("sub-relatório em ISO-8859-1 é encontrado", pai.subrelatorio(subLatin) != null);
+        Relatorio.gravarArquivo(latin, "conteúdo novo");
+        try (java.util.stream.Stream<Path> sobras = Files.list(pastaArq)) {
+            conferir("gravar troca o arquivo inteiro e não deixa temporário", Files.readString(latin).equals("conteúdo novo") && sobras.noneMatch(p -> p.toString().endsWith(".tmp")));
+        }
+        Path segredo = pastaArq.resolve("segredo.txt");
+        Files.writeString(segredo, "SEGREDO");
+        String xxe = "<!DOCTYPE jasperReport [<!ENTITY x SYSTEM \"" + segredo.toUri() + "\">]>";
+        String comEntidade = Relatorio.modeloNovo().replaceFirst("<jasperReport", xxe + "<jasperReport").replace("<![CDATA[Título do relatório]]>", "&x;");
+        boolean vazou;
+        try { vazou = new Relatorio(comEntidade).raiz().getTextContent().contains("SEGREDO"); } catch (Exception recusado) { vazou = false; }
+        conferir("um .jrxml não consegue puxar outro arquivo do computador", !vazou);
+        Files.delete(latin);   // não é mais um relatório: a ida e volta (etapa 7) percorre build/testes
 
         System.out.println("\n" + (total - falhas) + " de " + total + " testes passaram.");
         System.exit(falhas == 0 ? 0 : 1);

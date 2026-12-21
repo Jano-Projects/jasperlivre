@@ -1,6 +1,6 @@
 # JasperLivre
 
-Versão 0.19.0 — editor livre de relatórios JasperReports (.jrxml → .jasper).
+Versão 0.20.0 — editor livre de relatórios JasperReports (.jrxml → .jasper).
 
 > Este guia é a mesma ajuda que o JasperLivre mostra na tecla **F1**, convertida para o GitHub.
 > Gerado por `ferramentas/gerar_guia.py` a partir de `src/main/resources/jano/jasperlivre/ajuda.html`:
@@ -325,7 +325,9 @@ A conferência (F8) avisa sobre fontes sem extensão na versão escolhida.
 
 Em *Relatório → Configurar página* você escolhe o papel (A4, Carta, Ofício…), a **orientação** (retrato ou paisagem) e as margens. O designer mostra a folha no tamanho real (zoom 100%), com as margens em cinza e a área útil delimitada em azul.
 
-O botão **Prévia** mostra como uma página impressa ficaria: título, cabeçalhos, o detalhe repetido até encher a página e o rodapé no fim da folha. Os valores são fictícios (`‹NOME›`), pois a prévia não acessa o banco.
+O botão **Prévia** (F5) mostra um **esboço rápido** da página: título, cabeçalhos, o detalhe repetido, os totais e o rodapé no fim da folha. Os campos aparecem com dados de exemplo, ou com o CSV e os parâmetros escolhidos na [prévia real](#prévia-real-pdf). O *Imprimir quando*, a rotação dos textos, as bordas de cada lado e as linhas vazias removidas são respeitados. Quando uma expressão usa algo que o esboço não sabe calcular, aparece o nome do campo (`‹NOME›`) e o elemento é mostrado.
+
+> **Atenção:** O esboço é desenhado pelo editor. Textos que esticam, sub-relatórios que crescem, quebras de página e totais por grupo só aparecem como no sistema na [prévia real](#prévia-real-pdf) (F6), gerada pelo JasperReports.
 
 ## Compilar e versões do JasperReports
 

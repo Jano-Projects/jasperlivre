@@ -71,7 +71,7 @@ public final class App {
     /** Confere as fórmulas de um .jrxml e lista os problemas; com uma versão, confere também as funções (TRIM, IF…). */
     private static void conferirArquivo(String[] args) {
         try {
-            Relatorio r = new Relatorio(Files.readString(Paths.get(args[1])));
+            Relatorio r = new Relatorio(Relatorio.lerArquivo(Paths.get(args[1])));
             r.definirPasta(Paths.get(args[1]).toAbsolutePath().getParent());
             Compilador.Versao v = args.length < 3 ? null : Compilador.versoes().stream().filter(x -> x.nome.equals(args[2])).findFirst().orElse(null);
             if (args.length == 3 && v == null) { System.out.println("ERRO: versão do JasperReports não encontrada: " + args[2]); System.exit(2); }
@@ -89,7 +89,7 @@ public final class App {
     /** Compara duas versões de um .jrxml; com um terceiro argumento, grava o relatório em HTML. */
     private static void compararArquivos(String[] args) {
         try {
-            Relatorio a = new Relatorio(Files.readString(Paths.get(args[1]))), b = new Relatorio(Files.readString(Paths.get(args[2])));
+            Relatorio a = new Relatorio(Relatorio.lerArquivo(Paths.get(args[1]))), b = new Relatorio(Relatorio.lerArquivo(Paths.get(args[2])));
             java.util.List<Comparacao.Mudanca> l = Comparacao.comparar(a, b);
             System.out.print(Comparacao.texto(l));
             if (args.length == 4) {

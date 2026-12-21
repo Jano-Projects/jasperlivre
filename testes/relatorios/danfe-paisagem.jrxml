@@ -1,0 +1,372 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" bottomMargin="9" columnWidth="808" leftMargin="20" name="danfe-paisagem" orientation="Landscape" pageHeight="595" pageWidth="842" rightMargin="14" topMargin="9">
+    <parameter class="java.lang.String" name="P_PATH"/>
+    <field class="java.lang.String" name="NOT_ST_NATOP"/>
+    <field class="java.lang.String" name="NOT_ST_CHAVEACESSO"/>
+    <field class="java.lang.Integer" name="NOT_IN_NNF"/>
+    <field class="java.lang.String" name="NOT_ST_XNOMEDEST"/>
+    <field class="java.lang.String" name="NOT_ST_CNPJDEST"/>
+    <field class="java.lang.String" name="NOT_CH_ENTREGA"/>
+    <field class="java.math.BigDecimal" name="NOT_RE_VPROD"/>
+    <field class="java.math.BigDecimal" name="NOT_RE_VMONO"/>
+    <field class="java.sql.Timestamp" name="NOT_DT_DEMI"/>
+    <field class="java.lang.String" name="NOT_CH_AMBIENTE"/>
+    <variable class="java.lang.String" name="V_LOGO">
+        <variableExpression><![CDATA[$P{P_PATH} + "logo.png"]]></variableExpression>
+    </variable>
+    <variable calculation="Sum" class="java.math.BigDecimal" name="V_TOTAL">
+        <variableExpression><![CDATA[$F{NOT_RE_VPROD}]]></variableExpression>
+    </variable>
+    <group name="G">
+        <groupExpression><![CDATA[$F{NOT_IN_NNF}]]></groupExpression>
+        <groupHeader>
+            <band height="60">
+                <image onErrorType="Blank">
+                    <reportElement height="60" width="600" x="100" y="0">
+                        <printWhenExpression><![CDATA[$F{NOT_CH_AMBIENTE}.equals("2")]]></printWhenExpression>
+                    </reportElement>
+                    <imageExpression><![CDATA[$P{P_PATH}+"semvalor.png"]]></imageExpression>
+                </image>
+                <image onErrorType="Blank">
+                    <reportElement height="56" width="80" x="2" y="2"/>
+                    <imageExpression><![CDATA[$V{V_LOGO}]]></imageExpression>
+                </image>
+                <staticText>
+                    <reportElement height="14" width="120" x="300" y="2"/>
+                    <textElement textAlignment="Center" verticalAlignment="Middle">
+                        <font fontName="DejaVu Sans Mono" isBold="true" size="11"/>
+                    </textElement>
+                    <text><![CDATA[DANFE]]></text>
+                </staticText>
+                <textField isBlankWhenNull="true">
+                    <reportElement height="12" width="120" x="300" y="18"/>
+                    <textElement textAlignment="Left" verticalAlignment="Middle">
+                        <font fontName="DejaVu Sans Mono" size="9"/>
+                    </textElement>
+                    <textFieldExpression><![CDATA["Nº " + new java.text.DecimalFormat("#,##0").format($F{NOT_IN_NNF})]]></textFieldExpression>
+                </textField>
+                <textField isBlankWhenNull="true">
+                    <reportElement height="12" width="120" x="300" y="32"/>
+                    <textElement textAlignment="Left" verticalAlignment="Middle">
+                        <font fontName="DejaVu Sans Mono" size="9"/>
+                    </textElement>
+                    <textFieldExpression><![CDATA["FOLHA " + $V{PAGE_NUMBER}]]></textFieldExpression>
+                </textField>
+                <textField isBlankWhenNull="true">
+                    <reportElement height="12" width="270" x="440" y="20"/>
+                    <textElement textAlignment="Center" verticalAlignment="Middle">
+                        <font fontName="DejaVu Sans Mono" size="7"/>
+                    </textElement>
+                    <textFieldExpression><![CDATA[$F{NOT_ST_CHAVEACESSO} != null && $F{NOT_ST_CHAVEACESSO}.length() >= 44 ? $F{NOT_ST_CHAVEACESSO}.substring(0,4) + " " + $F{NOT_ST_CHAVEACESSO}.substring(4,8) + " " + $F{NOT_ST_CHAVEACESSO}.substring(8) : ""]]></textFieldExpression>
+                </textField>
+                <textField isBlankWhenNull="true">
+                    <reportElement height="12" width="270" x="440" y="40"/>
+                    <textElement textAlignment="Left" verticalAlignment="Middle">
+                        <font fontName="DejaVu Sans Mono" size="7"/>
+                    </textElement>
+                    <textFieldExpression><![CDATA[$F{NOT_ST_NATOP}]]></textFieldExpression>
+                </textField>
+            </band>
+            <band height="34">
+                <staticText>
+                    <reportElement height="10" width="300" x="0" y="0"/>
+                    <textElement textAlignment="Left" verticalAlignment="Middle">
+                        <font fontName="DejaVu Sans Mono" isBold="true" size="7"/>
+                    </textElement>
+                    <text><![CDATA[DESTINATÁRIO/REMETENTE]]></text>
+                </staticText>
+                <rectangle>
+                    <reportElement height="22" width="720" x="0" y="10"/>
+                    <graphicElement>
+                        <pen lineWidth="0.5"/>
+                    </graphicElement>
+                </rectangle>
+                <staticText>
+                    <reportElement height="8" width="200" x="2" y="11"/>
+                    <textElement textAlignment="Left" verticalAlignment="Middle">
+                        <font fontName="DejaVu Sans Mono" isBold="false" size="5"/>
+                    </textElement>
+                    <text><![CDATA[NOME RAZÃO SOCIAL]]></text>
+                </staticText>
+                <textField isBlankWhenNull="true">
+                    <reportElement height="11" width="300" x="2" y="20"/>
+                    <textElement textAlignment="Left" verticalAlignment="Middle">
+                        <font fontName="DejaVu Sans Mono" size="7"/>
+                    </textElement>
+                    <textFieldExpression><![CDATA[$F{NOT_ST_XNOMEDEST}]]></textFieldExpression>
+                </textField>
+                <staticText>
+                    <reportElement height="8" width="100" x="402" y="11"/>
+                    <textElement textAlignment="Left" verticalAlignment="Middle">
+                        <font fontName="DejaVu Sans Mono" isBold="false" size="5"/>
+                    </textElement>
+                    <text><![CDATA[CNPJ / CPF]]></text>
+                </staticText>
+                <textField isBlankWhenNull="true">
+                    <reportElement height="11" width="150" x="402" y="20"/>
+                    <textElement textAlignment="Left" verticalAlignment="Middle">
+                        <font fontName="DejaVu Sans Mono" size="7"/>
+                    </textElement>
+                    <textFieldExpression><![CDATA[$F{NOT_ST_CNPJDEST}.length() == 14 ? $F{NOT_ST_CNPJDEST}.substring(0,2)+"."+$F{NOT_ST_CNPJDEST}.substring(2,5)+"."+$F{NOT_ST_CNPJDEST}.substring(5,8)+"/"+$F{NOT_ST_CNPJDEST}.substring(8,12)+"-"+$F{NOT_ST_CNPJDEST}.substring(12) : $F{NOT_ST_CNPJDEST}]]></textFieldExpression>
+                </textField>
+                <textField isBlankWhenNull="true" pattern="dd/MM/yyyy">
+                    <reportElement height="11" width="115" x="600" y="20"/>
+                    <textElement textAlignment="Right" verticalAlignment="Middle">
+                        <font fontName="DejaVu Sans Mono" size="7"/>
+                    </textElement>
+                    <textFieldExpression><![CDATA[$F{NOT_DT_DEMI}]]></textFieldExpression>
+                </textField>
+            </band>
+            <band height="34">
+                <printWhenExpression><![CDATA[$F{NOT_CH_ENTREGA} != null && $F{NOT_CH_ENTREGA}.equals("S")]]></printWhenExpression>
+                <staticText>
+                    <reportElement height="10" width="300" x="0" y="0"/>
+                    <textElement textAlignment="Left" verticalAlignment="Middle">
+                        <font fontName="DejaVu Sans Mono" isBold="true" size="7"/>
+                    </textElement>
+                    <text><![CDATA[INFORMAÇÕES DO LOCAL DE ENTREGA]]></text>
+                </staticText>
+                <rectangle>
+                    <reportElement height="22" width="720" x="0" y="10"/>
+                    <graphicElement>
+                        <pen lineWidth="0.5"/>
+                    </graphicElement>
+                </rectangle>
+                <staticText>
+                    <reportElement height="8" width="200" x="2" y="11"/>
+                    <textElement textAlignment="Left" verticalAlignment="Middle">
+                        <font fontName="DejaVu Sans Mono" isBold="false" size="5"/>
+                    </textElement>
+                    <text><![CDATA[NOME RAZÃO SOCIAL]]></text>
+                </staticText>
+                <textField isBlankWhenNull="true">
+                    <reportElement height="11" width="300" x="2" y="20"/>
+                    <textElement textAlignment="Left" verticalAlignment="Middle">
+                        <font fontName="DejaVu Sans Mono" size="7"/>
+                    </textElement>
+                    <textFieldExpression><![CDATA[$F{NOT_ST_XNOMEDEST}]]></textFieldExpression>
+                </textField>
+                <staticText>
+                    <reportElement height="8" width="100" x="402" y="11"/>
+                    <textElement textAlignment="Left" verticalAlignment="Middle">
+                        <font fontName="DejaVu Sans Mono" isBold="false" size="5"/>
+                    </textElement>
+                    <text><![CDATA[CNPJ / CPF]]></text>
+                </staticText>
+                <textField isBlankWhenNull="true">
+                    <reportElement height="11" width="150" x="402" y="20"/>
+                    <textElement textAlignment="Left" verticalAlignment="Middle">
+                        <font fontName="DejaVu Sans Mono" size="7"/>
+                    </textElement>
+                    <textFieldExpression><![CDATA[$F{NOT_ST_CNPJDEST}.length() == 14 ? $F{NOT_ST_CNPJDEST}.substring(0,2)+"."+$F{NOT_ST_CNPJDEST}.substring(2,5)+"."+$F{NOT_ST_CNPJDEST}.substring(5,8)+"/"+$F{NOT_ST_CNPJDEST}.substring(8,12)+"-"+$F{NOT_ST_CNPJDEST}.substring(12) : $F{NOT_ST_CNPJDEST}]]></textFieldExpression>
+                </textField>
+                <textField isBlankWhenNull="true" pattern="dd/MM/yyyy">
+                    <reportElement height="11" width="115" x="600" y="20"/>
+                    <textElement textAlignment="Right" verticalAlignment="Middle">
+                        <font fontName="DejaVu Sans Mono" size="7"/>
+                    </textElement>
+                    <textFieldExpression><![CDATA[$F{NOT_DT_DEMI}]]></textFieldExpression>
+                </textField>
+            </band>
+            <band height="34">
+                <printWhenExpression><![CDATA["S".equals($F{NOT_CH_ENTREGA})]]></printWhenExpression>
+                <staticText>
+                    <reportElement height="10" width="300" x="0" y="0"/>
+                    <textElement textAlignment="Left" verticalAlignment="Middle">
+                        <font fontName="DejaVu Sans Mono" isBold="true" size="7"/>
+                    </textElement>
+                    <text><![CDATA[INFORMAÇÕES DO LOCAL DE RETIRADA]]></text>
+                </staticText>
+                <rectangle>
+                    <reportElement height="22" width="720" x="0" y="10"/>
+                    <graphicElement>
+                        <pen lineWidth="0.5"/>
+                    </graphicElement>
+                </rectangle>
+                <staticText>
+                    <reportElement height="8" width="200" x="2" y="11"/>
+                    <textElement textAlignment="Left" verticalAlignment="Middle">
+                        <font fontName="DejaVu Sans Mono" isBold="false" size="5"/>
+                    </textElement>
+                    <text><![CDATA[NOME RAZÃO SOCIAL]]></text>
+                </staticText>
+                <textField isBlankWhenNull="true">
+                    <reportElement height="11" width="300" x="2" y="20"/>
+                    <textElement textAlignment="Left" verticalAlignment="Middle">
+                        <font fontName="DejaVu Sans Mono" size="7"/>
+                    </textElement>
+                    <textFieldExpression><![CDATA[$F{NOT_ST_XNOMEDEST}]]></textFieldExpression>
+                </textField>
+                <staticText>
+                    <reportElement height="8" width="100" x="402" y="11"/>
+                    <textElement textAlignment="Left" verticalAlignment="Middle">
+                        <font fontName="DejaVu Sans Mono" isBold="false" size="5"/>
+                    </textElement>
+                    <text><![CDATA[CNPJ / CPF]]></text>
+                </staticText>
+                <textField isBlankWhenNull="true">
+                    <reportElement height="11" width="150" x="402" y="20"/>
+                    <textElement textAlignment="Left" verticalAlignment="Middle">
+                        <font fontName="DejaVu Sans Mono" size="7"/>
+                    </textElement>
+                    <textFieldExpression><![CDATA[$F{NOT_ST_CNPJDEST}.length() == 14 ? $F{NOT_ST_CNPJDEST}.substring(0,2)+"."+$F{NOT_ST_CNPJDEST}.substring(2,5)+"."+$F{NOT_ST_CNPJDEST}.substring(5,8)+"/"+$F{NOT_ST_CNPJDEST}.substring(8,12)+"-"+$F{NOT_ST_CNPJDEST}.substring(12) : $F{NOT_ST_CNPJDEST}]]></textFieldExpression>
+                </textField>
+                <textField isBlankWhenNull="true" pattern="dd/MM/yyyy">
+                    <reportElement height="11" width="115" x="600" y="20"/>
+                    <textElement textAlignment="Right" verticalAlignment="Middle">
+                        <font fontName="DejaVu Sans Mono" size="7"/>
+                    </textElement>
+                    <textFieldExpression><![CDATA[$F{NOT_DT_DEMI}]]></textFieldExpression>
+                </textField>
+            </band>
+            <band height="58">
+                <staticText>
+                    <reportElement height="10" width="300" x="0" y="0"/>
+                    <textElement textAlignment="Left" verticalAlignment="Middle">
+                        <font fontName="DejaVu Sans Mono" isBold="true" size="7"/>
+                    </textElement>
+                    <text><![CDATA[TOTAL DO ICMS / IPI]]></text>
+                </staticText>
+                <staticText>
+                    <reportElement height="22" isRemoveLineWhenBlank="true" width="200" x="0" y="10">
+                        <printWhenExpression><![CDATA[$F{NOT_RE_VMONO}.compareTo(new java.math.BigDecimal("1000")) > 0]]></printWhenExpression>
+                    </reportElement>
+                    <box>
+                        <pen lineWidth="0.5"/>
+                    </box>
+                    <textElement textAlignment="Left" verticalAlignment="Middle">
+                        <font fontName="DejaVu Sans Mono" isBold="false" size="6"/>
+                    </textElement>
+                    <text><![CDATA[VALOR MONOFÁSICO]]></text>
+                </staticText>
+                <staticText>
+                    <reportElement height="12" width="120" x="0" y="32"/>
+                    <textElement textAlignment="Left" verticalAlignment="Middle">
+                        <font fontName="DejaVu Sans Mono" isBold="false" size="5"/>
+                    </textElement>
+                    <text><![CDATA[VALOR DO ICMS]]></text>
+                </staticText>
+                <textField isBlankWhenNull="true" pattern="#,##0.00">
+                    <reportElement height="14" width="120" x="0" y="42"/>
+                    <textElement textAlignment="Right" verticalAlignment="Middle">
+                        <font fontName="DejaVu Sans Mono" size="7"/>
+                    </textElement>
+                    <textFieldExpression><![CDATA[$F{NOT_RE_VPROD}]]></textFieldExpression>
+                </textField>
+                <line>
+                    <reportElement height="1" width="720" x="0" y="57"/>
+                    <graphicElement>
+                        <pen lineStyle="Dashed" lineWidth="0.5"/>
+                    </graphicElement>
+                </line>
+            </band>
+        </groupHeader>
+        <groupFooter>
+            <band height="16">
+                <staticText>
+                    <reportElement height="14" width="300" x="0" y="0"/>
+                    <box>
+                        <bottomPen lineWidth="1"/>
+                    </box>
+                    <textElement>
+                        <font fontName="DejaVu Sans Mono" size="7"/>
+                    </textElement>
+                    <text><![CDATA[TOTAL (só linha de baixo)]]></text>
+                </staticText>
+                <textField isBlankWhenNull="true" pattern="#,##0.00">
+                    <reportElement height="14" width="115" x="600" y="0"/>
+                    <textElement textAlignment="Right" verticalAlignment="Middle">
+                        <font fontName="DejaVu Sans Mono" size="7"/>
+                    </textElement>
+                    <textFieldExpression><![CDATA[$V{V_TOTAL}]]></textFieldExpression>
+                </textField>
+            </band>
+        </groupFooter>
+    </group>
+    <background>
+        <band height="575">
+            <line>
+                <reportElement height="570" width="1" x="730" y="0"/>
+                <graphicElement>
+                    <pen lineStyle="Dashed" lineWidth="1"/>
+                </graphicElement>
+            </line>
+            <textField isBlankWhenNull="true">
+                <reportElement height="440" width="14" x="738" y="120"/>
+                <textElement rotation="Left" textAlignment="Left" verticalAlignment="Middle">
+                    <font fontName="DejaVu Sans Mono" size="6"/>
+                </textElement>
+                <textFieldExpression><![CDATA["RECEBEMOS DE EMPRESA EXEMPLO LTDA OS PRODUTOS/SERVIÇOS DA NOTA FISCAL " + $F{NOT_IN_NNF}]]></textFieldExpression>
+            </textField>
+            <staticText>
+                <reportElement height="440" width="14" x="756" y="120"/>
+                <box>
+                    <pen lineWidth="0.5"/>
+                </box>
+                <textElement rotation="Left" textAlignment="Left" verticalAlignment="Middle">
+                    <font fontName="DejaVu Sans Mono" isBold="false" size="6"/>
+                </textElement>
+                <text><![CDATA[DATA DE RECEBIMENTO]]></text>
+            </staticText>
+            <staticText>
+                <reportElement height="200" width="14" x="772" y="120"/>
+                <box>
+                    <pen lineWidth="0.5"/>
+                </box>
+                <textElement rotation="Right" textAlignment="Left" verticalAlignment="Middle">
+                    <font fontName="DejaVu Sans Mono" isBold="false" size="6"/>
+                </textElement>
+                <text><![CDATA[GIRADO À DIREITA]]></text>
+            </staticText>
+            <staticText>
+                <reportElement height="14" width="34" x="772" y="400"/>
+                <box>
+                    <pen lineWidth="0.5"/>
+                </box>
+                <textElement rotation="UpsideDown" textAlignment="Left" verticalAlignment="Middle">
+                    <font fontName="DejaVu Sans Mono" isBold="false" size="6"/>
+                </textElement>
+                <text><![CDATA[AVESSO]]></text>
+            </staticText>
+        </band>
+    </background>
+    <detail>
+        <band height="14">
+            <textField isBlankWhenNull="true">
+                <reportElement height="12" width="40" x="0" y="0"/>
+                <textElement textAlignment="Left" verticalAlignment="Middle">
+                    <font fontName="DejaVu Sans Mono" size="7"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$V{REPORT_COUNT}]]></textFieldExpression>
+            </textField>
+            <textField isBlankWhenNull="true">
+                <reportElement height="12" width="300" x="50" y="0"/>
+                <textElement textAlignment="Left" verticalAlignment="Middle">
+                    <font fontName="DejaVu Sans Mono" size="7"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$F{NOT_ST_NATOP}]]></textFieldExpression>
+            </textField>
+            <textField isBlankWhenNull="true" pattern="#,##0.00">
+                <reportElement height="12" width="115" x="600" y="0"/>
+                <textElement textAlignment="Right" verticalAlignment="Middle">
+                    <font fontName="DejaVu Sans Mono" size="7"/>
+                </textElement>
+                <textFieldExpression><![CDATA[$F{NOT_RE_VPROD}]]></textFieldExpression>
+            </textField>
+        </band>
+    </detail>
+    <pageFooter>
+        <band height="60">
+            <staticText>
+                <reportElement height="58" width="720" x="0" y="0"/>
+                <box>
+                    <pen lineWidth="0.5"/>
+                </box>
+                <textElement textAlignment="Left" verticalAlignment="Middle">
+                    <font fontName="DejaVu Sans Mono" isBold="false" size="7"/>
+                </textElement>
+                <text><![CDATA[DADOS ADICIONAIS]]></text>
+            </staticText>
+        </band>
+    </pageFooter>
+</jasperReport>

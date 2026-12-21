@@ -273,7 +273,7 @@ public class Janela extends JFrame {
         tb.add(zoom);
         tb.add(botao(acao("", "zoom+", null, "Aumentar zoom (Ctrl+=)", () -> definirZoom(designer.zoom() * 1.25))));
         tb.addSeparator();
-        botaoPrevia.setToolTipText("Mostrar como a página será impressa (F5)");
+        botaoPrevia.setToolTipText("Esboço rápido da página, com dados de exemplo (F5). Para o resultado do JasperReports, use a Prévia real (F6)");
         botaoPrevia.setFocusable(false);
         botaoPrevia.addActionListener(e -> alternarPrevia(botaoPrevia.isSelected()));
         tb.add(botaoPrevia);
@@ -691,14 +691,10 @@ public class Janela extends JFrame {
         Documento ja = documentoDe(p);
         if (ja != null) { ativar(ja); status("Já estava aberto: " + p.getFileName()); return; }
         try {
-            String conteudo = Files.readString(p, StandardCharsets.UTF_8);
-            carregar(conteudo, p.toAbsolutePath());
+            carregar(Relatorio.lerArquivo(p), p.toAbsolutePath());
             PREFS.put("pasta", p.toAbsolutePath().getParent().toString());
             lembrarRecente(p.toAbsolutePath());
             status("Aberto: " + p.getFileName());
-        } catch (java.nio.charset.MalformedInputException e) {
-            try { carregar(Files.readString(p, StandardCharsets.ISO_8859_1), p.toAbsolutePath()); status("Aberto (codificação ISO-8859-1): " + p.getFileName()); }
-            catch (Exception ex) { erro("Não foi possível abrir o arquivo", ex); }
         } catch (Exception e) {
             erro("Não foi possível abrir o arquivo", e);
         }
@@ -724,7 +720,7 @@ public class Janela extends JFrame {
         try {
             Compilador.Versao v = (Compilador.Versao) versao.getSelectedItem();
             rel.marcarVersao(App.VERSAO, v == null ? null : v.nome);
-            Files.writeString(arquivo, rel.texto(), StandardCharsets.UTF_8);
+            Relatorio.gravarArquivo(arquivo, rel.texto());
             rel.marcarSalvo();
             atualizarAba(atual);
             lembrarRecente(arquivo);
@@ -747,9 +743,17 @@ public class Janela extends JFrame {
     }
 
     void sair() {
+        // primeiro o XML pendente da aba atual: enquanto ele tiver erro, não dá para passar às outras abas
+        Documento resolvido = null;
+        if (xmlSujo) {
+            if (!confirmarDescarte()) return;
+            xmlSujo = false;
+            resolvido = atual;
+        }
         for (Documento d : new ArrayList<>(documentos)) {
-            if (!d.rel.isModificado() && !(d == atual && xmlSujo)) continue;
+            if (d == resolvido || !d.rel.isModificado()) continue;
             ativar(d);
+            if (atual != d) return;
             if (!confirmarDescarte()) return;
         }
         PREFS.putBoolean("maximizada", (getExtendedState() & MAXIMIZED_BOTH) != 0);
@@ -1042,7 +1046,7 @@ public class Janela extends JFrame {
         List<String> naoEncontrados = new ArrayList<>();
         for (int i = 0; i < fila.size() && i < 100; i++) {
             try {
-                Relatorio r = new Relatorio(Files.readString(fila.get(i), StandardCharsets.UTF_8));
+                Relatorio r = new Relatorio(Relatorio.lerArquivo(fila.get(i)));
                 for (org.w3c.dom.Element s : r.subrelatorios()) {
                     String arq = Relatorio.arquivoSubrelatorio(s);
                     if (arq == null) { naoEncontrados.add("(expressão sem nome fixo) em " + fila.get(i).getFileName()); continue; }
@@ -1168,10 +1172,11 @@ public class Janela extends JFrame {
 
     void alternarPrevia(boolean previa) {
         if (abas.getSelectedIndex() != 0) abas.setSelectedIndex(0);
+        if (previa) designer.setDadosDaPrevia(DialogoPrevia.dadosGuardados(rel, arquivo));
         designer.setPrevia(previa);
         botaoPrevia.setSelected(previa);
         ferramentas.values().forEach(b -> b.setEnabled(!previa));
-        status(previa ? "Prévia da página com dados fictícios. Pressione F5 para voltar ao designer." : "Designer.");
+        status(previa ? "Esboço da página com " + designer.origemDosDados() + ". Para o resultado real, do JasperReports, pressione F6. F5 volta ao designer." : "Designer.");
         if (previa) SwingUtilities.invokeLater(() -> ajustarZoom(true));
     }
 
@@ -1431,7 +1436,7 @@ public class Janela extends JFrame {
                     if (Compilador.recuperar((Compilador.Versao) versao.getSelectedItem(), outro, jrxml, s -> { }) == null)
                         throw new java.io.IOException("Nenhuma versão do JasperReports conseguiu ler " + outro.getFileName());
                 }
-                return new Relatorio(java.nio.file.Files.readString(jrxml));
+                return new Relatorio(Relatorio.lerArquivo(jrxml));
             }
             @Override protected void done() {
                 setCursor(Cursor.getDefaultCursor());

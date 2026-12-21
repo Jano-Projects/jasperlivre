@@ -337,8 +337,12 @@ e reinicie o sistema ou o visualizador.</li>
 <h2><a name="pagina"></a>Página, orientação e prévia de impressão</h2>
 <p>Em <i>Relatório → Configurar página</i> você escolhe o papel (A4, Carta, Ofício…), a <b>orientação</b> (retrato ou paisagem) e as margens.
 O designer mostra a folha no tamanho real (zoom 100%), com as margens em cinza e a área útil delimitada em azul.</p>
-<p>O botão <b>Prévia</b> mostra como uma página impressa ficaria: título, cabeçalhos, o detalhe repetido até encher a página e o rodapé no fim da folha.
-Os valores são fictícios (<code>‹NOME›</code>), pois a prévia não acessa o banco.</p>
+<p>O botão <b>Prévia</b> (F5) mostra um <b>esboço rápido</b> da página: título, cabeçalhos, o detalhe repetido, os totais e o rodapé no fim da folha.
+Os campos aparecem com dados de exemplo, ou com o CSV e os parâmetros escolhidos na <a href="#previa-real">prévia real</a>. O <i>Imprimir quando</i>, a rotação dos textos,
+as bordas de cada lado e as linhas vazias removidas são respeitados. Quando uma expressão usa algo que o esboço não sabe calcular, aparece o nome do campo (<code>‹NOME›</code>)
+e o elemento é mostrado.</p>
+<p class="cuidado">O esboço é desenhado pelo editor. Textos que esticam, sub-relatórios que crescem, quebras de página e totais por grupo só aparecem como no sistema na
+<a href="#previa-real">prévia real</a> (F6), gerada pelo JasperReports.</p>
 
 <h2><a name="compilar"></a>Compilar e versões do JasperReports</h2>
 <p>O .jasper precisa ser compilado com a <b>mesma versão</b> (ou compatível) do JasperReports usada pelo sistema que imprime.

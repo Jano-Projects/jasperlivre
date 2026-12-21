@@ -12,6 +12,7 @@ import java.util.function.DoubleConsumer;
 import java.util.function.Supplier;
 import javax.imageio.ImageIO;
 import javax.swing.*;
+import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
 import static jano.jasperlivre.Relatorio.*;
@@ -84,9 +85,9 @@ public class Designer extends JComponent {
 
     // ------------------------------------------------------------------ API
 
-    public void setRelatorio(Relatorio r) { rel = r; sel.clear(); selBanda = null; imagens.clear(); atualizar(); }
+    public void setRelatorio(Relatorio r) { rel = r; dados = null; dadosDosSubs.clear(); sel.clear(); selBanda = null; imagens.clear(); atualizar(); }
     /** Pasta do relatório: as imagens com caminho relativo ("logo.png") são procuradas nela. */
-    public void setPastaBase(Path p) { pastaBase = p; imagens.clear(); repaint(); }
+    public void setPastaBase(Path p) { pastaBase = p; dados = null; imagens.clear(); repaint(); }
     public Relatorio relatorio() { return rel; }
     public double zoom() { return zoom; }
     public void setZoom(double z) { zoom = Math.max(0.25, Math.min(4, z)); atualizar(); }
@@ -133,6 +134,8 @@ public class Designer extends JComponent {
     /** Recalcula posições depois de qualquer alteração no relatório. */
     public void atualizar() {
         limparInvalidos();
+        if (dados != null) dados.esquecer();   // os valores podem ter mudado com a alteração
+        dadosDosSubs.clear();
         if (!valido(selBanda)) selBanda = null;
         calcularFaixas();
         revalidate();
@@ -857,89 +860,256 @@ public class Designer extends JComponent {
         }
     }
 
-    /** Prévia: uma página "impressa", com o detalhe repetido e dados fictícios. */
+    // ------------------------------------------------------------------ prévia da página
+
+    private Avaliador dados;
+    private final Map<Document, Avaliador> dadosDosSubs = new HashMap<>();
+    private boolean continua;
+
+    /** De onde vêm os valores da prévia: exemplo, ou o CSV e os parâmetros escolhidos na prévia real. */
+    public void setDadosDaPrevia(Avaliador a) { dados = a; repaint(); }
+    public String origemDosDados() { return dados != null && dados.usaCsv() ? "os dados do CSV" : "dados de exemplo"; }
+
+    /** O avaliador do relatório a que o elemento pertence (este ou um sub-relatório desenhado dentro dele). */
+    private Avaliador dadosDe(Element el) {
+        if (dados == null) dados = new Avaliador(rel, null, null, pastaBase);
+        return dadosDosSubs.getOrDefault(el.getOwnerDocument(), dados);
+    }
+
+    private String textoImpresso(Element el, int linha) { return previa ? dadosDe(el).texto(el, linha) : textoPrevia(el, linha); }
+
+    /** Um elemento que será impresso, já na posição em que sai: {elemento, y, altura}. */
+    private record Impresso(Element el, int y, int altura) { }
+    /** O que sobra de uma seção (ou moldura) depois do "Imprimir quando" e das linhas vazias removidas. */
+    private record Disposicao(List<Impresso> itens, int altura) { }
+
+    private Disposicao dispor(Element container, int altura, int linha) {
+        List<Impresso> visiveis = new ArrayList<>();
+        List<int[]> vazios = new ArrayList<>();
+        for (Element el : elementos(container)) {
+            Element re = reportElement(el);
+            int y = num(re, "y", 0), h = num(re, "height", 0);
+            boolean remover = "true".equals(re.getAttribute("isRemoveLineWhenBlank"));
+            boolean sai = dadosDe(el).imprime(imprimirQuando(el), el, linha)
+                && !(remover && tipo(el).equals("textField") && textoImpresso(el, linha).isEmpty());
+            if (sai) visiveis.add(new Impresso(el, y, h));
+            else if (remover && h > 0) vazios.add(new int[]{y, y + h});
+        }
+        // só some a faixa em que nada mais é impresso (a regra do JasperReports)
+        vazios.removeIf(v -> visiveis.stream().anyMatch(i -> i.y < v[1] && i.y + i.altura > v[0]));
+        vazios.sort(Comparator.comparingInt(v -> v[0]));
+        List<int[]> faixas = new ArrayList<>();
+        for (int[] v : vazios) {
+            int[] u = faixas.isEmpty() ? null : faixas.get(faixas.size() - 1);
+            if (u != null && v[0] <= u[1]) u[1] = Math.max(u[1], v[1]); else faixas.add(v);
+        }
+        if (faixas.isEmpty()) return new Disposicao(visiveis, altura);
+        List<Impresso> l = new ArrayList<>();
+        for (Impresso i : visiveis) l.add(new Impresso(i.el, i.y - acima(faixas, i.y), i.altura));
+        return new Disposicao(l, Math.max(0, altura - acima(faixas, Integer.MAX_VALUE)));
+    }
+
+    private static int acima(List<int[]> faixas, int y) {
+        int t = 0;
+        for (int[] f : faixas) if (f[1] <= y) t += f[1] - f[0];
+        return t;
+    }
+
+    /** A seção como sai impressa na linha, ou null se a condição dela não deixa imprimir. */
+    private Disposicao disporBanda(Element banda, int linha) {
+        if (banda == null) return null;
+        Element q = filho(banda, "printWhenExpression");
+        if (q != null && !dadosDe(banda).imprime(q.getTextContent().trim(), banda, linha)) return null;
+        return dispor(banda, altura(banda), linha);
+    }
+
+    private static int alturaDe(Disposicao d) { return d == null ? 0 : d.altura; }
+
+    /**
+     * Esboço de uma página: valores de exemplo (ou do CSV), "Imprimir quando", linhas vazias removidas e o detalhe
+     * repetido. O que depende do JasperReports (texto que estica, quebra de página, totais por grupo) só a prévia real mostra.
+     */
     private void desenharPrevia(Graphics2D g) {
         int esq = rel.margem("left"), topo = rel.margem("top"), fim = rel.alturaPagina() - rel.margem("bottom");
-        Element titulo = rel.bandaDaSecao("title"), cabPag = rel.bandaDaSecao("pageHeader"), cabCol = rel.bandaDaSecao("columnHeader"),
-            rodCol = rel.bandaDaSecao("columnFooter"), rodPag = rel.bandaDaSecao("pageFooter"), resumo = rel.bandaDaSecao("summary"),
-            fundo = rel.bandaDaSecao("background");
+        continua = false;
         List<Element> detalhes = new ArrayList<>(), cabGrupos = new ArrayList<>(), rodGrupos = new ArrayList<>();
         for (Faixa f : rel.faixas()) {
             if (f.secao.equals("detail")) detalhes.add(f.banda);
             if (f.secao.equals("groupHeader")) cabGrupos.add(f.banda);
             if (f.secao.equals("groupFooter")) rodGrupos.add(f.banda);
         }
-        if (fundo != null) desenharBanda(g, fundo, esq, topo, 1);
+        Shape clip = g.getClip();
+        g.clipRect(telaX(0), telaY(0), telaX(rel.larguraPagina()) - telaX(0), telaY(rel.alturaPagina()) - telaY(0));
+        desenharBanda(g, disporBanda(rel.bandaDaSecao("background"), 1), esq, topo, 1);
         int y = topo;
-        for (Element b : new Element[]{titulo, cabPag, cabCol}) if (b != null) { desenharBanda(g, b, esq, y, 1); y += altura(b); }
-        for (Element b : cabGrupos) { desenharBanda(g, b, esq, y, 1); y += altura(b); }
-        int reservado = altura(rodCol) + altura(rodPag);
-        int hDet = detalhes.stream().mapToInt(Relatorio::altura).sum();
-        int linha = 1;
-        while (hDet > 0 && y + hDet <= fim - reservado && linha <= 200) {
-            for (Element b : detalhes) { desenharBanda(g, b, esq, y, linha); y += altura(b); }
+        for (String s : new String[]{"title", "pageHeader", "columnHeader"}) y = desenharBanda(g, disporBanda(rel.bandaDaSecao(s), 1), esq, y, 1);
+        Disposicao rodCol = disporBanda(rel.bandaDaSecao("columnFooter"), 1), rodPag = disporBanda(rel.bandaDaSecao("pageFooter"), 1);
+        int limite = fim - alturaDe(rodPag) - alturaDe(rodCol);
+
+        Shape corpo = g.getClip();
+        g.clipRect(telaX(0), telaY(0), telaX(rel.larguraPagina()) - telaX(0), Math.max(0, telaY(limite) - telaY(0)));
+        for (Element b : cabGrupos) y = desenharBanda(g, disporBanda(b, 1), esq, y, 1);
+        if (y > limite) continua = true;
+        // com dados de exemplo, o detalhe enche a página mas deixa lugar para os totais do fim
+        int reserva = 0;
+        for (Element b : rodGrupos) reserva += alturaDe(disporBanda(b, 1));
+        reserva += alturaDe(disporBanda(rel.bandaDaSecao("summary"), 1));
+        int total = Math.min(dadosDe(rel.raiz()).linhas(), 200), linha = 0;
+        boolean csv = dadosDe(rel.raiz()).usaCsv();
+        while (!detalhes.isEmpty() && linha < total) {
+            List<Disposicao> ds = new ArrayList<>();
+            int h = 0;
+            for (Element b : detalhes) { Disposicao d = disporBanda(b, linha + 1); ds.add(d); h += alturaDe(d); }
+            if (y + h > limite) { if (csv || linha == 0) continua = true; break; }
+            if (!csv && linha > 0 && y + h > limite - reserva) break;
             linha++;
+            for (Disposicao d : ds) y = desenharBanda(g, d, esq, y, linha);
+            if (h == 0 && !csv) break;   // nada a repetir
         }
-        for (Element b : rodGrupos) if (y + altura(b) <= fim - reservado) { desenharBanda(g, b, esq, y, linha); y += altura(b); }
-        if (resumo != null && y + altura(resumo) <= fim - reservado) { desenharBanda(g, resumo, esq, y, linha); y += altura(resumo); }
-        if (rodCol != null) desenharBanda(g, rodCol, esq, y, 1);
-        if (rodPag != null) desenharBanda(g, rodPag, esq, fim - altura(rodPag), 1);
+        int ultima = Math.max(1, linha);
+        List<Element> finais = new ArrayList<>(rodGrupos);
+        finais.add(rel.bandaDaSecao("summary"));
+        for (Element b : finais) {
+            Disposicao d = disporBanda(b, ultima);
+            if (continua || y + alturaDe(d) > limite) { if (alturaDe(d) > 0) continua = true; break; }
+            y = desenharBanda(g, d, esq, y, ultima);
+        }
+        g.setClip(corpo);
+        // o rodapé da coluna fica no fim dela, a não ser que o relatório peça que ele suba
+        desenharBanda(g, rodCol, esq, "true".equals(rel.raiz().getAttribute("isFloatColumnFooter")) ? Math.min(y, limite) : limite, ultima);
+        desenharBanda(g, rodPag, esq, fim - alturaDe(rodPag), ultima);
+        g.setClip(clip);
 
         g.setColor(Tema.textoSecundario());
+        int ty = telaY(0) + 16;
         g.setFont(getFont().deriveFont(Font.BOLD, 12f));
-        g.drawString("Prévia da página", 10, telaY(0) + 16);
+        g.drawString("Esboço da página", 10, ty);
         g.setFont(getFont().deriveFont(11f));
-        g.drawString("dados fictícios", 10, telaY(0) + 32);
-        g.drawString(rel.paisagem() ? "Paisagem" : "Retrato", 10, telaY(0) + 48);
-        g.drawString(String.format("%.0f × %.0f mm", rel.larguraPagina() / MM, rel.alturaPagina() / MM), 10, telaY(0) + 64);
+        List<String> notas = new ArrayList<>(List.of(dadosDe(rel.raiz()).usaCsv() ? "dados do CSV" : "dados de exemplo",
+            (rel.paisagem() ? "Paisagem" : "Retrato") + String.format(" · %.0f × %.0f mm", rel.larguraPagina() / MM, rel.alturaPagina() / MM), "",
+            "Para o resultado real,", "do JasperReports: F6"));
+        if (continua) notas.addAll(List.of("", "O restante vai para", "a próxima página."));
+        for (String n : notas) { ty += 16; g.drawString(n, 10, ty); }
     }
 
-    private void desenharBanda(Graphics2D g, Element banda, int ox, int oy, int linha) {
-        if (banda == null) return;
-        for (Element el : elementos(banda)) desenharRecursivo(g, el, ox, oy, linha);
+    /** Desenha a seção em y e devolve onde ela termina. */
+    private int desenharBanda(Graphics2D g, Disposicao d, int ox, int oy, int linha) {
+        if (d == null) return oy;
+        for (Impresso i : d.itens) desenharRecursivo(g, i, ox, oy, linha);
+        return oy + d.altura;
     }
 
-    private void desenharRecursivo(Graphics2D g, Element el, int ox, int oy, int linha) {
-        Element re = reportElement(el);
-        int x = ox + num(re, "x", 0), y = oy + num(re, "y", 0);
-        Rectangle r = new Rectangle(telaX(x), telaY(y), telaX(x + num(re, "width", 0)) - telaX(x), telaY(y + num(re, "height", 0)) - telaY(y));
-        desenharElemento(g, el, r, true, linha);
-        if (ehContainer(el)) for (Element c : elementosDentro(el)) desenharRecursivo(g, c, x, y, linha);
+    private void desenharRecursivo(Graphics2D g, Impresso i, int ox, int oy, int linha) {
+        Element el = i.el, re = reportElement(el);
+        int x = ox + num(re, "x", 0), y = oy + i.y, w = num(re, "width", 0), h = i.altura;
+        Disposicao dentro = ehContainer(el) ? dispor(interior(el), h, linha) : null;
+        if (dentro != null) h = dentro.altura;
+        desenharElemento(g, el, new Rectangle(telaX(x), telaY(y), telaX(x + w) - telaX(x), telaY(y + h) - telaY(y)), true, linha);
+        if (dentro != null) for (Impresso c : dentro.itens) desenharRecursivo(g, c, x, y, linha);
         for (Object[] c : celulasDe(el))
-            for (Element f : elementos((Element) c[0])) desenharRecursivo(g, f, x + (Integer) c[1], y + (Integer) c[2], linha);
+            for (Impresso f : dispor((Element) c[0], (Integer) c[4], linha).itens) desenharRecursivo(g, f, x + (Integer) c[1], y + (Integer) c[2], linha);
     }
 
     private static Color cor(String s, Color padrao) {
         try { return s == null || s.isEmpty() ? padrao : Color.decode(s); } catch (Exception e) { return padrao; }
     }
 
+    private static Element caneta(Element el) { return filho(filho(el, "graphicElement"), "pen"); }
+
     private static float espessura(Element el) {
-        Element pen = filho(filho(el, "graphicElement"), "pen");
-        try { return pen == null || pen.getAttribute("lineWidth").isEmpty() ? 1f : Float.parseFloat(pen.getAttribute("lineWidth")); }
-        catch (Exception e) { return 1f; }
+        Element ge = filho(el, "graphicElement"), pen = caneta(el);
+        String v = pen == null ? "" : pen.getAttribute("lineWidth");
+        if (v.isEmpty() && ge != null) switch (ge.getAttribute("pen")) {   // forma antiga
+            case "None": return 0f;
+            case "Thin": return 0.5f;
+            case "2Point": return 2f;
+            case "4Point": return 4f;
+            default:
+        }
+        try { return v.isEmpty() ? 1f : Float.parseFloat(v); } catch (NumberFormatException e) { return 1f; }
+    }
+
+    /** Traço da caneta (contínuo, tracejado ou pontilhado) na escala da tela. */
+    private static BasicStroke traco(float largura, String estilo, float esc) {
+        float w = Math.max(0.5f, largura * esc);
+        float[] t = "Dashed".equals(estilo) ? new float[]{5 * esc, 3 * esc} : "Dotted".equals(estilo) ? new float[]{w, w} : null;
+        return t == null ? new BasicStroke(w) : new BasicStroke(w, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10, t, 0);
+    }
+
+    private static String estiloDaCaneta(Element el) {
+        Element pen = caneta(el), ge = filho(el, "graphicElement");
+        return pen != null ? pen.getAttribute("lineStyle") : ge != null ? ge.getAttribute("pen") : "";
+    }
+
+    /** Um atributo da borda de um lado: o do lado, senão o geral (pen), na caixa do elemento e depois nos estilos. */
+    private static String borda(Element el, String lado, String attr) {
+        List<Element> donos = new ArrayList<>(List.of(el));
+        donos.addAll(estilosDe(el));
+        for (Element d : donos) {
+            Element box = filho(d, "box");
+            for (String p : new String[]{lado + "Pen", "pen"}) {
+                Element pen = filho(box, p);
+                if (pen != null && !pen.getAttribute(attr).isEmpty()) return pen.getAttribute(attr);
+            }
+        }
+        return "";
+    }
+
+    /** As bordas, lado a lado: um relatório pode ter só a linha de baixo, ou só a da direita. */
+    private static void desenharBordas(Graphics2D g, Element el, Rectangle r, Color frente, float esc) {
+        int x2 = r.x + r.width, y2 = r.y + r.height;
+        Object[][] lados = {{"top", r.x, r.y, x2, r.y}, {"left", r.x, r.y, r.x, y2}, {"bottom", r.x, y2, x2, y2}, {"right", x2, r.y, x2, y2}};
+        for (Object[] l : lados) {
+            String lado = (String) l[0];
+            float w;
+            try { w = Float.parseFloat(borda(el, lado, "lineWidth")); } catch (NumberFormatException semBorda) { continue; }
+            if (w <= 0) continue;
+            g.setColor(cor(borda(el, lado, "lineColor"), frente));
+            g.setStroke(traco(w, borda(el, lado, "lineStyle"), esc));
+            g.drawLine((Integer) l[1], (Integer) l[2], (Integer) l[3], (Integer) l[4]);
+        }
+        g.setStroke(new BasicStroke(1f));
+    }
+
+    /** Espaço interno da caixa, em pontos: o do lado, senão o geral, no elemento e depois nos estilos. */
+    private static int espaco(Element el, String lado) {
+        List<Element> donos = new ArrayList<>(List.of(el));
+        donos.addAll(estilosDe(el));
+        for (Element d : donos) {
+            Element box = filho(d, "box");
+            if (box == null) continue;
+            for (String a : new String[]{lado + "Padding", "padding"}) if (!box.getAttribute(a).isEmpty()) return num(box, a, 0);
+        }
+        return 0;
     }
 
     void desenharElemento(Graphics2D g, Element el, Rectangle r, boolean modoPrevia, int linha) {
         Element re = reportElement(el);
         Color frente = cor(efetivo(el, "forecolor"), Color.BLACK);
         boolean opaco = "Opaque".equals(efetivo(el, "mode"));
-        if (opaco) { g.setColor(cor(efetivo(el, "backcolor"), Color.WHITE)); g.fill(r); }
         String tipo = tipo(el);
+        // retângulos e elipses são opacos quando o relatório não diz nada: na impressão, cobrem o que está atrás
+        if (modoPrevia && previa && tipo.matches("rectangle|ellipse") && !"Transparent".equals(efetivo(el, "mode"))) {
+            g.setColor(cor(efetivo(el, "backcolor"), Color.WHITE));
+            int raio = (int) (num(el, "radius", 0) * escala() * 2);
+            if (tipo.equals("ellipse")) g.fillOval(r.x, r.y, r.width, r.height); else g.fillRoundRect(r.x, r.y, r.width, r.height, raio, raio);
+        } else if (opaco) { g.setColor(cor(efetivo(el, "backcolor"), Color.WHITE)); g.fill(r); }
         float esc = (float) escala();
         switch (tipo) {
             case "staticText": case "textField": {
                 boolean campo = tipo.equals("textField");
                 if (campo && !modoPrevia && !opaco) { g.setColor(CAMPO_FUNDO); g.fill(r); }
-                String texto = modoPrevia ? textoPrevia(el, linha) : conteudo(el);
+                String texto = modoPrevia ? textoImpresso(el, linha) : conteudo(el);
                 String mk = markup(el);
-                Color c = campo && !modoPrevia ? CAMPO_TEXTO : (modoPrevia && campo ? frente.brighter() : frente);
+                Color c = campo && !modoPrevia ? CAMPO_TEXTO : frente;
                 if (!mk.equals("none") && (!campo || modoPrevia)) desenharHtml(g, el, r, texto, mk, c);
                 else desenharTexto(g, el, r, texto, c);
                 break;
             }
             case "line": {
-                g.setColor(frente);
-                g.setStroke(new BasicStroke(Math.max(0.5f, espessura(el) * esc)));
+                if (previa && espessura(el) <= 0) break;
+                g.setColor(cor(caneta(el) == null ? "" : caneta(el).getAttribute("lineColor"), frente));
+                g.setStroke(traco(espessura(el), estiloDaCaneta(el), esc));
                 boolean subindo = "BottomUp".equals(re.getAttribute("direction")) || "BottomUp".equals(el.getAttribute("direction"));
                 if (r.height <= 2) g.drawLine(r.x, r.y, r.x + r.width, r.y);
                 else if (r.width <= 2) g.drawLine(r.x, r.y, r.x, r.y + r.height);
@@ -949,8 +1119,9 @@ public class Designer extends JComponent {
                 break;
             }
             case "rectangle": case "ellipse": {
-                g.setColor(frente);
-                g.setStroke(new BasicStroke(Math.max(0.5f, espessura(el) * esc)));
+                if (previa && espessura(el) <= 0) break;
+                g.setColor(cor(caneta(el) == null ? "" : caneta(el).getAttribute("lineColor"), frente));
+                g.setStroke(traco(espessura(el), estiloDaCaneta(el), esc));
                 int raio = (int) (num(el, "radius", 0) * esc * 2);
                 if (tipo.equals("ellipse")) g.drawOval(r.x, r.y, r.width, r.height); else g.drawRoundRect(r.x, r.y, r.width, r.height, raio, raio);
                 g.setStroke(new BasicStroke(1f));
@@ -987,7 +1158,7 @@ public class Designer extends JComponent {
             case "table": desenharTabela(g, el, r, modoPrevia); break;
             case "crosstab": desenharCruzada(g, el, r, modoPrevia); break;
             case "chart": desenharGrafico(g, el, r); break;
-            case "image": desenharImagem(g, el, r, modoPrevia); break;
+            case "image": desenharImagem(g, el, r, linha); break;
             case "break": {
                 g.setColor(ERRO);
                 g.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 1, new float[]{6, 4}, 0));
@@ -1005,6 +1176,7 @@ public class Designer extends JComponent {
             default: {
                 g.setColor(new Color(0xF4F1E8)); g.fill(r);
                 if (tipo.equals("subreport") && desenharConteudoDoSub(g, el, r)) {
+                    if (previa) break;
                     g.setColor(new Color(0xB5A77F));
                     g.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 1, new float[]{5, 3}, 0));
                     g.draw(r); g.setStroke(new BasicStroke(1f));
@@ -1026,8 +1198,9 @@ public class Designer extends JComponent {
                 rotulo(g, r, rot, new Color(0x6F6345));
             }
         }
-        if (temBorda(el)) { g.setColor(frente); g.draw(r); }
-        else if (!modoPrevia && !tipo.equals("line") && !tipo.equals("break") && !tipo.equals("frame") && !tipo.equals("list") && !tipo.equals("table") && !tipo.equals("crosstab")) {
+        if (!tipo.matches("line|rectangle|ellipse|break")) desenharBordas(g, el, r, frente, esc);
+        if (temBorda(el)) return;
+        if (!modoPrevia && !tipo.equals("line") && !tipo.equals("break") && !tipo.equals("frame") && !tipo.equals("list") && !tipo.equals("table") && !tipo.equals("crosstab")) {
             g.setColor(CONTORNO);
             g.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 1, new float[]{1, 2}, 0));
             g.draw(r); g.setStroke(new BasicStroke(1f));
@@ -1162,29 +1335,39 @@ public class Designer extends JComponent {
         g.clip(r);
         g.setColor(Color.WHITE); g.fill(r);
         profundidadeSub++;
+        if (previa) dadosDosSubs.computeIfAbsent(sub.raiz().getOwnerDocument(), d -> new Avaliador(sub, null, null, sub.pasta()));
         try {
             int y = 0, x0 = sub.margem("left");
             for (Relatorio.Faixa f : sub.faixas()) {
                 if (f.secao.matches("background|pageFooter|lastPageFooter|noData|pageHeader") || f.banda == null) continue;
-                desenharMini(g, f.banda, x0, y, r, esc);
-                y += altura(f.banda);
+                if (previa) {
+                    Disposicao d = disporBanda(f.banda, 1);
+                    if (d == null) continue;
+                    for (Impresso i : d.itens) desenharMini(g, i, x0, y, r, esc);
+                    y += d.altura;
+                } else {
+                    for (Element e : elementos(f.banda)) desenharMini(g, new Impresso(e, num(reportElement(e), "y", 0), num(reportElement(e), "height", 0)), x0, y, r, esc);
+                    y += altura(f.banda);
+                }
                 if (y * esc > r.height) break;
             }
         } finally { profundidadeSub--; g.setClip(clip); }
         // um véu leve: o conteúdo é do outro arquivo (editado lá)
-        g.setColor(new Color(255, 250, 235, 70)); g.fill(r);
+        if (!previa) { g.setColor(new Color(255, 250, 235, 70)); g.fill(r); }
         return true;
     }
 
-    private void desenharMini(Graphics2D g, Element container, int ox, int oy, Rectangle r, double esc) {
-        for (Element e : elementos(container)) {
-            Element re = reportElement(e);
-            int x = ox + num(re, "x", 0), y = oy + num(re, "y", 0);
-            Rectangle rr = new Rectangle(r.x + (int) Math.round(x * esc), r.y + (int) Math.round(y * esc),
-                Math.max(1, (int) Math.round(num(re, "width", 0) * esc)), Math.max(1, (int) Math.round(num(re, "height", 0) * esc)));
-            desenharElemento(g, e, rr, true, 1);
-            if (ehContainer(e)) desenharMini(g, interior(e), x, y, r, esc);
-        }
+    private void desenharMini(Graphics2D g, Impresso i, int ox, int oy, Rectangle r, double esc) {
+        Element e = i.el, re = reportElement(e);
+        int x = ox + num(re, "x", 0), y = oy + i.y;
+        Rectangle rr = new Rectangle(r.x + (int) Math.round(x * esc), r.y + (int) Math.round(y * esc),
+            Math.max(1, (int) Math.round(num(re, "width", 0) * esc)), Math.max(1, (int) Math.round(i.altura * esc)));
+        desenharElemento(g, e, rr, true, 1);
+        if (!ehContainer(e)) return;
+        List<Impresso> dentro = new ArrayList<>();
+        if (previa) dentro.addAll(dispor(interior(e), i.altura, 1).itens);
+        else for (Element c : elementosDentro(e)) dentro.add(new Impresso(c, num(reportElement(c), "y", 0), num(reportElement(c), "height", 0)));
+        for (Impresso c : dentro) desenharMini(g, c, x, y, r, esc);
     }
 
     private void rotulo(Graphics2D g, Rectangle r, String texto, Color c) {
@@ -1197,11 +1380,9 @@ public class Designer extends JComponent {
 
     // ------------------------------------------------------------------ imagem, código de barras, QR
 
-    /** Imagem real quando a expressão é um caminho fixo ("logo.png") que existe na pasta do relatório. */
-    private BufferedImage carregarImagem(Element el) {
-        String expr = expressao(el, "imageExpression");
-        if (!expr.matches("\"[^\"]+\"") || pastaBase == null) return null;
-        String caminho = expr.substring(1, expr.length() - 1);
+    /** A imagem do caminho (relativo à pasta do relatório ou completo), ou null se não existe ou não é uma imagem. */
+    private BufferedImage carregarImagem(String caminho) {
+        if (caminho == null || caminho.isBlank() || caminho.contains("://") || pastaBase == null) return null;
         if (imagens.containsKey(caminho)) return imagens.get(caminho);
         BufferedImage img = null;
         try {
@@ -1212,10 +1393,20 @@ public class Designer extends JComponent {
         return img;
     }
 
-    private void desenharImagem(Graphics2D g, Element el, Rectangle r, boolean modoPrevia) {
-        BufferedImage img = carregarImagem(el);
+    private void desenharImagem(Graphics2D g, Element el, Rectangle r, int linha) {
+        String expr = expressao(el, "imageExpression"), caminho = expr.matches("\"[^\"]+\"") ? expr.substring(1, expr.length() - 1) : null;
+        if (previa && caminho == null)
+            try {
+                Object v = dadosDe(el).avaliar(expr, el, linha);
+                if (v == null) return;   // sem imagem para imprimir
+                caminho = String.valueOf(v);
+            } catch (Avaliador.NaoSabe e) { /* imagem do banco ou de um parâmetro sem valor: só o lugar dela */ }
+        BufferedImage img = carregarImagem(caminho);
         if (img == null) {
-            if (!modoPrevia || true) {
+            if (previa) {   // só o lugar da imagem: um desenho cobrindo a página esconderia o relatório
+                int lado = Math.min(28, Math.min(r.width, r.height) - 4);
+                if (lado >= 10) Icones.de("imagem", lado).paintIcon(this, g, r.x + (r.width - lado) / 2, r.y + (r.height - lado) / 2);
+            } else {
                 g.setColor(new Color(0xF2F6F9)); g.fill(r);
                 g.setColor(new Color(0xA9B8C6)); g.drawLine(r.x, r.y, r.x + r.width, r.y + r.height); g.drawLine(r.x, r.y + r.height, r.x + r.width, r.y);
                 Icon ic = Icones.de("imagem", Math.max(12, Math.min(28, Math.min(r.width, r.height) - 4)));
@@ -1267,6 +1458,7 @@ public class Designer extends JComponent {
         if (texto) {
             g.setFont(getFont().deriveFont(Math.max(7f, 8f * (float) zoom)));
             String t = cod.replace("\"", "");
+            if (previa) try { t = String.valueOf(dadosDe(el).avaliar(cod, el, 1)); } catch (Avaliador.NaoSabe e) { /* fica a expressão */ }
             g.drawString(t.length() > 50 ? t.substring(0, 50) : t, r.x + 2, r.y + r.height - 2);
         }
     }
@@ -1302,25 +1494,51 @@ public class Designer extends JComponent {
         return new Font(familia, estilo, 10).deriveFont(tam * (float) escala());
     }
 
+    /** Desenha dentro da caixa já girada, como o "rotation" do elemento pede: (0, 0) é o canto de cima à esquerda do texto. */
+    private void comRotacao(Graphics2D g, Element el, Rectangle r, java.util.function.BiConsumer<Graphics2D, Rectangle> desenho) {
+        Graphics2D g2 = (Graphics2D) g.create();
+        g2.clip(r);
+        boolean deitado = false;
+        switch (efetivo(el, "rotation")) {
+            case "Left": g2.translate(r.x, r.y + r.height); g2.rotate(-Math.PI / 2); deitado = true; break;
+            case "Right": g2.translate(r.x + r.width, r.y); g2.rotate(Math.PI / 2); deitado = true; break;
+            case "UpsideDown": g2.translate(r.x + r.width, r.y + r.height); g2.rotate(Math.PI); break;
+            default: g2.translate(r.x, r.y);
+        }
+        int e = pt(espaco(el, "left")), d = pt(espaco(el, "right")), c = pt(espaco(el, "top")), b = pt(espaco(el, "bottom"));
+        Rectangle dentro = new Rectangle(e, c, (deitado ? r.height : r.width) - e - d, (deitado ? r.width : r.height) - c - b);
+        desenho.accept(g2, dentro);
+        g2.dispose();
+    }
+
+    private int pt(int pontos) { return (int) Math.round(pontos * escala()); }
+
     private void desenharTexto(Graphics2D g, Element el, Rectangle r, String texto, Color c) {
+        comRotacao(g, el, r, (g2, dentro) -> desenharLinhas(g2, el, dentro, texto, c));
+    }
+
+    private void desenharLinhas(Graphics2D g, Element el, Rectangle r, String texto, Color c) {
+        g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);   // mesma quebra em qualquer zoom
         g.setFont(fonteDe(el));
         g.setColor(c);
         FontMetrics fm = g.getFontMetrics();
         String ha = efetivo(el, "textAlignment"), va = efetivo(el, "verticalAlignment");
         boolean sublinhado = "true".equals(efetivo(el, "isUnderline"));
-        List<String> linhas = quebrar(texto, fm, r.width - 4);
+        List<String> linhas = quebrar(texto, fm, r.width);
+        // o JasperReports não imprime meia linha: a que não cabe na altura fica de fora
+        if (previa) {
+            int cabem = Math.max(1, (int) ((r.height + pt(1)) / (double) fm.getHeight()));
+            if (linhas.size() > cabem) linhas = linhas.subList(0, cabem);
+        }
         int alturaTexto = linhas.size() * fm.getHeight();
-        int y = va.equals("Middle") ? r.y + (r.height - alturaTexto) / 2 : va.equals("Bottom") ? r.y + r.height - alturaTexto : r.y + 1;
-        Shape clip = g.getClip();
-        g.clip(r);
+        int y = va.equals("Middle") ? r.y + (r.height - alturaTexto) / 2 : va.equals("Bottom") ? r.y + r.height - alturaTexto : r.y;
         for (String l : linhas) {
             int w = fm.stringWidth(l);
-            int x = ha.equals("Center") ? r.x + (r.width - w) / 2 : ha.equals("Right") ? r.x + r.width - w - 2 : r.x + 2;
+            int x = ha.equals("Center") ? r.x + (r.width - w) / 2 : ha.equals("Right") ? r.x + r.width - w : r.x;
             g.drawString(l, x, y + fm.getAscent());
             if (sublinhado) g.drawLine(x, y + fm.getAscent() + 1, x + w, y + fm.getAscent() + 1);
             y += fm.getHeight();
         }
-        g.setClip(clip);
     }
 
     private final JLabel html = new JLabel();
@@ -1339,11 +1557,13 @@ public class Designer extends JComponent {
         html.setFont(fonteDe(el));
         html.setForeground(c);
         html.setVerticalAlignment(va.equals("Middle") ? SwingConstants.CENTER : va.equals("Bottom") ? SwingConstants.BOTTOM : SwingConstants.TOP);
-        html.setText("<html><div style='text-align:" + alinhar + ";width:" + Math.max(10, r.width - 6) + "px'>" + corpo + "</div></html>");
-        html.setBounds(0, 0, r.width - 4, r.height);
-        Graphics2D g2 = (Graphics2D) g.create(r.x + 2, r.y, r.width - 4, r.height);
-        html.paint(g2);
-        g2.dispose();
+        String pronto = corpo;
+        comRotacao(g, el, r, (g2, dentro) -> {
+            html.setText("<html><div style='text-align:" + alinhar + ";width:" + Math.max(10, dentro.width - 2) + "px'>" + pronto + "</div></html>");
+            html.setBounds(0, 0, Math.max(1, dentro.width), Math.max(1, dentro.height));
+            g2.translate(dentro.x, dentro.y);
+            html.paint(g2);
+        });
     }
 
     private static List<String> quebrar(String texto, FontMetrics fm, int largura) {
