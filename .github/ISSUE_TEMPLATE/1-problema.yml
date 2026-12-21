@@ -47,5 +47,5 @@ body:
     id: mensagens
     attributes:
       label: Mensagens de erro
-      description: No Linux, rode `/opt/jasperlivre/bin/JasperLivre` no terminal e cole o que aparecer.
+      description: Cole o conteúdo de **Ajuda › Registro de erros** (o arquivo erros.log). Se o programa nem abre, no Linux rode `/opt/jasperlivre/bin/JasperLivre` no terminal e cole o que aparecer.
       render: text

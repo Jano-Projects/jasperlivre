@@ -6,7 +6,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.transform.OutputKeys;
 import javax.xml.transform.Transformer;
 import javax.xml.transform.TransformerFactory;
@@ -339,9 +338,7 @@ public class Relatorio extends RelatorioGraficos {
     public List<Element> colar(String texto, Element container, int dx, int dy) throws Exception {
         List<Element> novos = new ArrayList<>();
         if (!ehTransferencia(texto)) return novos;
-        DocumentBuilderFactory f = DocumentBuilderFactory.newInstance();
-        f.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);   // o texto vem de fora do editor
-        Document t = f.newDocumentBuilder().parse(new ByteArrayInputStream(
+        Document t = Xml.leitorSemDoctype().parse(new ByteArrayInputStream(   // o texto vem de fora do editor
             texto.substring(MARCA_TRANSFERENCIA.length()).trim().getBytes(StandardCharsets.UTF_8)));
         antesDeAlterar(null);
         for (Element d : filhos(t.getDocumentElement(), null)) {

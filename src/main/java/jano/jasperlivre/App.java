@@ -39,6 +39,7 @@ public final class App {
         if ((args.length == 2 || args.length == 3) && args[0].equals("--conferir")) { conferirArquivo(args); return; }
         if ((args.length == 3 || args.length == 4) && args[0].equals("--comparar")) { compararArquivos(args); return; }
         if (args.length == 5 && args[0].equals("--prever")) { Previa.preverAqui(java.util.Arrays.copyOfRange(args, 1, 5)); return; }
+        Registro.capturarNaoTratados(); // erros inesperados vão para erros.log (Ajuda > Registro de erros)
         System.setProperty("awt.useSystemAAFontSettings", "lcd");
         System.setProperty("swing.aatext", "true");
         Ponte.iniciar(); // Ponte Jano: o Aprendiz pode comandar o editor (nunca impede de abrir)

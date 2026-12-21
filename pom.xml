@@ -6,12 +6,13 @@
 
     <groupId>jano</groupId>
     <artifactId>jasperlivre</artifactId>
-    <version>0.2.0</version>
+    <version>0.20.2</version>
     <name>JasperLivre</name>
     <description>Editor livre de relatórios JasperReports (.jrxml → .jasper)</description>
     <licenses><license><name>MIT</name></license></licenses>
 
-    <!-- A versão oficial do programa fica no arquivo VERSAO (fonte única).
+    <!-- A versão oficial do programa fica no arquivo VERSAO (fonte única); a <version> acima tem de ser igual
+         (ferramentas/testar.sh confere).
          Este pom serve para abrir o projeto em IDEs; os instaladores usam ferramentas/compilar.sh. -->
 
     <!-- O editor não depende do JasperReports em tempo de compilação: as versões da biblioteca
