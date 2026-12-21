@@ -1,5 +1,4 @@
 package jano.jasperlivre;
-import java.io.ByteArrayInputStream;
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
@@ -73,11 +72,44 @@ public abstract class RelatorioBase {
 
     // ------------------------------------------------------------------ XML
 
+    /** O texto de um .jrxml: UTF-8 ou, se não for, ISO-8859-1 (comum nos relatórios antigos). */
+    public static String lerArquivo(java.nio.file.Path p) throws java.io.IOException {
+        String s;
+        try { s = java.nio.file.Files.readString(p, StandardCharsets.UTF_8); }
+        catch (java.nio.charset.CharacterCodingException e) { s = java.nio.file.Files.readString(p, StandardCharsets.ISO_8859_1); }
+        if (s.startsWith("\uFEFF")) s = s.substring(1);
+        // daqui em diante o texto segue como UTF-8: o cabeçalho antigo trocaria os acentos
+        return s.replaceFirst("^(\\s*<\\?xml[^>]*?encoding=)([\"'])[^\"']*\\2", "$1$2UTF-8$2");
+    }
+
+    /**
+     * Grava num arquivo temporário ao lado e só então o põe no lugar do antigo: se faltar espaço, cair a rede ou
+     * o computador desligar no meio, o relatório que já existia continua inteiro.
+     */
+    public static void gravarArquivo(java.nio.file.Path destino, String texto) throws java.io.IOException {
+        java.nio.file.Path real = java.nio.file.Files.exists(destino) ? destino.toRealPath() : destino.toAbsolutePath();
+        if (java.nio.file.Files.exists(real) && !java.nio.file.Files.isWritable(real)) throw new java.nio.file.AccessDeniedException(real.toString());
+        java.nio.file.Path tmp = real.resolveSibling("." + real.getFileName() + "." + ProcessHandle.current().pid() + ".tmp");
+        try { java.nio.file.Files.createFile(tmp); }
+        catch (java.io.IOException semPermissaoNaPasta) { java.nio.file.Files.writeString(real, texto, StandardCharsets.UTF_8); return; }
+        try {
+            java.nio.file.Files.writeString(tmp, texto, StandardCharsets.UTF_8);
+            if (java.nio.file.Files.exists(real) && java.nio.file.FileSystems.getDefault().supportedFileAttributeViews().contains("posix"))
+                try { java.nio.file.Files.setPosixFilePermissions(tmp, java.nio.file.Files.getPosixFilePermissions(real)); }
+                catch (java.io.IOException | UnsupportedOperationException ignorado) { /* pasta de rede sem permissões do Linux */ }
+            try { java.nio.file.Files.move(tmp, real, java.nio.file.StandardCopyOption.ATOMIC_MOVE); }
+            catch (java.nio.file.AtomicMoveNotSupportedException e) { java.nio.file.Files.move(tmp, real, java.nio.file.StandardCopyOption.REPLACE_EXISTING); }
+        } finally { java.nio.file.Files.deleteIfExists(tmp); }
+    }
+
     static Document parse(String xml) throws Exception {
         DocumentBuilderFactory f = DocumentBuilderFactory.newInstance();
         f.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
+        // um .jrxml recebido de fora não pode fazer o editor ler outros arquivos do computador (nem da rede)
+        f.setFeature("http://xml.org/sax/features/external-general-entities", false);
+        f.setFeature("http://xml.org/sax/features/external-parameter-entities", false);
         f.setExpandEntityReferences(false);
-        Document d = f.newDocumentBuilder().parse(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
+        Document d = f.newDocumentBuilder().parse(new org.xml.sax.InputSource(new java.io.StringReader(xml.startsWith("\uFEFF") ? xml.substring(1) : xml)));   // já é texto: a codificação do cabeçalho não vale mais
         if (!"jasperReport".equals(d.getDocumentElement().getTagName()))
             throw new IllegalArgumentException("o elemento raiz não é <jasperReport>");
         return d;

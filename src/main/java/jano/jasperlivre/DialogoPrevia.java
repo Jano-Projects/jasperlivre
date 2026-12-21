@@ -46,6 +46,7 @@ public class DialogoPrevia extends JDialog {
 
     private Previa.Resultado resultado;
     private int atual;
+    private boolean pdfAberto;   // o leitor de PDF está com o arquivo: só é apagado ao sair do programa
     private BufferedImage imagem;
     private SwingWorker<Previa.Resultado, String> tarefa;
 
@@ -139,8 +140,32 @@ public class DialogoPrevia extends JDialog {
 
     // ------------------------------------------------------------------ preferências por relatório
 
-    private String chave() {
-        Path p = arquivo.get();
+    private String chave() { return chave(arquivo.get()); }
+
+    /** Os dados escolhidos na prévia real para este relatório (CSV e parâmetros), para a prévia da página usar os mesmos. */
+    static Avaliador dadosGuardados(Relatorio rel, Path arquivo) {
+        List<Map<String, String>> csv = null;
+        Map<String, String> params = new HashMap<>();
+        Path pasta = arquivo == null ? null : arquivo.toAbsolutePath().getParent();
+        try {
+            if (arquivo != null && PREFS.nodeExists(chave(arquivo))) {
+                Preferences n = PREFS.node(chave(arquivo));
+                for (String k : n.keys()) if (k.startsWith("p.")) params.put(k.substring(2), n.get(k, ""));
+                Path p = n.get("csv", "").isBlank() ? null : Paths.get(n.get("csv", ""));
+                if (n.getBoolean("usarCsv", false) && p != null && Files.isRegularFile(p)) {
+                    Set<String> campos = new LinkedHashSet<>();
+                    for (Element f : rel.campos()) campos.add(f.getAttribute("name"));
+                    csv = Previa.lerCsv(p, campos);
+                    if (csv.isEmpty()) csv = null;
+                }
+            }
+        } catch (java.util.prefs.BackingStoreException | IOException | RuntimeException e) {
+            System.err.println("Dados da prévia não lidos (vão os de exemplo): " + e);
+        }
+        return new Avaliador(rel, csv, params, pasta);
+    }
+
+    private static String chave(Path p) {
         return "previa-" + Integer.toHexString((p == null ? "novo" : p.toAbsolutePath().toString()).hashCode());
     }
 
@@ -156,8 +181,7 @@ public class DialogoPrevia extends JDialog {
             String nome = p.getAttribute("name");
             String salvo = n.get("p." + nome, null);
             if (salvo != null) parametros.put(nome, salvo);
-            else if (pasta != null && (p.getAttribute("class").isEmpty() || p.getAttribute("class").equals("java.lang.String"))
-                     && nome.toUpperCase(Locale.ROOT).matches(".*(PATH|DIR|PASTA|CAMINHO).*"))
+            else if (pasta != null && Previa.ehParametroDePasta(nome, p.getAttribute("class").isEmpty() ? "java.lang.String" : p.getAttribute("class")))
                 parametros.put(nome, pasta.toString() + java.io.File.separator);   // sub-relatórios e imagens ao lado do relatório
         }
     }
@@ -260,7 +284,10 @@ public class DialogoPrevia extends JDialog {
                 gerar.setEnabled(true); parar.setEnabled(false);
                 try {
                     Previa.Resultado r = get();
-                    if (!r.ok()) { status.setText("✘ " + (r.erro == null ? "A prévia não foi gerada." : r.erro)); return; }
+                    if (!r.ok()) { status.setText("✘ " + (r.erro == null ? "A prévia não foi gerada." : r.erro)); Previa.descartar(r); return; }
+                    if (!pdfAberto) Previa.descartar(resultado);
+                    pdfAberto = false;
+                    if (!isDisplayable()) { Previa.descartar(r); return; }   // a janela foi fechada enquanto gerava
                     resultado = r;
                     status.setText("✔ " + r.paginas.size() + " página(s)" + (r.avisos.isEmpty() ? "" : " · " + r.avisos.size() + " aviso(s) abaixo")
                         + " · JasperReports " + v.nome);
@@ -306,8 +333,13 @@ public class DialogoPrevia extends JDialog {
     }
 
     private void abrirPdf() {
-        try { Desktop.getDesktop().open(resultado.pdf.toFile()); }
+        try { Desktop.getDesktop().open(resultado.pdf.toFile()); pdfAberto = true; }
         catch (Exception e) { JOptionPane.showMessageDialog(this, "Não foi possível abrir o PDF: " + e.getMessage()); }
+    }
+
+    @Override public void dispose() {
+        super.dispose();
+        if (!pdfAberto && (tarefa == null || tarefa.isDone())) Previa.descartar(resultado);
     }
 
     public Previa.Resultado resultado() { return resultado; }

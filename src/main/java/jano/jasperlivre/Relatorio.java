@@ -48,7 +48,7 @@ public class Relatorio extends RelatorioGraficos {
             long t = java.nio.file.Files.getLastModifiedTime(p).toMillis();
             Object[] c = CACHE_SUBS.get(p);
             if (c != null && (Long) c[0] == t) return (Relatorio) c[1];
-            Relatorio r = new Relatorio(java.nio.file.Files.readString(p, StandardCharsets.UTF_8));
+            Relatorio r = new Relatorio(lerArquivo(p));
             r.definirPasta(p.getParent());
             CACHE_SUBS.put(p, new Object[]{t, r});
             return r;
@@ -340,6 +340,7 @@ public class Relatorio extends RelatorioGraficos {
         List<Element> novos = new ArrayList<>();
         if (!ehTransferencia(texto)) return novos;
         DocumentBuilderFactory f = DocumentBuilderFactory.newInstance();
+        f.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);   // o texto vem de fora do editor
         Document t = f.newDocumentBuilder().parse(new ByteArrayInputStream(
             texto.substring(MARCA_TRANSFERENCIA.length()).trim().getBytes(StandardCharsets.UTF_8)));
         antesDeAlterar(null);

@@ -36,6 +36,24 @@ public class FumacaInterface {
             return desenhar((JComponent) designer);
         });
         passo("prévia da página", () -> { chamar(janela, "alternarPrevia", true); return desenhar((JComponent) designer); });
+        passo("prévia de um DANFE: rotação, condições, bordas e imagens", () -> {
+            java.nio.file.Path p = java.nio.file.Path.of("testes/relatorios/danfe-paisagem.jrxml").toAbsolutePath();
+            jano.jasperlivre.Relatorio dn = new jano.jasperlivre.Relatorio(java.nio.file.Files.readString(p));
+            jano.jasperlivre.Designer dz = new jano.jasperlivre.Designer();
+            dz.setFont(janela.getFont());
+            dz.setRelatorio(dn);
+            dz.setPastaBase(p.getParent());
+            dz.setPrevia(true);
+            dz.setSize(dz.getPreferredSize());
+            java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(dz.getWidth(), dz.getHeight(), java.awt.image.BufferedImage.TYPE_INT_RGB);
+            dz.paint(img.getGraphics());
+            // o canhoto girado escreve na vertical: o texto ocupa muito mais altura do que a palavra mais longa deitada
+            double esc = 96 / 72.0;
+            int x0 = (int) (194 + (20 + 738) * esc), y0 = (int) (24 + (9 + 120) * esc), escuros = 0;
+            for (int y = y0; y < y0 + 440 * esc; y++)
+                for (int x = x0; x < x0 + 14 * esc; x++) if ((img.getRGB(x, y) & 0xFF) < 120) { escuros++; break; }
+            return escuros > 150;
+        });
         passo("voltar ao designer", () -> { chamar(janela, "alternarPrevia", false); return true; });
         passo("aba XML", () -> { ((JTabbedPane) campo(janela, "abas")).setSelectedIndex(1); return true; });
         passo("voltar para o designer", () -> { ((JTabbedPane) campo(janela, "abas")).setSelectedIndex(0); return true; });

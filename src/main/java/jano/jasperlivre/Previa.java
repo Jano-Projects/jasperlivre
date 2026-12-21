@@ -25,9 +25,29 @@ public final class Previa {
     public static final class Resultado {
         public final List<Path> paginas = new ArrayList<>();
         public Path pdf;
+        Path pasta;
         public final List<String> avisos = new ArrayList<>();
         public String erro;
         public boolean ok() { return erro == null && pdf != null && Files.exists(pdf); }
+    }
+
+    /** Pastas com as páginas e o PDF gerados: podem ter dados reais (CSV), então saem do disco quando não são mais usadas. */
+    private static final Set<Path> TEMPORARIAS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    static {
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> { for (Path p : TEMPORARIAS) apagar(p); }, "previa-limpeza"));
+    }
+
+    /** Apaga os arquivos de uma prévia que não está mais na tela. */
+    static void descartar(Resultado r) {
+        if (r != null && r.pasta != null) apagar(r.pasta);
+    }
+
+    private static void apagar(Path pasta) {
+        boolean[] sobrou = {false};
+        try (java.util.stream.Stream<Path> s = Files.walk(pasta)) {
+            s.sorted(Comparator.reverseOrder()).forEach(p -> { try { Files.deleteIfExists(p); } catch (IOException aberto) { sobrou[0] = true; } });
+        } catch (IOException | UncheckedIOException e) { sobrou[0] = Files.exists(pasta); }
+        if (!sobrou[0]) TEMPORARIAS.remove(pasta);   // o que ficou preso (PDF aberto no leitor) é tentado de novo ao sair
     }
 
     /** Processo em andamento (para poder cancelar). */
@@ -45,6 +65,7 @@ public final class Previa {
     public static Resultado gerar(Compilador.Versao v, String xml, Path pastaRelatorio, String dados, Map<String, String> parametros,
                                   Consumer<String> log) throws IOException, InterruptedException {
         Path pasta = Files.createTempDirectory("jasperlivre-previa-");
+        TEMPORARIAS.add(pasta);
         Path jrxml = pasta.resolve("relatorio.jrxml");
         Files.writeString(jrxml, xml, StandardCharsets.UTF_8);
         Path props = pasta.resolve("parametros.properties");
@@ -60,6 +81,7 @@ public final class Previa {
             "-cp", cp, App.class.getName(), "--prever", jrxml.toString(), dados, saida.toString(), props.toString()).redirectErrorStream(true);
         if (pastaRelatorio != null && Files.isDirectory(pastaRelatorio)) pb.directory(pastaRelatorio.toFile());
         Resultado r = new Resultado();
+        r.pasta = pasta;
         Process proc = pb.start();
         atual = proc;
         try (BufferedReader in = new BufferedReader(new InputStreamReader(proc.getInputStream(), StandardCharsets.UTF_8))) {
@@ -162,7 +184,7 @@ public final class Previa {
                     Object pronto = subCompilados.get(chave);
                     if (pronto != null) return pronto == NADA ? null : pronto;
                     try {
-                        String xml = prepararXml(Files.readString(jrxml.toPath(), StandardCharsets.UTF_8), m -> { });
+                        String xml = prepararXml(RelatorioBase.lerArquivo(jrxml.toPath()), m -> { });
                         Object compilado = Class.forName("net.sf.jasperreports.engine.JasperCompileManager").getMethod("compileReport", InputStream.class)
                             .invoke(null, new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
                         subCompilados.put(chave, compilado);
@@ -234,7 +256,7 @@ public final class Previa {
                 relatorio = Class.forName("net.sf.jasperreports.engine.util.JRLoader").getMethod("loadObject", File.class).invoke(null, jrxml.toFile());
             else
             {
-                String xml = prepararXml(Files.readString(jrxml, StandardCharsets.UTF_8), System.out::println);
+                String xml = prepararXml(RelatorioBase.lerArquivo(jrxml), System.out::println);
                 relatorio = Class.forName("net.sf.jasperreports.engine.JasperCompileManager").getMethod("compileReport", InputStream.class)
                     .invoke(null, new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)));
             }
@@ -542,18 +564,32 @@ public final class Previa {
 
     // ------------------------------------------------------------------ dados de exemplo
 
+    /** Chave de acesso fictícia com 44 dígitos: UF, ano e mês, CNPJ, modelo 55, série, número, emissão, código e dígito verificador. */
+    static String chaveDeAcesso(int numero) {
+        String s = "3526" + "11" + "11222333000181" + "55" + "001" + String.format("%09d", numero) + "1" + String.format("%08d", 12345670 + numero % 1000);
+        int soma = 0, peso = 2;
+        for (int k = s.length() - 1; k >= 0; k--) { soma += (s.charAt(k) - '0') * peso; peso = peso == 9 ? 2 : peso + 1; }
+        int resto = soma % 11;
+        return s + (resto < 2 ? 0 : 11 - resto);
+    }
+
+    /** Parâmetro com a pasta dos sub-relatórios ou das imagens: vale a pasta do relatório. */
+    static boolean ehParametroDePasta(String nome, String classe) {
+        return classe.equals("java.lang.String") && nome.toUpperCase(Locale.ROOT).matches(".*(PATH|DIR|PASTA|CAMINHO).*");
+    }
+
     /** Valor de exemplo coerente com o nome e o tipo do campo (CNPJ, CPF, CEP, chave de acesso, UF, datas…). */
     public static Object exemplo(String nome, String tipo, int linha) {
         String n = nome.toUpperCase(Locale.ROOT);
         int i = linha + 1;
         switch (tipo) {
             case "java.lang.String": {
-                if (n.contains("CHAVE")) return "3526" + "1143238138000136" + "550050000941354" + "1" + "70568929" + i;
-                if (n.contains("CNPJ")) return "43238138000136";
+                if (n.contains("CHAVE")) return chaveDeAcesso(i);
+                if (n.contains("CNPJ")) return "11222333000181";
                 if (n.contains("CPF")) return "12345678909";
-                if (n.contains("CEP")) return "13380000";
+                if (n.contains("CEP")) return "01001000";
                 if (n.matches(".*(^|_)UF($|_|[A-Z]*$).*") && !n.contains("UFV")) return "SP";
-                if (n.contains("FONE") || n.contains("TELEFONE")) return "1934669200";
+                if (n.contains("FONE") || n.contains("TELEFONE")) return "1155550100";
                 if (n.contains("EMAIL")) return "contato@exemplo.com.br";
                 if (n.contains("_BO_") || n.startsWith("BO_") || n.contains("_CH_") || n.startsWith("CH_")) return "N";
                 String r = nome.replaceAll("^[A-Z]+_[A-Z]+_|^[A-Z]{2,4}_(ST|IN|RE|DT|CH|BO)_", "").replace('_', ' ').toLowerCase(Locale.ROOT);

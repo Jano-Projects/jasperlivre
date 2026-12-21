@@ -517,17 +517,29 @@ public abstract class RelatorioDados extends RelatorioBase {
     /**
      * Valor efetivo de uma propriedade de aparência: o do próprio elemento; senão o do estilo dele
      * (e dos estilos de que ele herda); senão o do estilo padrão. Chaves: fontName, size, isBold,
-     * isItalic, isUnderline, isStrikeThrough, textAlignment, verticalAlignment, forecolor, backcolor, mode.
+     * isItalic, isUnderline, isStrikeThrough, textAlignment, verticalAlignment, rotation, forecolor, backcolor, mode.
      */
     public static String efetivo(Element el, String chave) {
         Element re = reportElement(el), te = filho(el, "textElement"), f = filho(te, "font");
         String v = "";
         switch (chave) {
             case "forecolor": case "backcolor": case "mode": v = re == null ? "" : re.getAttribute(chave); break;
-            case "textAlignment": case "verticalAlignment": v = te == null ? "" : te.getAttribute(chave); break;
+            case "textAlignment": case "verticalAlignment": case "rotation": v = te == null ? "" : te.getAttribute(chave); break;
             default: v = f == null ? "" : f.getAttribute(chave);
         }
-        if (!v.isEmpty()) return v;
+        return v.isEmpty() ? doEstilo(el, chave) : v;
+    }
+
+    /** Valor de uma propriedade no estilo do elemento (com herança) ou no estilo padrão; "" se nenhum define. */
+    static String doEstilo(Element el, String chave) {
+        for (Element s : estilosDe(el)) { String a = atributoDeEstilo(s, chave); if (!a.isEmpty()) return a; }
+        return "";
+    }
+
+    /** O estilo do elemento (ou o padrão) e os de que ele herda, do mais próximo ao mais distante. */
+    static List<Element> estilosDe(Element el) {
+        List<Element> cadeia = new ArrayList<>();
+        Element re = reportElement(el);
         Element raiz = el.getOwnerDocument().getDocumentElement();
         String nomeEstilo = re == null ? "" : re.getAttribute("style");
         Set<String> vistos = new HashSet<>();
@@ -535,13 +547,12 @@ public abstract class RelatorioDados extends RelatorioBase {
         for (Element st : filhos(raiz, "style")) if (st.getAttribute("name").equals(nomeEstilo)) s = st;
         if (s == null && nomeEstilo.isEmpty()) for (Element st : filhos(raiz, "style")) if ("true".equals(st.getAttribute("isDefault"))) s = st;
         while (s != null && vistos.add(s.getAttribute("name"))) {
-            String a = atributoDeEstilo(s, chave);
-            if (!a.isEmpty()) return a;
+            cadeia.add(s);
             String pai = s.getAttribute("style");
             s = null;
             for (Element st : filhos(raiz, "style")) if (st.getAttribute("name").equals(pai)) s = st;
         }
-        return "";
+        return cadeia;
     }
 
     static String atributoDeEstilo(Element s, String chave) {

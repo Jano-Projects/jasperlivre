@@ -1,5 +1,31 @@
 # Histórico de versões
 
+## 0.20.0 — 2026-12-21
+
+### Prévia da página (F5) mais fiel
+- **Valores no lugar dos nomes dos campos**: as expressões são calculadas (trechos, condições, contas, formatos de número e data, variáveis e totais) com dados de exemplo, ou com o CSV e os parâmetros escolhidos na prévia real (F6).
+- **"Imprimir quando" vale na prévia**, em seções e elementos: blocos condicionais (local de entrega e de retirada do DANFE, por exemplo) só aparecem quando a condição permite. Linhas marcadas para sumir quando vazias somem.
+- **Textos girados** (canhoto do DANFE) aparecem girados, na prévia e no designer.
+- **Imagens** com caminho calculado são carregadas. Quando não dá, aparece só um ícone, sem o X que cobria a página.
+- **Bordas lado a lado**, com espessura, cor e traço de cada uma: antes, uma linha só embaixo virava uma caixa inteira. Linhas tracejadas saem tracejadas, e o espaço interno da caixa é respeitado.
+- Os totais e o rodapé do grupo têm lugar garantido no fim da folha, e um aviso ao lado diz quando o conteúdo passa para a página seguinte.
+- O texto ao lado da folha e a barra de status dizem que é um **esboço** e que o resultado real é o da F6.
+
+### Corrigido
+- **Acentos trocados em relatórios ISO-8859-1**: um `.jrxml` antigo, com essa codificação no cabeçalho, abria com "TÃ­tulo" no lugar de "Título" e seria gravado assim.
+- **Gravação segura**: o relatório é gravado num arquivo temporário e só então substitui o anterior. Falta de espaço ou queda da rede no meio não deixa mais o `.jrxml` pela metade.
+- **Sub-relatório em ISO-8859-1** era tratado como inexistente no desenho, na conferência, em *Compilar tudo* e na prévia real. Agora é lido, como já acontecia ao abrir o arquivo.
+- **Sair com um erro na aba XML** podia fechar o programa sem perguntar sobre relatórios alterados em outras abas.
+- **Chave de acesso de exemplo** tinha 45 dígitos; agora tem 44, com dígito verificador.
+
+### Segurança e privacidade
+- Os dados de exemplo usam CNPJ, telefone e CEP fictícios.
+- As páginas e o PDF da prévia real, que podem ter dados do CSV, são apagados da pasta temporária ao gerar de novo, fechar a janela ou sair.
+- Um `.jrxml` recebido de fora não consegue mais incluir outros arquivos do computador por entidades XML.
+
+### Testes
+- Relatório novo `testes/relatorios/danfe-paisagem.jrxml`, com dados fictícios: canhoto girado, blocos condicionais, linhas removidas e imagens calculadas.
+
 ## 0.19.0 — 2026-12-18
 
 ### Novo
