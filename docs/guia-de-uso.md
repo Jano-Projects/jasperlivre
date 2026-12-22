@@ -1,6 +1,6 @@
 # JasperLivre
 
-Versão 0.20.2 — editor livre de relatórios JasperReports (.jrxml → .jasper).
+Versão 0.21.0 — editor livre de relatórios JasperReports (.jrxml → .jasper).
 
 > Este guia é a mesma ajuda que o JasperLivre mostra na tecla **F1**, convertida para o GitHub.
 > Gerado por `ferramentas/gerar_guia.py` a partir de `src/main/resources/jano/jasperlivre/ajuda.html`:
@@ -298,7 +298,9 @@ O botão **Perguntar ao Aprendiz**, no canto direito da barra (e no menu *Ajuda*
 |---|---|
 | **cria um relatório novo com grupos em paisagem** | Pergunta o título e os campos (separados por vírgula), monta o relatório pelo assistente de relatório novo e abre numa aba nova. Com grupos, pergunta por qual campo separar. Os tipos dos campos são deduzidos pelo nome. |
 | **põe o relatório em retrato** | Troca a orientação da página do relatório aberto. |
-| **quais campos tem esse relatório?** | Mostra a página, a consulta SQL, os campos com os tipos, os parâmetros, os grupos e a última compilação. |
+| **qual o sql do relatório?** | Mostra a consulta SQL inteira, com as quebras de linha e os comentários. |
+| **quais são os campos?** | Lista os campos com os tipos. Também vale para os *parâmetros* (com o valor padrão) e as *variáveis* (com a expressão), e para um só: *qual a expressão da variável V_TOTAL?* |
+| **descreve o relatório aberto** | Resume a página, as margens, a consulta SQL, os campos, os parâmetros, os grupos, os sub-relatórios e a última compilação. |
 | **por que a compilação falhou?** | Traz as mensagens do compilador e, nos erros comuns, a causa mais provável. |
 | **adiciona o campo valor decimal** | Cria o campo e a coluna na tabela, no estilo da primeira coluna e com o formato brasileiro; estreita as colunas se a nova não couber. |
 | **remove o campo cidade** | Apaga o campo, a coluna e o título dela. Pede confirmação. |

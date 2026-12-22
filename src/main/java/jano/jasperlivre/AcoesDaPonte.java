@@ -35,7 +35,11 @@ final class AcoesDaPonte {
             case "criar_relatorio" -> naTela(() -> ponteCriar(p));
             case "mudar_orientacao" -> naTela(() -> ponteOrientacao(p));
             case "compilar" -> ponteCompilar();
-            case "descrever_relatorio" -> naTela(this::ponteDescrever);
+            case "descrever_relatorio" -> consultar(this::ponteDescrever);
+            case "mostrar_consulta" -> consultar(this::ponteMostrarConsulta);
+            case "listar_campos" -> consultar(() -> ponteListarCampos(p));
+            case "listar_parametros" -> consultar(() -> ponteListarParametros(p));
+            case "listar_variaveis" -> consultar(() -> ponteListarVariaveis(p));
             case "adicionar_campo" -> naTela(() -> j.rel == null ? ponteAdicionarCampo(p) : j.rel.emUmPasso(() -> ponteAdicionarCampo(p)));
             case "remover_campo" -> naTela(() -> j.rel == null ? ponteRemoverCampo(p) : j.rel.emUmPasso(() -> ponteRemoverCampo(p)));
             case "definir_consulta" -> naTela(() -> j.rel == null ? ponteDefinirConsulta(p) : j.rel.emUmPasso(() -> ponteDefinirConsulta(p)));
@@ -52,9 +56,19 @@ final class AcoesDaPonte {
 
     /** Roda na thread da interface, com a janela na frente, e devolve o resultado para a ponte. */
     Ponte.Resposta naTela(java.util.function.Supplier<Ponte.Resposta> s) {
+        return naInterface(() -> { j.toFront(); return s.get(); });
+    }
+
+    /** Ação que só lê: não traz a janela para a frente, para não cobrir a resposta no Aprendiz. */
+    Ponte.Resposta consultar(java.util.function.Supplier<Ponte.Resposta> s) {
+        return naInterface(() -> j.rel == null
+            ? Ponte.Resposta.erro(400, "falha_execucao", "Nenhum relatório aberto.", null, null) : s.get());
+    }
+
+    private static Ponte.Resposta naInterface(java.util.function.Supplier<Ponte.Resposta> s) {
         Ponte.Resposta[] r = new Ponte.Resposta[1];
         try {
-            SwingUtilities.invokeAndWait(() -> { j.toFront(); r[0] = s.get(); });
+            SwingUtilities.invokeAndWait(() -> r[0] = s.get());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return Ponte.Resposta.erro(500, "falha_execucao", "O JasperLivre foi interrompido.", null, null);
@@ -282,16 +296,19 @@ final class AcoesDaPonte {
 
     /** Ação de consulta: o que tem no relatório aberto (só lê, não muda nada). */
     Ponte.Resposta ponteDescrever() {
-        if (j.rel == null) return Ponte.Resposta.erro(400, "falha_execucao", "Nenhum relatório aberto.", null, null);
         StringBuilder t = new StringBuilder("Relatório **" + j.rel.nome() + "**");
         t.append(j.arquivo == null ? " (ainda não salvo)" : " (" + j.arquivo + ")").append(":\n");
         t.append("- Página: ").append(j.rel.paisagem() ? "paisagem" : "retrato")
          .append(", ").append(j.rel.larguraPagina()).append(" × ").append(j.rel.alturaPagina()).append(" pt\n");
-        String sql = Objects.requireNonNullElse(j.rel.consulta(), "").strip().replaceAll("\\s+", " ");
-        t.append("- Consulta SQL: ").append(sql.isEmpty() ? "nenhuma" : "`" + (sql.length() > 220 ? sql.substring(0, 220) + "…" : sql) + "`").append("\n");
+        t.append("- Margens: ").append(j.rel.margem("left")).append(" (esquerda), ").append(j.rel.margem("right")).append(" (direita), ")
+         .append(j.rel.margem("top")).append(" (cima) e ").append(j.rel.margem("bottom")).append(" (baixo) pt\n");
+        String sql = Ponte.resumoDoSql(j.rel.consulta(), 220);
+        t.append("- Consulta SQL: ").append(sql.isEmpty() ? "nenhuma" : "`" + sql.replace('`', '\'') + "` (inteira: *mostra o sql do relatório*)").append("\n");
         List<String> campos = new ArrayList<>();
         for (Element c : j.rel.campos()) campos.add(c.getAttribute("name") + " (" + tipoCurto(c.getAttribute("class")) + ")");
-        t.append("- Campos (").append(campos.size()).append("): ").append(campos.isEmpty() ? "nenhum" : String.join(", ", campos)).append("\n");
+        int mostrados = campos.size() > MAX_CAMPOS_NO_RESUMO + 5 ? MAX_CAMPOS_NO_RESUMO : campos.size();
+        t.append("- Campos (").append(campos.size()).append("): ").append(campos.isEmpty() ? "nenhum" : String.join(", ", campos.subList(0, mostrados)))
+         .append(mostrados < campos.size() ? " e mais " + (campos.size() - mostrados) + " (todos: *lista os campos*)" : "").append("\n");
         List<String> params = new ArrayList<>();
         for (Element pa : j.rel.parametros()) params.add(pa.getAttribute("name"));
         t.append("- Parâmetros: ").append(params.isEmpty() ? "nenhum" : String.join(", ", params)).append("\n");
@@ -299,11 +316,75 @@ final class AcoesDaPonte {
         for (Element g : j.rel.grupos()) grupos.add(g.getAttribute("name"));
         t.append("- Grupos: ").append(grupos.isEmpty() ? "nenhum" : String.join(", ", grupos)).append("\n");
         t.append("- Variáveis: ").append(j.rel.variaveis().size()).append("\n");
+        List<String> subs = new ArrayList<>();
+        for (Element s : j.rel.subrelatorios()) {
+            String nome = Relatorio.arquivoSubrelatorio(s);
+            subs.add(nome == null ? "um sem nome fixo (vem de uma expressão)" : nome);
+        }
+        t.append("- Sub-relatórios: ").append(subs.isEmpty() ? "nenhum" : String.join(", ", new LinkedHashSet<>(subs))).append("\n");
+        t.append("- JasperReports escolhido na barra: ").append(Objects.requireNonNullElse(j.versao.getSelectedItem(), "nenhum")).append("\n");
         Janela.Compilacao c = j.ultimaCompilacao;
         t.append("- Última compilação: ").append(c == null ? "nenhuma nesta sessão"
             : (c.ok() ? "concluída" : "**falhou** (peça: por que a compilação falhou?)") + " com JasperReports " + c.versao());
         return Ponte.Resposta.ok(t.toString(), Map.of("nome", j.rel.nome(), "campos", campos, "grupos", grupos));
     }
+
+    private static final int MAX_CAMPOS_NO_RESUMO = 25;
+
+    /** Ação de consulta: o SQL inteiro, como está no relatório. */
+    Ponte.Resposta ponteMostrarConsulta() {
+        String sql = Ponte.sqlParaMostrar(j.rel.consulta());
+        if (sql.isEmpty()) return Ponte.Resposta.ok("O relatório **" + j.rel.nome() + "** não tem consulta SQL. Para pôr uma, peça: "
+            + "*usa esta consulta: select ...*", Map.of("cortada", false));
+        boolean cortada = sql.length() > Ponte.MAX_SQL_NO_CHAT;
+        // Três crases fechariam o bloco de código no chat.
+        String mostrada = (cortada ? sql.substring(0, Ponte.MAX_SQL_NO_CHAT) : sql).replace("```", "` ` `");
+        long linhas = sql.lines().count();
+        return Ponte.Resposta.ok("Consulta SQL de **" + j.rel.nome() + "** (" + linhas + (linhas == 1 ? " linha" : " linhas") + "):\n```sql\n" + mostrada + "\n```"
+            + (cortada ? "\nA consulta é muito longa e foi cortada aqui: veja o resto em **Dados → Consulta SQL**." : ""), Map.of("cortada", cortada));
+    }
+
+    /** "- **NOME** (tipo): detalhe" de cada item, ou só do que foi pedido pelo nome; se ele não existe, avisa e lista todos. */
+    private Ponte.Resposta listar(String plural, List<Element> todos, Map<String, Object> p, java.util.function.Function<Element, String> detalhe) {
+        if (todos.isEmpty()) return Ponte.Resposta.ok("O relatório **" + j.rel.nome() + "** não tem " + plural + ".", Map.of("total", 0));
+        String nome = textoDe(p, "nome").replaceAll("^\\$[FPV]\\{|\\}$", "");
+        List<Element> escolhidos = todos.stream().filter(e -> e.getAttribute("name").equalsIgnoreCase(nome)).toList();
+        StringBuilder t = new StringBuilder();
+        if (escolhidos.isEmpty()) {
+            escolhidos = todos;
+            if (!nome.isEmpty()) t.append("Não achei **").append(nome).append("** na lista de ").append(plural).append(". Estes são todos:\n\n");
+            t.append("**").append(j.rel.nome()).append("** · ").append(plural).append(": ").append(todos.size()).append("\n");
+        }
+        for (Element e : escolhidos)
+            t.append("- **").append(e.getAttribute("name")).append("** (").append(tipoCurto(e.getAttribute("class"))).append(")").append(detalhe.apply(e)).append("\n");
+        return Ponte.Resposta.ok(t.toString().strip(), Map.of("total", todos.size(), "nomes", escolhidos.stream().map(e -> e.getAttribute("name")).toList()));
+    }
+
+    /** Uma expressão do relatório numa linha, para caber num item de lista. */
+    private static String emCodigo(String expressao) {
+        String s = expressao.strip().replaceAll("\\s+", " ").replace('`', '\'');
+        return "`" + (s.length() > 300 ? s.substring(0, 300) + "…" : s) + "`";
+    }
+
+    Ponte.Resposta ponteListarCampos(Map<String, Object> p) { return listar("campos", j.rel.campos(), p, e -> ""); }
+
+    Ponte.Resposta ponteListarParametros(Map<String, Object> p) {
+        return listar("parâmetros", j.rel.parametros(), p, e -> {
+            String padrao = Relatorio.expressao(e, "defaultValueExpression");
+            return padrao.isBlank() ? "" : ": padrão " + emCodigo(padrao);
+        });
+    }
+
+    Ponte.Resposta ponteListarVariaveis(Map<String, Object> p) {
+        return listar("variáveis", j.rel.variaveis(), p, e -> {
+            String expressao = Relatorio.expressao(e, "variableExpression"), calculo = e.getAttribute("calculation");
+            return (calculo.isEmpty() || "Nothing".equals(calculo) ? "" : ", " + CALCULOS.getOrDefault(calculo, calculo))
+                + (expressao.isBlank() ? "" : ": " + emCodigo(expressao));
+        });
+    }
+
+    private static final Map<String, String> CALCULOS = Map.of("Sum", "soma", "Count", "contagem", "DistinctCount", "contagem sem repetir",
+        "Average", "média", "Lowest", "menor", "Highest", "maior", "First", "primeiro", "System", "calculada pelo sistema");
 
     static String tipoCurto(String classe) {
         for (String[] t : Modelos.TIPOS_CAMPO) if (t[1].equals(classe)) return t[0].toLowerCase(Locale.ROOT);

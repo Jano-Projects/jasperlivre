@@ -327,6 +327,24 @@ public class FumacaInterface {
             System.out.println((ok ? "  ✓ " : "  ✘ ") + "Ponte Jano: criar relatório, adicionar e remover campo, descrever ("
                 + criar + ", " + campo + ", " + descrever + ", " + remover + ", " + desconhecida + ")");
             if (!ok) synchronized (erros) { erros.add(new AssertionError("Ponte Jano")); }
+            // consultas da 0.21: o que o Aprendiz mostra do relatório aberto
+            java.util.function.BiFunction<String, java.util.Map<String, Object>, String> ler = (acao, p) -> {
+                try { return String.valueOf(((jano.jasperlivre.Ponte.Resposta) ex.invoke(janela, acao, p, false)).corpo().get("mensagem")); }
+                catch (Exception e) { synchronized (erros) { erros.add(e); } return ""; }
+            };
+            pedir.apply("definir_consulta", java.util.Map.of("sql", "select nome,\n  cidade\nfrom clientes"));
+            String sql = ler.apply("mostrar_consulta", java.util.Map.of()), campos = ler.apply("listar_campos", java.util.Map.of());
+            String umCampo = ler.apply("listar_campos", java.util.Map.of("nome", "CIDADE")), nenhum = ler.apply("listar_campos", java.util.Map.of("nome", "xyz"));
+            String params = ler.apply("listar_parametros", java.util.Map.of()), vars = ler.apply("listar_variaveis", java.util.Map.of());
+            String resumo = ler.apply("descrever_relatorio", java.util.Map.of());
+            boolean ok21 = sql.contains("```sql\nselect nome,\n  cidade\nfrom clientes\n```") && campos.contains("campos: 2") && campos.contains("**nome** (texto)")
+                && umCampo.equals("- **cidade** (texto)") && nenhum.contains("Não achei **xyz**") && nenhum.contains("**cidade**")
+                && params.contains("parâmetros") && vars.contains("variáveis") && resumo.contains("Margens") && resumo.contains("`select nome, cidade from clientes`");
+            System.out.println((ok21 ? "  ✓ " : "  ✘ ") + "Ponte Jano 0.21: mostrar a consulta, listar campos, parâmetros e variáveis");
+            if (!ok21) {
+                System.out.println(String.join("\n---\n", sql, campos, umCampo, nenhum, params, vars, resumo));
+                synchronized (erros) { erros.add(new AssertionError("Ponte Jano 0.21")); }
+            }
             // ações da 0.19: grupos, totais, numeração, título, parâmetro e conferência; o resultado tem de compilar (etapa 3)
             int[] r19 = {
                 pedir.apply("adicionar_campo", java.util.Map.of("nome", "valor_total", "tipo", "decimal")),

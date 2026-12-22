@@ -632,8 +632,20 @@ public class TestesModelo {
             && jano.jasperlivre.Ponte.nomeDoRelatorio("2º trimestre").equals("Relatorio2Trimestre")
             && jano.jasperlivre.Ponte.nomeDoRelatorio("!!").equals("NovoRelatorio"));
         Object manifesto = jano.jasperlivre.Ponte.Json.ler(jano.jasperlivre.Ponte.manifesto());
-        conferir("manifesto da ponte é JSON válido, com as catorze ações", manifesto instanceof java.util.Map<?, ?> m
-            && m.get("acoes") instanceof List<?> acoes && acoes.size() == 14 && "jasperlivre".equals(m.get("id")));
+        conferir("manifesto da ponte é JSON válido, com as dezoito ações", manifesto instanceof java.util.Map<?, ?> m
+            && m.get("acoes") instanceof List<?> acoes && acoes.size() == 18 && "jasperlivre".equals(m.get("id")));
+        conferir("só as ações que leem são de consulta, e nenhuma pede confirmação", manifesto instanceof java.util.Map<?, ?> m
+            && m.get("acoes") instanceof List<?> acoes && acoes.stream().map(a -> (java.util.Map<?, ?>) a)
+                .filter(a -> Boolean.TRUE.equals(a.get("consulta"))).peek(a -> conferir("consulta sem confirmação: " + a.get("nome"), Boolean.FALSE.equals(a.get("confirmar"))))
+                .map(a -> String.valueOf(a.get("nome"))).toList().equals(List.of("descrever_relatorio", "mostrar_consulta", "listar_campos",
+                    "listar_parametros", "listar_variaveis", "explicar_compilacao", "conferir_formulas")));
+        conferir("SQL para o chat: tira o recuo do .jrxml e guarda quebras e comentários", jano.jasperlivre.Ponte.sqlParaMostrar(
+            "\r\n        SELECT\r\n    /* nota */\r\n    a,\r\n      b\r\n    FROM t\r\n  ").equals("SELECT\n/* nota */\na,\n  b\nFROM t"));
+        conferir("SQL para o chat: vazio e de uma linha", jano.jasperlivre.Ponte.sqlParaMostrar(null).isEmpty()
+            && jano.jasperlivre.Ponte.sqlParaMostrar(" \n ").isEmpty() && jano.jasperlivre.Ponte.sqlParaMostrar("  select 1 ").equals("select 1"));
+        conferir("resumo do SQL: sem comentários, mas com o -- que está num texto", jano.jasperlivre.Ponte.resumoDoSql(
+            "SELECT /* longo\n demais */ a, '-- $x' AS b -- fim\nFROM t", 200).equals("SELECT a, '-- $x' AS b FROM t")
+            && jano.jasperlivre.Ponte.resumoDoSql("select abc", 6).equals("select…"));
         conferir("colunas de um SELECT viram nomes de campo", jano.jasperlivre.Ponte.colunasDoSelect(
             "select v.cliente, sum(v.valor) as total, t.*, cidade from vendas v join t on 1=1").equals(List.of("cliente", "total", "cidade")));
         conferir("sem FROM não há colunas", jano.jasperlivre.Ponte.colunasDoSelect("select 1").isEmpty());

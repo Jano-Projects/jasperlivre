@@ -1,5 +1,16 @@
 # Histórico de versões
 
+## 0.21.0 — 2026-12-22
+
+### Pelo Aprendiz (Ponte Jano)
+- **Perguntas sobre o relatório aberto**: *qual o sql do relatório?* mostra a consulta inteira, com as quebras de linha e os comentários. *Quais são os campos?*, *os parâmetros?* e *as variáveis?* listam cada um com o tipo, o valor padrão ou a expressão; vale também para um só (*qual a expressão da variável V_TOTAL?*).
+- *Descreve o relatório aberto* agora traz as margens, os sub-relatórios e a versão do JasperReports escolhida. O resumo da consulta pula os comentários, que antes podiam ocupar o espaço todo, e uma lista longa de campos é resumida.
+- As perguntas não trazem mais o editor para a frente, por cima da resposta.
+- As ações que só leem se declaram assim no manifesto (`"consulta": true`). Com o Aprendiz 2.27 ou mais novo, uma pergunta como *o relatório está em paisagem ou retrato?* é respondida, e não vira a ordem de mudar a página.
+
+### Testes
+- A consulta e as listas pedidas pela ponte, o recuo do SQL e o resumo sem comentários.
+
 ## 0.20.2 — 2026-12-21
 
 ### Novo

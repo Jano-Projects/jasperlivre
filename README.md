@@ -61,7 +61,7 @@ ele abra sem surpresas. Tudo com software livre, rodando no seu computador.
 - **Dados**: consulta SQL, campos, parâmetros e variáveis. Dois cliques num campo criam a coluna, e os campos podem ser gerados a partir do `SELECT`.
 - **Pelo Aprendiz** (Ponte Jano): com o [Aprendiz](https://github.com/Jano-Projects/aprendiz-dev) instalado, o botão *Perguntar ao Aprendiz* abre o assistente ao lado, e você pede em português:
   - *cria um relatório novo com grupos em paisagem*: ele pergunta o título e os campos e monta o relatório pelo mesmo assistente do *Arquivo → Novo…*;
-  - *quais campos tem esse relatório?* e *por que a compilação falhou?*: consulta o relatório aberto e explica os erros comuns em português;
+  - *qual o sql do relatório?*, *quais são os campos?* (ou os parâmetros, ou as variáveis), *descreve o relatório aberto* e *por que a compilação falhou?*: consulta o relatório aberto, sem mudar nada, e explica os erros comuns em português;
   - *adiciona o campo valor decimal*, *remove o campo cidade* e *usa esta consulta: select ...*: edita o relatório aberto (cada pedido se desfaz com um Ctrl+Z);
   - *agrupa por cidade*, *adiciona o total de valor por grupo*, *numera as páginas*, *muda o título para Vendas do mês* e *cria o parâmetro data_inicial do tipo data*;
   - *confere as fórmulas do relatório*, *põe o relatório em paisagem* e *salva e compila*.
