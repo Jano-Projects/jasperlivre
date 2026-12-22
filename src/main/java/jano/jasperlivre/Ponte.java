@@ -188,8 +188,99 @@ public final class Ponte {
                   "nome": "descrever_relatorio",
                   "descricao": "Mostra o que tem no relatório aberto: página, consulta SQL, campos, parâmetros, grupos e a última compilação.",
                   "parametros": {},
-                  "exemplos": ["quais campos tem esse relatório", "descreve o relatório aberto", "o que tem nesse relatório", "qual a consulta sql do relatório"],
-                  "palavras": ["relatório", "campos", "consulta", "sql", "parâmetros", "grupos"],
+                  "exemplos": [
+                    "descreve o relatório aberto",
+                    "o que tem nesse relatório",
+                    "resume o relatório",
+                    "fala do relatório aberto",
+                    "do que se trata esse relatório",
+                    "qual o nome do relatório aberto",
+                    "qual relatório está aberto",
+                    "o relatório está em paisagem ou retrato",
+                    "qual a orientação da página",
+                    "qual a margem do relatório",
+                    "qual o tamanho da página do relatório",
+                    "quais grupos tem o relatório",
+                    "o relatório tem grupos",
+                    "quais sub-relatórios ele usa",
+                    "qual a versão do jasper do relatório"
+                  ],
+                  "palavras": ["relatório", "página", "folha", "margem", "margens", "grupos", "sub-relatórios"],
+                  "consulta": true,
+                  "confirmar": false
+                },
+                {
+                  "nome": "mostrar_consulta",
+                  "descricao": "Mostra a consulta SQL completa do relatório aberto.",
+                  "parametros": {},
+                  "exemplos": [
+                    "mostra o sql do relatório",
+                    "qual a consulta sql do relatório",
+                    "qual o sql do relatório aberto",
+                    "mostra a consulta",
+                    "mostra a query do relatório",
+                    "qual o select do relatório",
+                    "ver o sql",
+                    "o que tem na consulta",
+                    "quais tabelas o sql usa"
+                  ],
+                  "palavras": ["sql", "consulta", "query", "select"],
+                  "consulta": true,
+                  "confirmar": false
+                },
+                {
+                  "nome": "listar_campos",
+                  "descricao": "Lista os campos do relatório aberto, com os tipos.",
+                  "parametros": {
+                    "nome": {"tipo": "texto", "obrigatorio": false, "descricao": "Só o campo com este nome"}
+                  },
+                  "exemplos": [
+                    "quais campos tem esse relatório",
+                    "quais são os campos do relatório aberto",
+                    "quantos campos tem o relatório",
+                    "lista os campos",
+                    "mostra os campos do relatório",
+                    "qual o tipo do campo"
+                  ],
+                  "palavras": ["campo", "campos"],
+                  "consulta": true,
+                  "confirmar": false
+                },
+                {
+                  "nome": "listar_parametros",
+                  "descricao": "Lista os parâmetros do relatório aberto, com o tipo e o valor padrão.",
+                  "parametros": {
+                    "nome": {"tipo": "texto", "obrigatorio": false, "descricao": "Só o parâmetro com este nome"}
+                  },
+                  "exemplos": [
+                    "quais parâmetros tem esse relatório",
+                    "quais são os parâmetros do relatório aberto",
+                    "quais os parâmetros do relatório",
+                    "quantos parâmetros tem o relatório",
+                    "lista os parâmetros",
+                    "mostra os parâmetros do relatório",
+                    "qual o valor padrão do parâmetro"
+                  ],
+                  "palavras": ["parâmetro", "parâmetros"],
+                  "consulta": true,
+                  "confirmar": false
+                },
+                {
+                  "nome": "listar_variaveis",
+                  "descricao": "Lista as variáveis do relatório aberto, com o cálculo e a expressão de cada uma.",
+                  "parametros": {
+                    "nome": {"tipo": "texto", "obrigatorio": false, "descricao": "Só a variável com este nome"}
+                  },
+                  "exemplos": [
+                    "quais variáveis tem o relatório",
+                    "quais são as variáveis do relatório aberto",
+                    "quantas variáveis tem o relatório",
+                    "lista as variáveis",
+                    "mostra as variáveis do relatório",
+                    "qual a expressão da variável"
+                  ],
+                  "palavras": ["variável", "variáveis"],
+                  "consulta": true,
                   "confirmar": false
                 },
                 {
@@ -198,6 +289,7 @@ public final class Ponte {
                   "parametros": {},
                   "exemplos": ["por que a compilação falhou", "qual foi o erro da compilação", "deu erro ao compilar o que fazer", "explica o erro do compilador"],
                   "palavras": ["erro", "falhou", "falha", "problema", "deu errado"],
+                  "consulta": true,
                   "confirmar": false
                 },
                 {
@@ -264,6 +356,7 @@ public final class Ponte {
                   "parametros": {},
                   "exemplos": ["confere as fórmulas do relatório", "confere o relatório antes de compilar", "tem erro nas fórmulas", "verifica as expressões do relatório"],
                   "palavras": ["confere", "conferir", "verifica", "fórmulas", "expressões"],
+                  "consulta": true,
                   "confirmar": false
                 }
               ]
@@ -450,6 +543,38 @@ public final class Ponte {
         {"(?i)duplicate|already defined|já definid",
          "Há um **nome repetido** (dois campos, parâmetros ou variáveis com o mesmo nome)."},
     };
+
+    /** Maior consulta mostrada inteira no chat; acima disso, o resto fica no painel Dados. */
+    static final int MAX_SQL_NO_CHAT = 20_000;
+
+    // Textos entre aspas simples entram no grupo 1 e passam inteiros: um -- dentro deles não é comentário.
+    private static final java.util.regex.Pattern COMENTARIO_SQL =
+        java.util.regex.Pattern.compile("('[^']*')|/\\*(?s:.*?)\\*/|--[^\\n]*");
+
+    /**
+     * A consulta como está no relatório, pronta para o chat: sem as linhas vazias das pontas nem o recuo que o
+     * .jrxml põe em todas as linhas. Os comentários e as quebras de linha ficam.
+     */
+    public static String sqlParaMostrar(String sql) {
+        if (sql == null) return "";
+        List<String> linhas = new ArrayList<>(sql.replace("\t", "    ").lines().map(String::stripTrailing).toList());
+        while (!linhas.isEmpty() && linhas.get(0).isBlank()) linhas.remove(0);
+        while (!linhas.isEmpty() && linhas.get(linhas.size() - 1).isBlank()) linhas.remove(linhas.size() - 1);
+        if (linhas.isEmpty()) return "";
+        // A primeira linha costuma vir com outro recuo (colada no CDATA): o recuo comum é o das outras.
+        int comum = linhas.stream().skip(1).filter(l -> !l.isBlank()).mapToInt(l -> l.length() - l.stripLeading().length()).min().orElse(0);
+        StringBuilder r = new StringBuilder(linhas.get(0).stripLeading());
+        for (String l : linhas.subList(1, linhas.size())) r.append("\n").append(l.substring(Math.min(comum, l.length())));
+        return r.toString();
+    }
+
+    /** O começo da consulta numa linha só, sem os comentários (que podem ocupar o resumo inteiro). */
+    public static String resumoDoSql(String sql, int maximo) {
+        String limpo = COMENTARIO_SQL.matcher(sql == null ? "" : sql)
+            .replaceAll(m -> m.group(1) == null ? " " : java.util.regex.Matcher.quoteReplacement(m.group(1)));
+        limpo = limpo.strip().replaceAll("\\s+", " ");
+        return limpo.length() > maximo ? limpo.substring(0, maximo) + "…" : limpo;
+    }
 
     /** Nomes das colunas de um SELECT simples ("select a, t.b, c as total from …" → a, b, total). Não é um parser de SQL. */
     public static List<String> colunasDoSelect(String sql) {
