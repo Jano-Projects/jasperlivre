@@ -368,7 +368,7 @@ public class Relatorio extends RelatorioGraficos {
     /** Versão "legível" de uma expressão, usada na prévia da página. */
     public static String textoPrevia(Element el, int linha) {
         if (el.getTagName().equals("staticText")) return conteudo(el);
-        String s = conteudo(el).trim();
+        String s = FormulaSimples.soJava(conteudo(el)).trim();
         s = s.replace("$V{PAGE_NUMBER}", "1").replace("$V{REPORT_COUNT}", "" + linha).replace("$V{PAGE_COUNT}", "" + linha);
         s = s.replaceAll("new\\s+java\\.util\\.Date\\(\\)", "30/11/2026");
         s = s.replaceAll("\\$[FPV]\\{([^}]+)\\}", "‹$1›");

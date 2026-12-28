@@ -24,6 +24,9 @@ th { background-color: #F1F3F5; text-align: left; }
 <li><a href="#elementos">Elementos: textos, campos, imagens, códigos de barras e mais</a></li>
 <li><a href="#selecao">Selecionar, alinhar, copiar e colar</a></li>
 <li><a href="#impressao">Comportamento na impressão</a></li>
+<li><a href="#formulas">Fórmulas: criar, testar e validar</a></li>
+<li><a href="#consulta">Tabelas e campos da consulta</a></li>
+<li><a href="#dependencias">Mapa de dependências</a></li>
 <li><a href="#dados">Campos, parâmetros, variáveis e expressões</a></li>
 <li><a href="#variaveis">Variáveis, totais e grupos</a></li>
 <li><a href="#estilos">Estilos</a></li>
@@ -67,7 +70,7 @@ th { background-color: #F1F3F5; text-align: left; }
 <ul>
 <li><b>Barra de ferramentas</b> (topo): arquivo, desfazer, copiar e colar, alinhar, zoom, prévia, tema e compilação.</li>
 <li><b>Paleta</b> (coluna estreita ao lado da folha): as ferramentas para criar elementos. Passe o mouse sobre um ícone para ver o nome.</li>
-<li><b>Dados</b> (esquerda): consulta SQL, campos, parâmetros, variáveis, grupos e estilos. O botão <i>+ Novo</i> cria cada um; <i>Editar</i> (ou F2) altera o selecionado.</li>
+<li><b>Dados</b> (esquerda): consulta SQL, filtro, campos, parâmetros, fórmulas, totais, grupos e estilos. O botão <i>+ Novo</i> cria cada um; <i>Editar</i> (ou F2) altera o selecionado.</li>
 <li><b>Estrutura</b> (aba ao lado de Dados): todas as seções e seus elementos, com busca. Um clique seleciona na folha, inclusive elementos escondidos atrás de outros.</li>
 <li><b>Designer</b> (centro): a folha no tamanho real, com as seções empilhadas. Os nomes das seções ficam na faixa colorida à esquerda da folha.</li>
 <li><b>Propriedades</b> (direita): o que estiver selecionado — o relatório, uma seção ou um elemento.</li>
@@ -142,6 +145,51 @@ Para <b>mostrar ou esconder seções</b>, use o menu <i>Relatório → Seções<
 </table>
 <p>Clicando no fundo da folha (fora de seções e elementos), o painel mostra as opções do relatório: o que imprimir quando a consulta não traz dados, título e resumo em páginas separadas, colunas (etiquetas) e imports Java.</p>
 
+<h2><a name="formulas"></a>Fórmulas: criar, testar e validar</h2>
+<p><i>Dados → Fórmulas</i> (F7) reúne todas as fórmulas do relatório, separadas pelo que cada uma faz:</p>
+<table border="0">
+<tr><th>Filtro do relatório</th><td>Decide <b>quais linhas entram</b>. As que ficam de fora não aparecem nem contam nos totais.</td></tr>
+<tr><th>Fórmulas</th><td>Calculam um <b>valor</b> em cada linha, para mostrar na folha ou usar em outra fórmula.</td></tr>
+<tr><th>Totais e contagens</th><td>Somam, contam ou tiram a média das linhas, no relatório todo ou voltando a zero a cada grupo.</td></tr>
+<tr><th>Grupos</th><td>Abrem um grupo novo quando o resultado muda.</td></tr>
+<tr><th>Imprimir quando</th><td>Mostram ou escondem um elemento. Para criar uma, selecione o elemento na folha antes de abrir a janela.</td></tr>
+</table>
+<p>As fórmulas são escritas <b>em português</b>, e o JasperLivre traduz para o JasperReports:</p>
+<ul>
+<li><code>se {VALOR} &gt; 1000 então "Alto" senão "Normal"</code></li>
+<li><code>{VALOR} entre 100 e 500 e {UF} em ("SP"; "RJ")</code></li>
+<li><code>arredondar({VALOR} * 0,1; 2)</code></li>
+<li><code>dias_entre({VENCIMENTO}; hoje()) &gt; 30 ou {SITUACAO} está vazio</code></li>
+<li><code>"Pedido " &amp; {NUMERO} &amp; " de " &amp; texto({DATA}; "dd/MM/yyyy")</code></li>
+</ul>
+<p><code>{CAMPO}</code> é um campo, <code>{?PARAMETRO}</code> um parâmetro e <code>{@FORMULA}</code> outra fórmula ou total. Textos vão entre aspas, datas entre <code>#</code> (<code>#31/12/2026#</code>), decimais com vírgula,
+e os valores de uma função se separam com <code>;</code>. Dois cliques na lista da direita inserem o item no cursor, e a linha <i>Condição</i> monta uma comparação pelas listas, sem digitar.</p>
+<p><b>Campo vazio não derruba a fórmula</b>: numa conta de somar ou multiplicar vale zero, num texto não aparece nada, e numa comparação de igual, maior ou menor a condição não é atendida (a de <i>diferente</i> é). Dividir por zero dá vazio.</p>
+<h3>Validar e testar</h3>
+<p>A fórmula é validada enquanto você escreve, com a explicação do erro. <b>Testar</b> (Ctrl+Enter) calcula a fórmula no próprio JasperReports, na versão escolhida, e mostra o resultado linha a linha ao lado dos campos usados:
+num filtro, quais linhas entram; num total, o acumulado. Os dados são de exemplo ou de um CSV seu, os mesmos da prévia real, e <i>Parâmetros…</i> define os valores dos parâmetros. Nada é gravado até <i>Salvar fórmula</i>.</p>
+<p>Quem prefere Java marca <i>Java</i> e escreve a expressão como o JasperReports guarda. Uma fórmula escrita em Java não volta para o português.
+A fórmula em português fica guardada num comentário no começo da expressão: o <code>.jrxml</code> continua normal e abre em qualquer editor. Se a expressão for mudada por fora, ela passa a abrir em Java.</p>
+<p class="cuidado">O filtro do relatório roda <b>depois</b> que o banco devolveu as linhas. Para tabelas grandes, prefira uma condição na consulta (<i>Dados → Tabelas e campos</i>), que nem traz as linhas do banco.
+E o filtro não pode usar totais: eles só existem depois que as linhas foram escolhidas.</p>
+
+<h2><a name="consulta"></a>Tabelas e campos da consulta</h2>
+<p><i>Dados → Tabelas e campos</i> (Ctrl+F7) mostra a consulta em partes: as tabelas, as colunas de cada uma e as condições. Os comentários e a formatação do SQL são mantidos.</p>
+<ul>
+<li><b>+ Tabela</b>: a tabela, o apelido e como ela se liga às outras (<code>c.id = p.id_cliente</code>).</li>
+<li><b>+ Campo</b>: põe a coluna no <code>SELECT</code>, cria o campo com o tipo e, se marcado, a coluna na folha com o título.</li>
+<li><b>+ Condição</b>: entra no <code>WHERE</code>, com parâmetros se quiser.</li>
+<li><b>Tirar</b>: antes de tirar uma tabela ou coluna, mostra o que sai junto e o que precisa de ajuste. Um Ctrl+Z traz tudo de volta.</li>
+</ul>
+<p>O JasperLivre <b>não se conecta ao banco</b>. Para escolher as tabelas numa lista em vez de digitar, use <i>Importar tabelas…</i>: a janela traz a consulta pronta para Oracle, PostgreSQL, MySQL, SQL Server e Firebird; rode na ferramenta que você já usa,
+salve em CSV e importe. Também serve um <code>.sql</code> com os <code>CREATE TABLE</code>. Com as chaves estrangeiras no <code>.sql</code>, a ligação entre as tabelas já vem sugerida. Só ficam guardados nomes e tipos, no seu computador.</p>
+<p>Consultas com <code>UNION</code>, procedimentos e as montadas por <code>$P!{...}</code> não são editadas por partes: a janela diz o motivo, e o botão <i>Editar o SQL…</i> abre o texto.</p>
+
+<h2><a name="dependencias"></a>Mapa de dependências</h2>
+<p><i>Dados → Mapa de dependências</i> mostra, para cada item, do que ele <b>depende</b> e por quem <b>é usado</b>, da tabela do banco até o texto na folha: tabela → coluna → campo → fórmula ou total → grupo, filtro ou elemento.
+Dois cliques num vizinho andam pelo mapa, <i>Mostrar no relatório</i> leva até o item e <i>Só o que nada usa</i> lista campos, parâmetros e fórmulas que podem sair sem mudar nada.</p>
+<p><i>Tirar do relatório…</i> (e o Excluir do painel Dados) mostra três listas: o que sai, o que só servia para isso e pode sair junto (você escolhe), e o que também usa e fica para ajustar.</p>
+
 <h2><a name="dados"></a>Campos, parâmetros, variáveis e expressões</h2>
 <table border="0">
 <tr><th><code>$F{NOME}</code></th><td><b>Campo</b>: uma coluna retornada pela consulta SQL. O nome do campo precisa ser igual ao da coluna.</td></tr>
@@ -163,7 +211,7 @@ O botão <b>Conferir</b> aponta parênteses e aspas sem par e campos, parâmetro
 <p>No painel Dados, <b>dois cliques num campo</b> criam a coluna no Detalhe e o título no Cabeçalho da coluna, ao lado das que já existem.</p>
 
 <h2><a name="variaveis"></a>Variáveis, totais e grupos</h2>
-<p>Em Dados, <i>+ Novo → Variável</i>. Uma variável calcula algo ao longo das linhas: <b>soma</b>, <b>contagem</b>, média, menor e maior valor.</p>
+<p>Em <i>Dados → Fórmulas</i> (F7), <i>+ Nova fórmula → Total ou contagem</i>. Um total calcula algo ao longo das linhas: <b>soma</b>, <b>contagem</b>, média, menor e maior valor.</p>
 <ul>
 <li><b>Total geral</b>: soma de <code>$F{VALOR}</code>, tipo BigDecimal, "volta a zero" nunca. Mostre no Resumo como <code>$V{TOTAL}</code>.</li>
 <li><b>Subtotal</b>: a mesma soma, voltando a zero a cada grupo. Mostre no rodapé do grupo.</li>
@@ -405,6 +453,7 @@ já com a versão que conseguiu ler selecionada. Sub-relatórios que só têm o 
 <tr><th>F2</th><td>Editar o texto ou a expressão do elemento (no painel Dados: editar o item)</td></tr>
 <tr><th>Ctrl+] / Ctrl+[</th><td>Trazer para a frente / Mandar para o fundo</td></tr>
 <tr><th>Alt (arrastando)</th><td>Mover sem as guias de alinhamento</td></tr>
+<tr><th>F7 / Ctrl+F7</th><td>Fórmulas (lá dentro, Ctrl+Enter testa e Ctrl+S salva) / Tabelas e campos da consulta</td></tr>
 <tr><th>F8</th><td>Conferir fórmulas</td></tr>
 <tr><th>F6</th><td>Prévia real (PDF); na janela da prévia, F5 gera de novo e PageUp/PageDown trocam de página</td></tr>
 <tr><th>Ctrl+Shift+setas</th><td>Alinhar à esquerda, direita, topo ou base</td></tr>

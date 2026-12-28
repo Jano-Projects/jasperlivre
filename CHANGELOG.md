@@ -1,5 +1,28 @@
 # Histórico de versões
 
+## 0.22.0 — 2026-12-28
+
+### Fórmulas (F7)
+- **Janela de fórmulas** (*Dados › Fórmulas*): todas as fórmulas do relatório separadas pelo que fazem, como no Crystal Reports: o **filtro** que escolhe as linhas, os **valores** para mostrar, os **totais**, os **grupos** e o *imprimir quando*.
+- **Fórmulas em português**: `se {VALOR} > 1000 então "Alto" senão "Normal"`, `{UF} em ("SP"; "RJ")`, `dias_entre({VENCIMENTO}; hoje())`. O editor traduz para o JasperReports e cuida dos campos vazios e da divisão por zero. A linha *Condição* monta comparações pelas listas. Quem prefere continua escrevendo em Java.
+- **Validação enquanto se escreve**, com o erro explicado e o nome parecido sugerido (*Não achei o campo {VALR}. Você quis dizer {VALOR}?*).
+- **Testar**: o próprio JasperReports, na versão escolhida, calcula a fórmula em cada linha dos dados de exemplo ou do CSV, antes de salvar.
+- As fórmulas são gravadas na ordem em que precisam ser calculadas. Antes, uma variável que usava outra criada depois saía com o valor da linha anterior, sem aviso.
+
+### Tabelas, campos e dependências
+- **Tabelas e campos da consulta** (Ctrl+F7): acrescentar e tirar tabelas, colunas e condições do `SELECT`, mantendo os comentários e a formatação. O campo e a coluna na folha são criados junto.
+- **Importar as tabelas do banco** de um CSV (com a consulta pronta para cinco bancos) ou de um `.sql` com os `CREATE TABLE`, para escolher na lista. O editor continua sem se conectar ao banco.
+- **Mapa de dependências**: do que cada item depende e quem o usa, da tabela até a folha, e o que nada usa.
+- **Tirar com segurança**: excluir um campo, parâmetro, fórmula, coluna ou tabela mostra antes o que sai junto e o que precisa de ajuste. Tudo volta com um Ctrl+Z.
+
+### Melhorias
+- O painel Dados separa as fórmulas dos totais e mostra o filtro do relatório.
+- A prévia rápida (F5) aplica o filtro do relatório às linhas do CSV.
+- A conferência (F8) avisa quando uma fórmula usa outra calculada depois, usa a si mesma por outro caminho, sai vazia no título ou quando o filtro usa um total.
+
+### Testes
+- 52 fórmulas calculadas pelo JasperReports 6.21.3 e 7.0.3 e comparadas com o valor esperado e com a prévia rápida; a edição do `SELECT`; o mapa e as remoções; as janelas novas.
+
 ## 0.21.0 — 2026-12-22
 
 ### Pelo Aprendiz (Ponte Jano)

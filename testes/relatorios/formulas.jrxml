@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="Formulas" pageWidth="595" pageHeight="842" columnWidth="555" leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20">
+    <parameter name="MINIMO" class="java.math.BigDecimal"/>
+    <queryString><![CDATA[SELECT p.numero AS NUMERO, c.nome AS CLIENTE, c.uf AS UF, c.cnpj AS CNPJ, p.valor AS VALOR, p.qtd AS QTD, p.peso AS PESO,
+       p.data_emissao AS DATA, p.ativo AS ATIVO, p.texto_num AS TEXTO_NUM, c.foto AS FOTO
+  FROM pedidos p
+  JOIN clientes c ON c.id = p.cliente
+ WHERE p.valor >= $P{MINIMO}
+ ORDER BY c.uf]]></queryString>
+    <field name="NUMERO" class="java.lang.Integer"/>
+    <field name="CLIENTE" class="java.lang.String"/>
+    <field name="UF" class="java.lang.String"/>
+    <field name="CNPJ" class="java.lang.String"/>
+    <field name="VALOR" class="java.math.BigDecimal"/>
+    <field name="QTD" class="java.lang.Integer"/>
+    <field name="PESO" class="java.lang.Double"/>
+    <field name="DATA" class="java.sql.Timestamp"/>
+    <field name="ATIVO" class="java.lang.Boolean"/>
+    <field name="TEXTO_NUM" class="java.lang.String"/>
+    <field name="FOTO" class="java.io.InputStream"/>
+    <variable name="DOBRO" class="java.math.BigDecimal" resetType="None"><variableExpression><![CDATA[$F{VALOR} == null ? BigDecimal.ZERO : $F{VALOR}.add($F{VALOR})]]></variableExpression></variable>
+    <variable name="TOTAL" class="java.math.BigDecimal" calculation="Sum"><variableExpression><![CDATA[$F{VALOR}]]></variableExpression></variable>
+    <filterExpression><![CDATA[$F{NUMERO} == null || $F{NUMERO} > 0]]></filterExpression>
+    <group name="PorUF"><groupExpression><![CDATA[$F{UF}]]></groupExpression></group>
+    <title><band height="20"><textField><reportElement x="0" y="0" width="200" height="20"/><textFieldExpression><![CDATA[$V{DOBRO}]]></textFieldExpression></textField></band></title>
+    <detail><band height="20">
+        <textField><reportElement x="0" y="0" width="200" height="20"><printWhenExpression><![CDATA[Boolean.TRUE.equals($F{ATIVO})]]></printWhenExpression></reportElement><textFieldExpression><![CDATA[$F{CLIENTE}]]></textFieldExpression></textField>
+        <textField><reportElement x="210" y="0" width="100" height="20"/><textFieldExpression><![CDATA[$V{TOTAL}]]></textFieldExpression></textField>
+    </band></detail>
+</jasperReport>

@@ -102,13 +102,13 @@ public class PainelEstrutura extends JPanel {
     }
 
     private static String textoDe(Element el) {
-        String t = ehTexto(el) ? conteudo(el) : tipo(el).equals("image") ? expressao(el, "imageExpression")
+        String t = ehTexto(el) ? FormulaSimples.legivel(conteudo(el)) : tipo(el).equals("image") ? expressao(el, "imageExpression")
             : tipo(el).equals("subreport") ? expressao(el, "subreportExpression") : tipo(el).matches("barcode|qrcode") ? codigo(el) : "";
         return tipoAmigavel(el) + " " + t + " " + imprimirQuando(el);
     }
 
     private static String rotulo(Element el) {
-        String t = ehTexto(el) ? conteudo(el) : tipo(el).equals("image") ? expressao(el, "imageExpression")
+        String t = ehTexto(el) ? FormulaSimples.legivel(conteudo(el)) : tipo(el).equals("image") ? expressao(el, "imageExpression")
             : tipo(el).equals("subreport") ? (arquivoSubrelatorio(el) != null ? arquivoSubrelatorio(el) : expressao(el, "subreportExpression"))
             : tipo(el).matches("barcode|qrcode") ? codigo(el)
             : tipo(el).matches("list|table") && execucao(el) != null ? tipoAmigavel(el) + " · " + execucao(el).getAttribute("subDataset")

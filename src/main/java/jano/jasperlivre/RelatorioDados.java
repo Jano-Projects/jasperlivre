@@ -215,6 +215,7 @@ public abstract class RelatorioDados extends RelatorioBase {
                 if (ds != conjunto) return;
             }
             String v = n.getNodeValue(), o = v;
+            if (v.contains(FormulaSimples.MARCA)) v = FormulaSimples.renomearNoTexto(v, trocas);
             for (Map.Entry<String, String> t : trocas.entrySet()) v = v.replace(t.getKey(), t.getValue());
             if (!v.equals(o)) n.setNodeValue(v);
             return;
@@ -733,7 +734,7 @@ public abstract class RelatorioDados extends RelatorioBase {
         Element re = reportElement(el);
         String rotulo = tipoAmigavel(el);
         if (ehTexto(el)) {
-            String c = conteudo(el).trim().replaceAll("\\s+", " ");
+            String c = FormulaSimples.legivel(conteudo(el)).trim().replaceAll("\\s+", " ");
             if (c.length() > 28) c = c.substring(0, 27) + "…";
             rotulo += " «" + c + "»";
         }

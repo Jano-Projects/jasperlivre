@@ -165,6 +165,31 @@ public class DialogoPrevia extends JDialog {
         return new Avaliador(rel, csv, params, pasta);
     }
 
+    /** O CSV escolhido para este relatório, na prévia real ou no teste de fórmulas; null se não há ou sumiu do disco. */
+    static String csvGuardado(Path arquivo) {
+        String s = PREFS.node(chave(arquivo)).get("csv", "");
+        return s.isBlank() || !Files.isRegularFile(Paths.get(s)) ? null : s;
+    }
+    static boolean usaCsv(Path arquivo) { return PREFS.node(chave(arquivo)).getBoolean("usarCsv", false) && csvGuardado(arquivo) != null; }
+    /** csv null mantém o que estava. */
+    static void guardarCsv(Path arquivo, String csv, boolean usar) {
+        Preferences n = PREFS.node(chave(arquivo));
+        if (csv != null) n.put("csv", csv);
+        n.putBoolean("usarCsv", usar);
+    }
+
+    static Map<String, String> parametrosGuardados(Path arquivo) {
+        Map<String, String> m = new HashMap<>();
+        Preferences n = PREFS.node(chave(arquivo));
+        try { for (String k : n.keys()) if (k.startsWith("p.") && !n.get(k, "").isBlank()) m.put(k.substring(2), n.get(k, "")); }
+        catch (java.util.prefs.BackingStoreException e) { System.err.println("Parâmetros guardados não lidos: " + e); }
+        return m;
+    }
+    static void guardarParametros(Path arquivo, Map<String, String> m) {
+        Preferences n = PREFS.node(chave(arquivo));
+        m.forEach((k, v) -> n.put("p." + k, v));
+    }
+
     private static String chave(Path p) {
         return "previa-" + Integer.toHexString((p == null ? "novo" : p.toAbsolutePath().toString()).hashCode());
     }
