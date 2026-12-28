@@ -52,6 +52,9 @@ ele abra sem surpresas. Tudo com software livre, rodando no seu computador.
 - **Seleção múltipla**: alinhar, igualar tamanhos e distribuir (menu *Formatar*, Ctrl+Shift+setas), e **copiar e colar entre relatórios**, levando junto os campos e parâmetros usados.
 - **Prévia real** (F6): o relatório gerado pelo próprio JasperReports, com dados de exemplo ou de um **CSV** (sem banco), páginas na tela e PDF.
 - **Comparar versões**: o que mudou entre dois relatórios (`.jrxml` ou `.jasper`), com antes e depois de cada propriedade e relatório em HTML para a homologação.
+- **Fórmulas em português** (F7): filtro do relatório, valores, totais e *imprimir quando* numa janela só, como no Crystal Reports. Escreva `se {VALOR} > 1000 então "Alto" senão "Normal"`, veja a validação na hora e **teste linha a linha no próprio JasperReports** antes de salvar.
+- **Tabelas e campos da consulta** (Ctrl+F7): acrescente e tire tabelas, colunas e condições do `SELECT` sem escrever SQL; o campo e a coluna na folha são criados junto.
+- **Mapa de dependências**: quem usa o quê, da tabela do banco até o texto na folha, e o que sai junto antes de tirar qualquer coisa.
 - **Conferir fórmulas** (F8): todas as expressões compiladas com os tipos dos campos, como o JasperReports faz, com erros em português e um clique para ir ao elemento. Pega também armadilhas que só aparecem na impressão (campo nulo, texto com `==`, total no título, "Página X de Y") e os erros de layout que o JasperReports só mostra ao compilar (elemento fora da seção, da moldura ou da lista, parâmetro da consulta não declarado).
 - **Variáveis, grupos e estilos**: somas, contagens e subtotais por grupo, grupos com nova página e cabeçalho repetido, estilos aplicados a vários elementos. Renomear um campo atualiza todas as expressões.
 - **Impressão**: campos que esticam, elementos que descem junto, "avaliar no fim do relatório", o que fazer sem dados, colunas para etiquetas.
@@ -86,6 +89,10 @@ ele abra sem surpresas. Tudo com software livre, rodando no seu computador.
 <tr>
 <td><img src="docs/capturas/previa-paisagem.png" alt="Prévia de uma página em paisagem, com o detalhe repetido e o rodapé no fim da folha"></td>
 <td><img src="docs/capturas/designer-escuro.png" alt="O designer no tema escuro, com logotipo, QR Code, código de barras e texto em HTML"></td>
+</tr>
+<tr>
+<td><img src="docs/capturas/formulas.png" alt="A janela de fórmulas: uma condição em português, válida, e o resultado de cada linha calculado pelo JasperReports"></td>
+<td><img src="docs/capturas/tabelas-campos.png" alt="Tabelas e campos: as tabelas do banco à esquerda, as da consulta com as colunas à direita e o SQL embaixo"></td>
 </tr>
 <tr>
 <td><img src="docs/capturas/previa-real.png" alt="Prévia real: o relatório gerado pelo JasperReports com dados de exemplo"></td>

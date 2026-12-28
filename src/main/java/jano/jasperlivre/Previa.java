@@ -42,7 +42,7 @@ public final class Previa {
         if (r != null && r.pasta != null) apagar(r.pasta);
     }
 
-    private static void apagar(Path pasta) {
+    static void apagar(Path pasta) {
         boolean[] sobrou = {false};
         try (java.util.stream.Stream<Path> s = Files.walk(pasta)) {
             s.sorted(Comparator.reverseOrder()).forEach(p -> { try { Files.deleteIfExists(p); } catch (IOException aberto) { sobrou[0] = true; } });
@@ -51,11 +51,22 @@ public final class Previa {
     }
 
     /** Processo em andamento (para poder cancelar). */
-    private static volatile Process atual;
+    static volatile Process atual;
 
     public static void cancelar() {
         Process p = atual;
         if (p != null) p.destroyForcibly();
+    }
+
+    /** Uma JVM com a versão escolhida do JasperReports e o JasperLivre, na pasta do relatório. */
+    static Process processo(Compilador.Versao v, Path pastaRelatorio, String... argumentos) throws IOException {
+        String app = Paths.get(System.getProperty("jasperlivre.jar", Compilador.pastaDoApp().resolve("jasperlivre.jar").toString())).toString();
+        String cp = v.pasta.toString() + File.separator + "*" + File.pathSeparator + (Files.exists(Paths.get(app)) ? app : Compilador.pastaDoApp().toString());
+        List<String> c = new ArrayList<>(List.of(Compilador.java(), "-Djava.awt.headless=true", "-Dstdout.encoding=UTF-8", "-Dfile.encoding=UTF-8", "-cp", cp, App.class.getName()));
+        c.addAll(List.of(argumentos));
+        ProcessBuilder pb = new ProcessBuilder(c).redirectErrorStream(true);
+        if (pastaRelatorio != null && Files.isDirectory(pastaRelatorio)) pb.directory(pastaRelatorio.toFile());
+        return pb.start();
     }
 
     /**
@@ -75,14 +86,9 @@ public final class Previa {
         Path saida = pasta.resolve("saida");
         Files.createDirectories(saida);
 
-        String app = Paths.get(System.getProperty("jasperlivre.jar", Compilador.pastaDoApp().resolve("jasperlivre.jar").toString())).toString();
-        String cp = v.pasta.toString() + File.separator + "*" + File.pathSeparator + (Files.exists(Paths.get(app)) ? app : Compilador.pastaDoApp().toString());
-        ProcessBuilder pb = new ProcessBuilder(Compilador.java(), "-Djava.awt.headless=true", "-Dstdout.encoding=UTF-8", "-Dfile.encoding=UTF-8",
-            "-cp", cp, App.class.getName(), "--prever", jrxml.toString(), dados, saida.toString(), props.toString()).redirectErrorStream(true);
-        if (pastaRelatorio != null && Files.isDirectory(pastaRelatorio)) pb.directory(pastaRelatorio.toFile());
         Resultado r = new Resultado();
         r.pasta = pasta;
-        Process proc = pb.start();
+        Process proc = processo(v, pastaRelatorio, "--prever", jrxml.toString(), dados, saida.toString(), props.toString());
         atual = proc;
         try (BufferedReader in = new BufferedReader(new InputStreamReader(proc.getInputStream(), StandardCharsets.UTF_8))) {
             String linha;
@@ -238,11 +244,43 @@ public final class Previa {
 
     // ================================================================== dentro da JVM da prévia
 
+    /** Os valores dos parâmetros escolhidos na prévia, convertidos para o tipo declarado no relatório. */
+    static Map<String, Object> parametrosDe(Object relatorio, String arquivo) throws Exception {
+        Properties props = new Properties();
+        if (arquivo != null && Files.exists(Paths.get(arquivo)))
+            try (Reader r = Files.newBufferedReader(Paths.get(arquivo), StandardCharsets.UTF_8)) { props.load(r); }
+        Map<String, Object> params = new HashMap<>();
+        params.put("REPORT_LOCALE", new Locale("pt", "BR"));
+        Object[] declarados = (Object[]) Class.forName("net.sf.jasperreports.engine.JasperReport").getMethod("getParameters").invoke(relatorio);
+        for (Object pd : declarados) {
+            String nome = (String) pd.getClass().getMethod("getName").invoke(pd);
+            if (!props.containsKey(nome)) continue;
+            Class<?> tipo = (Class<?>) pd.getClass().getMethod("getValueClass").invoke(pd);
+            Object valor = converter(props.getProperty(nome), tipo);
+            if (valor != null) params.put(nome, valor);
+        }
+        return params;
+    }
+
+    /** A fonte de dados: um CSV ou "exemplo:N". */
+    static Object fonteDe(Object relatorio, String dados) throws Exception {
+        Object[] campos = (Object[]) Class.forName("net.sf.jasperreports.engine.JasperReport").getMethod("getFields").invoke(relatorio);
+        Set<String> nomesCampos = new LinkedHashSet<>();
+        if (campos != null) for (Object f : campos) nomesCampos.add((String) f.getClass().getMethod("getName").invoke(f));
+        List<Map<String, String>> linhas;
+        boolean exemplo = dados.startsWith("exemplo:");
+        if (exemplo) {
+            int n = Math.max(1, Integer.parseInt(dados.substring(8)));
+            linhas = new ArrayList<>();
+            for (int i = 0; i < n; i++) linhas.add(null);
+        } else linhas = lerCsv(Paths.get(dados), nomesCampos);
+        return Proxy.newProxyInstance(Previa.class.getClassLoader(), new Class<?>[]{Class.forName("net.sf.jasperreports.engine.JRDataSource")}, new FonteDeDados(linhas, exemplo));
+    }
+
     /** Executado na JVM separada (classpath = versão do JasperReports). Argumentos: jrxml dados saida parametros. */
     static void preverAqui(String[] args) {
         try {
             Path jrxml = Paths.get(args[0]), saida = Paths.get(args[2]);
-            ClassLoader cl = Previa.class.getClassLoader();
             Class<?> ctxC = Class.forName("net.sf.jasperreports.engine.DefaultJasperReportsContext");
             Object ctx = ctxC.getMethod("getInstance").invoke(null);
             // fonte que falta não interrompe a prévia: o JasperReports usa uma parecida (e avisamos)
@@ -262,34 +300,9 @@ public final class Previa {
             }
             Class<?> jasperReport = Class.forName("net.sf.jasperreports.engine.JasperReport");
 
-            // parâmetros, convertidos para o tipo declarado
-            Properties props = new Properties();
-            if (args.length > 3 && Files.exists(Paths.get(args[3])))
-                try (Reader r = Files.newBufferedReader(Paths.get(args[3]), StandardCharsets.UTF_8)) { props.load(r); }
-            Map<String, Object> params = new HashMap<>();
-            params.put("REPORT_LOCALE", new Locale("pt", "BR"));
-            Object[] declarados = (Object[]) jasperReport.getMethod("getParameters").invoke(relatorio);
-            for (Object pd : declarados) {
-                String nome = (String) pd.getClass().getMethod("getName").invoke(pd);
-                if (!props.containsKey(nome)) continue;
-                Class<?> tipo = (Class<?>) pd.getClass().getMethod("getValueClass").invoke(pd);
-                Object valor = converter(props.getProperty(nome), tipo);
-                if (valor != null) params.put(nome, valor);
-            }
-
-            // fonte de dados: CSV ou exemplo
+            Map<String, Object> params = parametrosDe(relatorio, args.length > 3 ? args[3] : null);
             Class<?> fonteC = Class.forName("net.sf.jasperreports.engine.JRDataSource");
-            Object[] campos = (Object[]) jasperReport.getMethod("getFields").invoke(relatorio);
-            Set<String> nomesCampos = new LinkedHashSet<>();
-            if (campos != null) for (Object f : campos) nomesCampos.add((String) f.getClass().getMethod("getName").invoke(f));
-            List<Map<String, String>> linhas;
-            boolean exemplo = args[1].startsWith("exemplo:");
-            if (exemplo) {
-                int n = Math.max(1, Integer.parseInt(args[1].substring(8)));
-                linhas = new ArrayList<>();
-                for (int i = 0; i < n; i++) linhas.add(null);
-            } else linhas = lerCsv(Paths.get(args[1]), nomesCampos);
-            Object fonte = Proxy.newProxyInstance(cl, new Class<?>[]{fonteC}, new FonteDeDados(linhas, exemplo));
+            Object fonte = fonteDe(relatorio, args[1]);
 
             Object impresso = Class.forName("net.sf.jasperreports.engine.JasperFillManager")
                 .getMethod("fillReport", jasperReport, Map.class, fonteC).invoke(null, relatorio, params, fonte);

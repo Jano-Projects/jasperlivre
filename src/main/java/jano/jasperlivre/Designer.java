@@ -1099,7 +1099,7 @@ public class Designer extends JComponent {
             case "staticText": case "textField": {
                 boolean campo = tipo.equals("textField");
                 if (campo && !modoPrevia && !opaco) { g.setColor(CAMPO_FUNDO); g.fill(r); }
-                String texto = modoPrevia ? textoImpresso(el, linha) : conteudo(el);
+                String texto = modoPrevia ? textoImpresso(el, linha) : FormulaSimples.legivel(conteudo(el));
                 String mk = markup(el);
                 Color c = campo && !modoPrevia ? CAMPO_TEXTO : frente;
                 if (!mk.equals("none") && (!campo || modoPrevia)) desenharHtml(g, el, r, texto, mk, c);

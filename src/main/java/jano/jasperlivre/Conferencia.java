@@ -88,6 +88,7 @@ public final class Conferencia {
             && !funcoesAvisadas.add(p.mensagem));
         regrasDoRelatorio(rel, exprs, r);
         Layout.regras(rel, r, cp);
+        Formulas.regras(rel, r);
         regrasDosSubrelatorios(rel, r);
         r.problemas.sort(Comparator.comparing((Problema p) -> p.nivel));
         return r;

@@ -268,9 +268,11 @@ public class DialogoExpressao extends JDialog {
 
     /** Abre o assistente para uma expressão avaliada num conjunto de dados (null = o principal). */
     public static String editar(Component dono, Relatorio rel, Element conjunto, String titulo, String expressao, String tipoEsperado) {
-        DialogoExpressao d = new DialogoExpressao(SwingUtilities.getWindowAncestor(dono), rel, conjunto, titulo, expressao == null ? "" : expressao, tipoEsperado);
+        DialogoExpressao d = new DialogoExpressao(SwingUtilities.getWindowAncestor(dono), rel, conjunto, titulo, FormulaSimples.soJava(expressao == null ? "" : expressao), tipoEsperado);
+        String antes = d.texto.getText();
         d.setVisible(true);
-        return d.confirmado ? d.texto.getText().trim() : null;
+        // sem mudança, volta como estava: assim a fórmula escrita em português não perde o texto dela
+        return !d.confirmado ? null : d.texto.getText().equals(antes) && expressao != null ? expressao : d.texto.getText().trim();
     }
 
     /** Edita a expressão principal do elemento (campo, imagem, código, sub-relatório) e grava no relatório. */

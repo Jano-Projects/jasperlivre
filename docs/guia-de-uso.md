@@ -1,6 +1,6 @@
 # JasperLivre
 
-Versão 0.21.0 — editor livre de relatórios JasperReports (.jrxml → .jasper).
+Versão 0.22.0 — editor livre de relatórios JasperReports (.jrxml → .jasper).
 
 > Este guia é a mesma ajuda que o JasperLivre mostra na tecla **F1**, convertida para o GitHub.
 > Gerado por `ferramentas/gerar_guia.py` a partir de `src/main/resources/jano/jasperlivre/ajuda.html`:
@@ -14,28 +14,31 @@ Versão 0.21.0 — editor livre de relatórios JasperReports (.jrxml → .jasper
 4. [Elementos: textos, campos, imagens, códigos de barras e mais](#elementos)
 5. [Selecionar, alinhar, copiar e colar](#selecionar-alinhar-copiar-e-colar)
 6. [Comportamento na impressão](#comportamento-na-impressão)
-7. [Campos, parâmetros, variáveis e expressões](#campos-parâmetros-variáveis-e-expressões)
-8. [Variáveis, totais e grupos](#variáveis-totais-e-grupos)
-9. [Estilos](#estilos)
-10. [Conferir fórmulas](#conferir-fórmulas)
-11. [Consulta SQL e banco de dados](#consulta-sql-e-banco-de-dados)
-12. [Sub-relatórios](#sub-relatórios)
-13. [Listas e conjuntos de dados](#listas-e-conjuntos-de-dados)
-14. [Tabelas](#tabelas)
-15. [Gráficos](#gráficos)
-16. [Tabela cruzada](#tabela-cruzada)
-17. [Relatório novo: modelos e assistente](#relatório-novo-modelos-e-assistente)
-18. [Vários relatórios em abas](#vários-relatórios-em-abas)
-19. [Perguntar ao Aprendiz](#perguntar-ao-aprendiz)
-20. [Fontes no PDF](#fontes-no-pdf)
-21. [Página, orientação e prévia de impressão](#página-orientação-e-prévia-de-impressão)
-22. [Compilar e versões do JasperReports](#compilar-e-versões-do-jasperreports)
-23. [Prévia real (PDF)](#prévia-real-pdf)
-24. [Comparar versões](#comparar-versões)
-25. [Recuperar o .jrxml de um .jasper](#recuperar-o-jrxml-de-um-jasper)
-26. [Tema claro e escuro](#tema-claro-e-escuro)
-27. [Atalhos de teclado](#atalhos-de-teclado)
-28. [Dúvidas comuns](#dúvidas-comuns)
+7. [Fórmulas: criar, testar e validar](#fórmulas-criar-testar-e-validar)
+8. [Tabelas e campos da consulta](#tabelas-e-campos-da-consulta)
+9. [Mapa de dependências](#mapa-de-dependências)
+10. [Campos, parâmetros, variáveis e expressões](#campos-parâmetros-variáveis-e-expressões)
+11. [Variáveis, totais e grupos](#variáveis-totais-e-grupos)
+12. [Estilos](#estilos)
+13. [Conferir fórmulas](#conferir-fórmulas)
+14. [Consulta SQL e banco de dados](#consulta-sql-e-banco-de-dados)
+15. [Sub-relatórios](#sub-relatórios)
+16. [Listas e conjuntos de dados](#listas-e-conjuntos-de-dados)
+17. [Tabelas](#tabelas)
+18. [Gráficos](#gráficos)
+19. [Tabela cruzada](#tabela-cruzada)
+20. [Relatório novo: modelos e assistente](#relatório-novo-modelos-e-assistente)
+21. [Vários relatórios em abas](#vários-relatórios-em-abas)
+22. [Perguntar ao Aprendiz](#perguntar-ao-aprendiz)
+23. [Fontes no PDF](#fontes-no-pdf)
+24. [Página, orientação e prévia de impressão](#página-orientação-e-prévia-de-impressão)
+25. [Compilar e versões do JasperReports](#compilar-e-versões-do-jasperreports)
+26. [Prévia real (PDF)](#prévia-real-pdf)
+27. [Comparar versões](#comparar-versões)
+28. [Recuperar o .jrxml de um .jasper](#recuperar-o-jrxml-de-um-jasper)
+29. [Tema claro e escuro](#tema-claro-e-escuro)
+30. [Atalhos de teclado](#atalhos-de-teclado)
+31. [Dúvidas comuns](#dúvidas-comuns)
 
 ## Primeiros passos
 
@@ -59,7 +62,7 @@ O caminho de sempre é:
 
 - **Barra de ferramentas** (topo): arquivo, desfazer, copiar e colar, alinhar, zoom, prévia, tema e compilação.
 - **Paleta** (coluna estreita ao lado da folha): as ferramentas para criar elementos. Passe o mouse sobre um ícone para ver o nome.
-- **Dados** (esquerda): consulta SQL, campos, parâmetros, variáveis, grupos e estilos. O botão *+ Novo* cria cada um; *Editar* (ou F2) altera o selecionado.
+- **Dados** (esquerda): consulta SQL, filtro, campos, parâmetros, fórmulas, totais, grupos e estilos. O botão *+ Novo* cria cada um; *Editar* (ou F2) altera o selecionado.
 - **Estrutura** (aba ao lado de Dados): todas as seções e seus elementos, com busca. Um clique seleciona na folha, inclusive elementos escondidos atrás de outros.
 - **Designer** (centro): a folha no tamanho real, com as seções empilhadas. Os nomes das seções ficam na faixa colorida à esquerda da folha.
 - **Propriedades** (direita): o que estiver selecionado — o relatório, uma seção ou um elemento.
@@ -141,6 +144,57 @@ Em Propriedades, na parte **Na impressão** de cada elemento:
 
 Clicando no fundo da folha (fora de seções e elementos), o painel mostra as opções do relatório: o que imprimir quando a consulta não traz dados, título e resumo em páginas separadas, colunas (etiquetas) e imports Java.
 
+## Fórmulas: criar, testar e validar
+
+*Dados → Fórmulas* (F7) reúne todas as fórmulas do relatório, separadas pelo que cada uma faz:
+
+|  |  |
+|---|---|
+| **Filtro do relatório** | Decide **quais linhas entram**. As que ficam de fora não aparecem nem contam nos totais. |
+| **Fórmulas** | Calculam um **valor** em cada linha, para mostrar na folha ou usar em outra fórmula. |
+| **Totais e contagens** | Somam, contam ou tiram a média das linhas, no relatório todo ou voltando a zero a cada grupo. |
+| **Grupos** | Abrem um grupo novo quando o resultado muda. |
+| **Imprimir quando** | Mostram ou escondem um elemento. Para criar uma, selecione o elemento na folha antes de abrir a janela. |
+
+As fórmulas são escritas **em português**, e o JasperLivre traduz para o JasperReports:
+
+- `se {VALOR} > 1000 então "Alto" senão "Normal"`
+- `{VALOR} entre 100 e 500 e {UF} em ("SP"; "RJ")`
+- `arredondar({VALOR} * 0,1; 2)`
+- `dias_entre({VENCIMENTO}; hoje()) > 30 ou {SITUACAO} está vazio`
+- `"Pedido " & {NUMERO} & " de " & texto({DATA}; "dd/MM/yyyy")`
+
+`{CAMPO}` é um campo, `{?PARAMETRO}` um parâmetro e `{@FORMULA}` outra fórmula ou total. Textos vão entre aspas, datas entre `#` (`#31/12/2026#`), decimais com vírgula, e os valores de uma função se separam com `;`. Dois cliques na lista da direita inserem o item no cursor, e a linha *Condição* monta uma comparação pelas listas, sem digitar.
+
+**Campo vazio não derruba a fórmula**: numa conta de somar ou multiplicar vale zero, num texto não aparece nada, e numa comparação de igual, maior ou menor a condição não é atendida (a de *diferente* é). Dividir por zero dá vazio.
+
+### Validar e testar
+
+A fórmula é validada enquanto você escreve, com a explicação do erro. **Testar** (Ctrl+Enter) calcula a fórmula no próprio JasperReports, na versão escolhida, e mostra o resultado linha a linha ao lado dos campos usados: num filtro, quais linhas entram; num total, o acumulado. Os dados são de exemplo ou de um CSV seu, os mesmos da prévia real, e *Parâmetros…* define os valores dos parâmetros. Nada é gravado até *Salvar fórmula*.
+
+Quem prefere Java marca *Java* e escreve a expressão como o JasperReports guarda. Uma fórmula escrita em Java não volta para o português. A fórmula em português fica guardada num comentário no começo da expressão: o `.jrxml` continua normal e abre em qualquer editor. Se a expressão for mudada por fora, ela passa a abrir em Java.
+
+> **Atenção:** O filtro do relatório roda **depois** que o banco devolveu as linhas. Para tabelas grandes, prefira uma condição na consulta (*Dados → Tabelas e campos*), que nem traz as linhas do banco. E o filtro não pode usar totais: eles só existem depois que as linhas foram escolhidas.
+
+## Tabelas e campos da consulta
+
+*Dados → Tabelas e campos* (Ctrl+F7) mostra a consulta em partes: as tabelas, as colunas de cada uma e as condições. Os comentários e a formatação do SQL são mantidos.
+
+- **+ Tabela**: a tabela, o apelido e como ela se liga às outras (`c.id = p.id_cliente`).
+- **+ Campo**: põe a coluna no `SELECT`, cria o campo com o tipo e, se marcado, a coluna na folha com o título.
+- **+ Condição**: entra no `WHERE`, com parâmetros se quiser.
+- **Tirar**: antes de tirar uma tabela ou coluna, mostra o que sai junto e o que precisa de ajuste. Um Ctrl+Z traz tudo de volta.
+
+O JasperLivre **não se conecta ao banco**. Para escolher as tabelas numa lista em vez de digitar, use *Importar tabelas…*: a janela traz a consulta pronta para Oracle, PostgreSQL, MySQL, SQL Server e Firebird; rode na ferramenta que você já usa, salve em CSV e importe. Também serve um `.sql` com os `CREATE TABLE`. Com as chaves estrangeiras no `.sql`, a ligação entre as tabelas já vem sugerida. Só ficam guardados nomes e tipos, no seu computador.
+
+Consultas com `UNION`, procedimentos e as montadas por `$P!{...}` não são editadas por partes: a janela diz o motivo, e o botão *Editar o SQL…* abre o texto.
+
+## Mapa de dependências
+
+*Dados → Mapa de dependências* mostra, para cada item, do que ele **depende** e por quem **é usado**, da tabela do banco até o texto na folha: tabela → coluna → campo → fórmula ou total → grupo, filtro ou elemento. Dois cliques num vizinho andam pelo mapa, *Mostrar no relatório* leva até o item e *Só o que nada usa* lista campos, parâmetros e fórmulas que podem sair sem mudar nada.
+
+*Tirar do relatório…* (e o Excluir do painel Dados) mostra três listas: o que sai, o que só servia para isso e pode sair junto (você escolhe), e o que também usa e fica para ajustar.
+
 ## Campos, parâmetros, variáveis e expressões
 
 |  |  |
@@ -166,7 +220,7 @@ No painel Dados, **dois cliques num campo** criam a coluna no Detalhe e o títul
 
 ## Variáveis, totais e grupos
 
-Em Dados, *+ Novo → Variável*. Uma variável calcula algo ao longo das linhas: **soma**, **contagem**, média, menor e maior valor.
+Em *Dados → Fórmulas* (F7), *+ Nova fórmula → Total ou contagem*. Um total calcula algo ao longo das linhas: **soma**, **contagem**, média, menor e maior valor.
 
 - **Total geral**: soma de `$F{VALOR}`, tipo BigDecimal, "volta a zero" nunca. Mostre no Resumo como `$V{TOTAL}`.
 - **Subtotal**: a mesma soma, voltando a zero a cada grupo. Mostre no rodapé do grupo.
@@ -390,6 +444,7 @@ Em *Exibir → Tema*, ou no botão da lua na barra, escolha o tema **claro** ou 
 | **F2** | Editar o texto ou a expressão do elemento (no painel Dados: editar o item) |
 | **Ctrl+] / Ctrl+[** | Trazer para a frente / Mandar para o fundo |
 | **Alt (arrastando)** | Mover sem as guias de alinhamento |
+| **F7 / Ctrl+F7** | Fórmulas (lá dentro, Ctrl+Enter testa e Ctrl+S salva) / Tabelas e campos da consulta |
 | **F8** | Conferir fórmulas |
 | **F6** | Prévia real (PDF); na janela da prévia, F5 gera de novo e PageUp/PageDown trocam de página |
 | **Ctrl+Shift+setas** | Alinhar à esquerda, direita, topo ou base |

@@ -38,7 +38,9 @@ public final class Avaliador {
     static final Locale BR = new Locale("pt", "BR");
 
     private final Relatorio rel;
-    private final List<Map<String, String>> csv;
+    /** Todas as linhas do CSV, e as que o filtro do relatório deixa passar (null = dados de exemplo). */
+    private final List<Map<String, String>> todas;
+    private List<Map<String, String>> csv;
     private final Map<String, String> parametros;
     private final Path pasta;
     private final Map<String, Object> compiladas = new HashMap<>();
@@ -47,11 +49,25 @@ public final class Avaliador {
 
     /** csv: as linhas (chaves em maiúsculas), ou null para dados de exemplo; parametros: os valores escolhidos na prévia real. */
     public Avaliador(Relatorio rel, List<Map<String, String>> csv, Map<String, String> parametros, Path pasta) {
-        this.rel = rel; this.csv = csv; this.parametros = parametros == null ? Map.of() : parametros; this.pasta = pasta;
+        this.rel = rel; this.todas = csv; this.parametros = parametros == null ? Map.of() : parametros; this.pasta = pasta;
+        filtrar();
+    }
+
+    /** Tira as linhas que o filtro do relatório tira. Um filtro que o editor não sabe calcular deixa todas. */
+    private void filtrar() {
+        csv = todas;
+        String filtro = expressao(rel.raiz(), "filterExpression");
+        if (todas == null || filtro.isBlank()) return;
+        List<Map<String, String>> passam = new ArrayList<>();
+        try {
+            for (int i = 1; i <= todas.size(); i++) if (Boolean.TRUE.equals(avaliar(filtro, rel.raiz(), i))) passam.add(todas.get(i - 1));
+        } catch (NaoSabe e) { return; }
+        finally { valores.clear(); }
+        csv = passam;
     }
 
     /** O relatório mudou: calcula tudo de novo. */
-    void esquecer() { valores.clear(); }
+    void esquecer() { valores.clear(); filtrar(); }
 
     public boolean usaCsv() { return csv != null; }
     /** Linhas do CSV; com dados de exemplo, quantas couberem na página. */
@@ -469,6 +485,10 @@ public final class Avaliador {
             case "Long.valueOf": case "Long.parseLong": if (n == 1) return novo("Long", a); break;
             case "Double.valueOf": case "Double.parseDouble": if (n == 1) return novo("Double", a); break;
             case "Boolean.valueOf": if (n == 1) return novo("Boolean", a); break;
+            case "java.sql.Date.valueOf": if (n == 1 && p instanceof String) return java.sql.Date.valueOf((String) p); break;
+            case "Math.min": if (n == 2) return Math.min(inteiro(p), inteiro(a[1])); break;
+            case "Math.max": if (n == 2) return Math.max(inteiro(p), inteiro(a[1])); break;
+            case "Math.round": if (n == 1 && p instanceof Double) return Math.round((Double) p); break;
             case "BigDecimal.valueOf": if (n == 1) return novo("BigDecimal", a); break;
             case "Integer.toString": case "Objects.toString": if (n == 1) return emTexto(p); break;
             case "TRIM": if (n == 1) return p == null ? null : emTexto(p).trim(); break;

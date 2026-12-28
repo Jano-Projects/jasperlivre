@@ -31,6 +31,27 @@ public class PainelDados extends JPanel {
     /** O que fazer com dois cliques num sub-relatório da lista. */
     public void aoAbrirSubrelatorio(Consumer<Element> c) { abrirSubrelatorio = c; }
 
+    private Consumer<Object> formulas = t -> { };
+    private Runnable tabelas = () -> { };
+    private Consumer<Element> mapa = e -> { };
+
+    /** Como abrir as janelas de fórmulas (com o tipo da nova ou o elemento a abrir), de tabelas e do mapa de dependências. */
+    void aoAbrirJanelas(Consumer<Object> formulas, Runnable tabelas, Consumer<Element> mapa) { this.formulas = formulas; this.tabelas = tabelas; this.mapa = mapa; }
+
+    /** Deixa a ferramenta pronta para pôr o campo, parâmetro ou variável na folha com um clique. */
+    void posicionar(Element el) {
+        atualizar();
+        for (java.util.Enumeration<?> e = raiz.depthFirstEnumeration(); e.hasMoreElements(); ) {
+            DefaultMutableTreeNode n = (DefaultMutableTreeNode) e.nextElement();
+            if (n.getUserObject() instanceof Item i && i.el == el) {
+                arvore.setSelectionPath(new TreePath(n.getPath()));
+                d.setFerramenta("campo");
+                mensagem.accept("Clique na folha onde " + i.nome + " deve aparecer.");
+                return;
+            }
+        }
+    }
+
     public PainelDados(Designer d, Consumer<String> mensagem) {
         super(new BorderLayout());
         this.d = d;
@@ -59,12 +80,17 @@ public class PainelDados extends JPanel {
         JToolBar tb = new JToolBar();
         tb.setFloatable(false);
         tb.add(botao("SQL", "Editar a consulta SQL do relatório", this::editarConsulta));
-        JButton novo = botao("+ Novo ▾", "Criar campo, parâmetro, variável, grupo ou estilo", () -> { });
+        JButton novo = botao("+ Novo ▾", "Criar fórmula, total, campo, parâmetro, grupo ou estilo", () -> { });
         novo.addActionListener(e -> {
             JPopupMenu m = new JPopupMenu();
-            m.add(itemMenu("Campo…", "campo", () -> novoDado("field")));
+            m.add(itemMenu("Fórmula…", "expressao", () -> formulas.accept(Formulas.Tipo.VALOR)));
+            m.add(itemMenu("Total (soma, contagem…)…", "versoes", () -> formulas.accept(Formulas.Tipo.TOTAL)));
+            m.add(itemMenu("Filtro do relatório…", "buscar", () -> formulas.accept(Formulas.Tipo.FILTRO)));
+            m.addSeparator();
+            m.add(itemMenu("Tabela ou campo da consulta…", "tabela", () -> tabelas.run()));
+            m.add(itemMenu("Campo avulso…", "campo", () -> novoDado("field")));
             m.add(itemMenu("Parâmetro…", "texto", () -> novoDado("parameter")));
-            m.add(itemMenu("Variável (soma, contagem…)…", "versoes", () -> editarVariavel(null)));
+            m.add(itemMenu("Variável (todas as opções)…", "versoes", () -> editarVariavel(null)));
             m.add(itemMenu("Grupo…", "design", () -> novoGrupo()));
             m.add(itemMenu("Estilo…", "tema", () -> novoEstilo()));
             m.addSeparator();
@@ -107,9 +133,12 @@ public class PainelDados extends JPanel {
         if (rel != null) {
             DefaultMutableTreeNode sql = new DefaultMutableTreeNode(new Item("SQL", rel.consulta().isBlank() ? "Consulta SQL (vazia)" : "Consulta SQL", "", null));
             raiz.add(sql);
+            String filtro = expressao(rel.raiz(), "filterExpression");
+            if (!filtro.isBlank()) raiz.add(new DefaultMutableTreeNode(new Item("FILTRO", "Filtro: " + FormulaSimples.legivel(filtro).replaceAll("\\s+", " "), "", null)));
             grupo("Campos", "field", rel.campos());
             grupo("Parâmetros", "parameter", rel.parametros());
-            grupo("Variáveis", "variable", rel.variaveis());
+            grupo("Fórmulas", "variable", rel.variaveis().stream().filter(Formulas::ehFormula).toList());
+            grupo("Totais e variáveis", "variable", rel.variaveis().stream().filter(v -> !Formulas.ehFormula(v)).toList());
             grupo("Grupos", "group", rel.grupos());
             grupo("Estilos", "style", rel.estilos());
             List<Element> conjs = rel.conjuntos();
@@ -169,6 +198,7 @@ public class PainelDados extends JPanel {
         Item i = selecionado();
         if (i == null) return;
         if (i.tipo.equals("SQL")) { editarConsulta(); return; }
+        if (i.tipo.equals("FILTRO")) { formulas.accept(Formulas.Tipo.FILTRO); return; }
         if (i.tipo.equals("S")) { d.selecionar(i.el); abrirSubrelatorio.accept(i.el); return; }
         if (i.tipo.equals("G") || i.tipo.equals("E") || i.tipo.equals("D")) { editar(i); return; }
         if (i.tipo.equals("F")) { inserirColuna(i.nome); return; }
@@ -181,7 +211,7 @@ public class PainelDados extends JPanel {
         if (p == null) return;
         arvore.setSelectionPath(p);
         Item i = selecionado();
-        if (i == null || i.tipo.equals("SQL")) return;
+        if (i == null || i.tipo.equals("SQL") || i.tipo.equals("FILTRO")) return;
         JPopupMenu m = new JPopupMenu();
         if (i.tipo.equals("S")) {
             JMenuItem abrir = new JMenuItem("Abrir sub-relatório");
@@ -206,6 +236,8 @@ public class PainelDados extends JPanel {
                 else d.relatorio().aplicarEstilo(d.selecionados(), i.nome);
             }));
         }
+        if (i.tipo.equals("V")) m.add(itemMenu("Todas as opções da variável…", null, () -> editarVariavel(i.el)));
+        if ("FPVG".contains(i.tipo)) m.add(itemMenu("Quem usa? (mapa de dependências)", null, () -> mapa.accept(i.el)));
         if (i.tipo.equals("F")) m.add(itemMenu("Criar coluna no detalhe", null, () -> inserirColuna(i.nome)));
         if ("FPV".contains(i.tipo)) {
             m.add(itemMenu("Posicionar manualmente na folha", null, () -> { d.setFerramenta("campo"); mensagem.accept("Clique na folha para posicionar " + i.expressao()); }));
@@ -232,9 +264,10 @@ public class PainelDados extends JPanel {
     private void editar(Item i) {
         switch (i.tipo) {
             case "SQL": editarConsulta(); break;
+            case "FILTRO": formulas.accept(Formulas.Tipo.FILTRO); break;
             case "S": d.selecionar(i.el); abrirSubrelatorio.accept(i.el); break;
             case "F": case "P": editarDado(i.el); break;
-            case "V": editarVariavel(i.el); break;
+            case "V": formulas.accept(i.el); break;
             case "G": editarGrupo(i.el); break;
             case "E": editarEstilo(i.el); break;
             case "D": editarConjunto(i.el); break;
@@ -246,7 +279,7 @@ public class PainelDados extends JPanel {
     public void editarItem(Element el) {
         switch (el.getTagName()) {
             case "field": case "parameter": editarDado(el); break;
-            case "variable": editarVariavel(el); break;
+            case "variable": case "filterExpression": formulas.accept(el); break;
             case "group": editarGrupo(el); break;
             case "style": editarEstilo(el); break;
             case "subDataset": editarConjunto(el); break;
@@ -258,9 +291,8 @@ public class PainelDados extends JPanel {
         Relatorio rel = d.relatorio();
         switch (i.tipo) {
             case "F": case "P": case "V": {
-                int usos = rel.usos(i.el);
-                if (JOptionPane.showConfirmDialog(this, "Excluir " + i.nome + "?" + (usos > 0 ? "\n" + usos + " expressão(ões) usam " + i.expressao()
-                    + " e deixarão de compilar." : ""), "Excluir", JOptionPane.YES_NO_OPTION) == JOptionPane.YES_OPTION) rel.excluir(i.el);
+                Dependencias mapa = new Dependencias(rel);
+                DialogoRemover.remover(this, rel, mapa, mapa.de(i.el));
                 break;
             }
             case "G": {
@@ -720,7 +752,7 @@ public class PainelDados extends JPanel {
     }
 
     /** Cria o campo no detalhe e o título correspondente no cabeçalho da coluna, ao lado dos já existentes. */
-    private void inserirColuna(String nome) {
+    void inserirColuna(String nome) {
         Relatorio rel = d.relatorio();
         if (!rel.temSecao("detail")) rel.criarSecao("detail", 22);
         Element det = rel.bandaDaSecao("detail");
@@ -757,7 +789,7 @@ public class PainelDados extends JPanel {
         d.relatorio().novoDado(tag, n, TIPOS_JAVA[tipo.getSelectedIndex()][0], descricao.getText());
     }
 
-    private void editarConsulta() {
+    void editarConsulta() {
         Relatorio rel = d.relatorio();
         JTextArea sql = new JTextArea(rel.consulta(), 16, 70);
         sql.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
@@ -790,7 +822,7 @@ public class PainelDados extends JPanel {
             setFont(t.getFont());
             if (o instanceof Item) {
                 Item i = (Item) o;
-                setIcon(Icones.de(i.tipo.equals("SQL") ? "dados" : i.tipo.equals("S") ? "pagina" : i.tipo.equals("F") ? "campo" : i.tipo.equals("P") ? "texto"
+                setIcon(Icones.de(i.tipo.equals("SQL") ? "dados" : i.tipo.equals("FILTRO") ? "buscar" : i.tipo.equals("S") ? "pagina" : i.tipo.equals("F") ? "campo" : i.tipo.equals("P") ? "texto"
                     : i.tipo.equals("G") ? "design" : i.tipo.equals("E") ? "tema" : i.tipo.equals("D") ? "lista" : "versoes", 14));
                 if (i.tipo.equals("S")) {
                     setText(i.nome);

@@ -3,6 +3,7 @@
 #   0. o guia de uso (docs/guia-de-uso.md) está em dia com a ajuda (F1)       — sempre
 #      e a versão do pom.xml é a do arquivo VERSAO                            — sempre
 #   1. testes do modelo (ler, editar, desfazer e gravar .jrxml)                 — sempre
+#   1b. fórmulas em português, edição da consulta e mapa de dependências        — sempre
 #   2. fumaça da interface: abre a janela, o designer e a prévia               — se houver tela (ou xvfb-run)
 #   3. compilação real: os .jrxml de testes/relatorios e os gerados no passo 1
 #      são compilados com cada versão do JasperReports de build/conteudo/      — se as versões estiverem baixadas
@@ -38,6 +39,17 @@ CP="build/entrada/*:build/testes/classes"
 
 etapa "1. Modelo do relatório"
 java -Dstdout.encoding=UTF-8 -Djava.awt.headless=true -cp "$CP" TestesModelo
+
+etapa "1b. Fórmulas, consulta e dependências"
+# TestesFormulas também calcula cada fórmula com o JasperReports de verdade, nas versões baixadas. Os três não
+# dependem um do outro: rodam juntos, e a saída de cada um aparece em ordem.
+java -Dstdout.encoding=UTF-8 -Djava.awt.headless=true -cp "$CP" TestesFormulas $(ls -d build/conteudo/jasperreports 2>/dev/null || true) > build/testes/formulas.log 2>&1 & p1=$!
+java -Dstdout.encoding=UTF-8 -Djava.awt.headless=true -cp "$CP" TestesConsulta > build/testes/consulta.log 2>&1 & p2=$!
+java -Dstdout.encoding=UTF-8 -Djava.awt.headless=true -cp "$CP" TestesDependencias > build/testes/dependencias.log 2>&1 & p3=$!
+falhou=0
+wait "$p1" || falhou=1; wait "$p2" || falhou=1; wait "$p3" || falhou=1
+grep -hv "^Picked" build/testes/formulas.log build/testes/consulta.log build/testes/dependencias.log
+[ "$falhou" = 0 ] || exit 1
 
 etapa "2. Interface"
 # O FumacaInterface encerra sozinho (com diagnóstico) se travar. A tela virtual do CI

@@ -55,6 +55,53 @@ public class FumacaInterface {
             ((javax.swing.text.JTextComponent) campo(janela, "mensagens")).setText("");   // o teste da conferência, adiante, espera a mensagem dela
             return conferiu[0];
         });
+        // ---- janelas de dados (0.22)
+        passo("Fórmulas: escrever em português, validar, salvar e desfazer", () -> {
+            JDialog d = new jano.jasperlivre.DialogoFormulas(janela, rel, null, () -> null, null, e -> { }, e -> { });
+            boolean desenhou = desenhar((JComponent) d.getContentPane());
+            invocar(d, "nova", jano.jasperlivre.Formulas.Tipo.VALOR);
+            ((JTextField) campo(d, "nome")).setText("FAIXA");
+            ((JTextArea) campo(d, "texto")).setText("se 2 > 1 então \"Alto\" senão \"Normal\"");
+            boolean salvou = (Boolean) invocar(d, "salvar");
+            boolean criou = rel.existe("variable", "FAIXA") && rel.xml().contains("/*= se 2 > 1");
+            ((JTextArea) campo(d, "texto")).setText("se 2 > 1 \"Alto\"");
+            boolean recusou = !(Boolean) invocar(d, "salvar") && ((JLabel) campo(d, "situacao")).getText().contains("então");
+            d.dispose();
+            rel.desfazer();
+            return desenhou && salvou && criou && recusou && !rel.existe("variable", "FAIXA");
+        });
+        passo("Fórmulas: a condição pronta põe as aspas e abre o filtro", () -> {
+            JDialog d = new jano.jasperlivre.DialogoFormulas(janela, rel, null, () -> null, null, e -> { }, e -> { });
+            invocar(d, "nova", jano.jasperlivre.Formulas.Tipo.FILTRO);
+            JComboBox<?> c = (JComboBox<?>) campo(d, "cCampo");
+            String texto = null;
+            for (org.w3c.dom.Element f : rel.campos()) if (f.getAttribute("class").equals("java.lang.String")) { texto = "{" + f.getAttribute("name") + "}"; break; }
+            c.setSelectedItem(texto);
+            ((JTextField) campo(d, "cValor")).setText("Beta");
+            invocar(d, "acrescentarCondicao");
+            String t = ((JTextArea) campo(d, "texto")).getText();
+            boolean ok1 = t.equals(texto + " = \"Beta\"") && (Boolean) invocar(d, "salvar") && rel.xml().contains("<filterExpression>");
+            d.dispose();
+            rel.desfazer();
+            return ok1 && !rel.xml().contains("<filterExpression>");
+        });
+        passo("Tabelas e campos: campo novo entra no SELECT, nos campos e na folha, num Ctrl+Z", () -> {
+            String antes = rel.xml();
+            jano.jasperlivre.DialogoTabelas d = new jano.jasperlivre.DialogoTabelas(janela, rel, n -> { try { chamar1(campo(janela, "dados"), "inserirColuna", n); } catch (Exception e) { throw new RuntimeException(e); } }, () -> { });
+            boolean desenhou = desenhar((JComponent) d.getContentPane());
+            jano.jasperlivre.ConsultaSql q = new jano.jasperlivre.ConsultaSql(rel.consulta());
+            invocar(d, "aplicar", q.adicionarColuna("1", "CAMPO_NOVO"), "CAMPO_NOVO", "java.lang.Integer");
+            d.dispose();
+            boolean entrou = rel.consulta().contains("1 AS CAMPO_NOVO") && rel.existe("field", "CAMPO_NOVO") && rel.xml().contains("<![CDATA[$F{CAMPO_NOVO}]]>");
+            rel.desfazer();
+            return desenhou && entrou && rel.xml().equals(antes);
+        });
+        passo("Mapa de dependências e o aviso do que sai junto", () -> {
+            JDialog d = new jano.jasperlivre.DialogoDependencias(janela, rel, rel.campos().get(0), e -> { });
+            boolean desenhou = desenhar((JComponent) d.getContentPane());
+            d.dispose();
+            return desenhou;
+        });
         passo("prévia de um DANFE: rotação, condições, bordas e imagens", () -> {
             java.nio.file.Path p = java.nio.file.Path.of("testes/relatorios/danfe-paisagem.jrxml").toAbsolutePath();
             jano.jasperlivre.Relatorio dn = new jano.jasperlivre.Relatorio(java.nio.file.Files.readString(p));
@@ -481,6 +528,12 @@ public class FumacaInterface {
         c.paint(g);
         g.dispose();
         return img.getRGB(d.width / 2, d.height / 2) != 0;
+    }
+
+    /** Chama um método pelo nome e pela quantidade de argumentos. */
+    private static Object invocar(Object o, String nome, Object... args) throws Exception {
+        for (Method m : o.getClass().getDeclaredMethods()) if (m.getName().equals(nome) && m.getParameterCount() == args.length) { m.setAccessible(true); return m.invoke(o, args); }
+        throw new NoSuchMethodException(nome);
     }
 
     private static Object campo(Object o, String nome) throws Exception {

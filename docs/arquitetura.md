@@ -93,6 +93,19 @@ são os do subDataset; os parâmetros passados à lista são avaliados no relat�
 
 Os testes conferem que nenhum relatório compilado pelo JasperReports recebe "erro" da conferência, e que os erros de layout apontados são os mesmos que o JasperReports recusa.
 
+## Fórmulas: `FormulaSimples`, `Formulas` e `TesteFormula`
+
+- `FormulaSimples` traduz a linguagem em português para uma expressão Java 8 (o que o compilador do JasperReports aceita), já com os cuidados de nulo e de divisão por zero. A tradução é tipada: texto, número (sempre `BigDecimal`), data ou sim/não.
+- O texto em português fica num comentário no começo da expressão: `/*= {VALOR} * 2 */`. O JasperReports ignora. Ao abrir, o texto é traduzido de novo: se o resultado não for igual ao Java gravado, alguém mudou a expressão por fora, e ela abre em Java.
+- `Formulas` lista as expressões por função e grava. Duas armadilhas do JasperReports são resolvidas ali: variável sem cálculo com `resetType` padrão fica **nula no título** (vai `None`), e as variáveis são calculadas **na ordem do arquivo** (a que usa outra declarada depois pega o valor da linha anterior), então são reordenadas.
+- `TesteFormula` monta um relatório mínimo com os campos, parâmetros, variáveis e grupos do conjunto e uma expressão que anota os valores de cada linha. Quem preenche é o JasperReports escolhido, na mesma JVM separada da prévia real (`App --testar-formula`).
+
+## Consulta e dependências: `ConsultaSql` e `Dependencias`
+
+- `ConsultaSql` separa o `SELECT` em partes guardando a **posição** de cada uma. Cada mudança troca só aquele trecho do texto e lê o resultado de novo antes de devolver; o que não é seguro (`UNION`, consulta vinda de parâmetro) é recusado com o motivo.
+- `Dependencias` monta o mapa tabela → coluna → campo → fórmula, total ou grupo → elemento, e planeja as remoções: *sai*, *só servia para isso* e *também usa*. O SQL é mudado primeiro, porque pode recusar; depois tudo é aplicado num só passo de desfazer.
+- `DicionarioTabelas` lê as tabelas do banco de um CSV ou de `CREATE TABLE` e guarda só nomes, tipos e chaves em `dicionario-tabelas.csv`, na pasta do usuário.
+
 ## Listas e conjuntos de dados
 
 A lista é um `componentElement` com `jr:list`: um `datasetRun` (conjunto, parâmetros, conexão ou fonte de dados, valores devolvidos) e um

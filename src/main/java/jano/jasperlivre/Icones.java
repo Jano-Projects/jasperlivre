@@ -100,6 +100,9 @@ public final class Icones implements Icon {
                 g.setColor(CINZA);
                 for (int[] q : new int[][]{{2, 2}, {12, 2}, {2, 12}}) { g.drawRect(q[0], q[1], 6, 6); g.fillRect(q[0] + 2, q[1] + 2, 3, 3); }
                 g.fillRect(12, 12, 2, 2); g.fillRect(16, 12, 2, 2); g.fillRect(14, 14, 2, 2); g.fillRect(12, 16, 2, 2); g.fillRect(16, 16, 2, 2); break;
+            case "estrutura":
+                g.setColor(CINZA); g.setStroke(new BasicStroke(1.4f)); g.drawLine(6, 10, 14, 4); g.drawLine(6, 10, 14, 16);
+                g.setColor(AZUL); g.fillOval(1, 7, 6, 6); g.setColor(VERDE); g.fillOval(13, 1, 6, 6); g.setColor(LARANJA); g.fillOval(13, 13, 6, 6); break;
             case "subrelatorio":
                 folha(g); g.setColor(AZUL); g.fillRect(6, 10, 8, 6); g.setColor(Color.WHITE); g.drawLine(7, 12, 13, 12); g.drawLine(7, 14, 11, 14); break;
             case "quebra":
