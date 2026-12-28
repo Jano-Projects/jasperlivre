@@ -125,6 +125,7 @@ public final class Ponte {
               "acoes": [
                 {
                   "nome": "criar_relatorio",
+                  "titulo": "Criar um relatório novo",
                   "descricao": "Cria um relatório novo pelo assistente, numa aba nova.",
                   "parametros": {
                     "titulo": {"tipo": "texto", "obrigatorio": true, "descricao": "Título do relatório"},
@@ -145,6 +146,7 @@ public final class Ponte {
                 },
                 {
                   "nome": "mudar_orientacao",
+                  "titulo": "Mudar a orientação da página",
                   "descricao": "Troca a página do relatório aberto entre retrato e paisagem.",
                   "parametros": {
                     "orientacao": {"tipo": "escolha", "obrigatorio": true, "opcoes": ["retrato", "paisagem"], "descricao": "Orientação da página"}
@@ -155,6 +157,7 @@ public final class Ponte {
                 },
                 {
                   "nome": "adicionar_campo",
+                  "titulo": "Acrescentar um campo",
                   "descricao": "Adiciona um campo ao relatório aberto, com uma coluna (título no cabeçalho, valor no detalhe).",
                   "parametros": {
                     "nome": {"tipo": "texto", "obrigatorio": true, "descricao": "Nome do campo"},
@@ -166,6 +169,7 @@ public final class Ponte {
                 },
                 {
                   "nome": "remover_campo",
+                  "titulo": "Tirar um campo do relatório",
                   "descricao": "Remove um campo do relatório aberto e a coluna dele.",
                   "parametros": {
                     "nome": {"tipo": "texto", "obrigatorio": true, "descricao": "Nome do campo"}
@@ -176,6 +180,7 @@ public final class Ponte {
                 },
                 {
                   "nome": "definir_consulta",
+                  "titulo": "Trocar a consulta SQL",
                   "descricao": "Troca a consulta SQL do relatório aberto (escreva a consulta depois de dois-pontos).",
                   "parametros": {
                     "sql": {"tipo": "texto", "obrigatorio": true, "descricao": "Consulta SQL, começando com SELECT"}
@@ -186,6 +191,7 @@ public final class Ponte {
                 },
                 {
                   "nome": "descrever_relatorio",
+                  "titulo": "Descrever o relatório",
                   "descricao": "Mostra o que tem no relatório aberto: página, consulta SQL, campos, parâmetros, grupos e a última compilação.",
                   "parametros": {},
                   "exemplos": [
@@ -211,6 +217,7 @@ public final class Ponte {
                 },
                 {
                   "nome": "mostrar_consulta",
+                  "titulo": "Mostrar a consulta SQL",
                   "descricao": "Mostra a consulta SQL completa do relatório aberto.",
                   "parametros": {},
                   "exemplos": [
@@ -230,6 +237,7 @@ public final class Ponte {
                 },
                 {
                   "nome": "listar_campos",
+                  "titulo": "Listar os campos",
                   "descricao": "Lista os campos do relatório aberto, com os tipos.",
                   "parametros": {
                     "nome": {"tipo": "texto", "obrigatorio": false, "descricao": "Só o campo com este nome"}
@@ -248,6 +256,7 @@ public final class Ponte {
                 },
                 {
                   "nome": "listar_parametros",
+                  "titulo": "Listar os parâmetros",
                   "descricao": "Lista os parâmetros do relatório aberto, com o tipo e o valor padrão.",
                   "parametros": {
                     "nome": {"tipo": "texto", "obrigatorio": false, "descricao": "Só o parâmetro com este nome"}
@@ -267,6 +276,7 @@ public final class Ponte {
                 },
                 {
                   "nome": "listar_variaveis",
+                  "titulo": "Listar as variáveis",
                   "descricao": "Lista as variáveis do relatório aberto, com o cálculo e a expressão de cada uma.",
                   "parametros": {
                     "nome": {"tipo": "texto", "obrigatorio": false, "descricao": "Só a variável com este nome"}
@@ -285,6 +295,7 @@ public final class Ponte {
                 },
                 {
                   "nome": "explicar_compilacao",
+                  "titulo": "Explicar a última compilação",
                   "descricao": "Explica o resultado da última compilação e a causa mais provável de um erro.",
                   "parametros": {},
                   "exemplos": ["por que a compilação falhou", "qual foi o erro da compilação", "deu erro ao compilar o que fazer", "explica o erro do compilador"],
@@ -294,6 +305,7 @@ public final class Ponte {
                 },
                 {
                   "nome": "compilar",
+                  "titulo": "Salvar e compilar",
                   "descricao": "Salva e compila o relatório aberto (.jasper) com a versão do JasperReports escolhida.",
                   "parametros": {},
                   "exemplos": ["compila o relatório", "gera o jasper", "salva e compila", "compile agora"],
@@ -302,6 +314,7 @@ public final class Ponte {
                 },
                 {
                   "nome": "agrupar_por",
+                  "titulo": "Agrupar o relatório",
                   "descricao": "Separa o relatório aberto em grupos pelo valor de um campo, com o valor no cabeçalho de cada grupo.",
                   "parametros": {
                     "campo": {"tipo": "texto", "obrigatorio": true, "descricao": "Campo que separa os grupos"}
@@ -312,6 +325,7 @@ public final class Ponte {
                 },
                 {
                   "nome": "adicionar_total",
+                  "titulo": "Acrescentar um total",
                   "descricao": "Soma um campo numérico no fim do relatório ou no rodapé de cada grupo.",
                   "parametros": {
                     "campo": {"tipo": "texto", "obrigatorio": true, "descricao": "Campo numérico a somar"},
@@ -323,6 +337,7 @@ public final class Ponte {
                 },
                 {
                   "nome": "numerar_paginas",
+                  "titulo": "Numerar as páginas",
                   "descricao": "Põe Página X de Y no rodapé da página do relatório aberto.",
                   "parametros": {},
                   "exemplos": ["numera as páginas", "põe página x de y no rodapé", "mostra o número da página", "coloca a numeração de páginas"],
@@ -331,6 +346,7 @@ public final class Ponte {
                 },
                 {
                   "nome": "mudar_titulo",
+                  "titulo": "Mudar o título",
                   "descricao": "Troca o título do relatório aberto (o texto da faixa Título).",
                   "parametros": {
                     "titulo": {"tipo": "texto", "obrigatorio": true, "descricao": "Título novo"}
@@ -341,21 +357,200 @@ public final class Ponte {
                 },
                 {
                   "nome": "adicionar_parametro",
+                  "titulo": "Criar um parâmetro",
                   "descricao": "Cria um parâmetro no relatório aberto, para usar na consulta como $P{nome}.",
                   "parametros": {
                     "nome": {"tipo": "texto", "obrigatorio": true, "descricao": "Nome do parâmetro"},
                     "tipo": {"tipo": "escolha", "obrigatorio": false, "opcoes": ["texto", "inteiro", "decimal", "data"], "descricao": "Tipo do parâmetro"}
                   },
-                  "exemplos": ["cria um parâmetro do tipo", "adiciona um parâmetro novo", "cria um filtro por parâmetro"],
-                  "palavras": ["parâmetro", "parametro", "filtro"],
+                  "exemplos": ["cria um parâmetro do tipo", "adiciona um parâmetro novo"],
+                  "palavras": ["parâmetro", "parametro"],
                   "confirmar": false
                 },
                 {
                   "nome": "conferir_formulas",
+                  "titulo": "Conferir as fórmulas",
                   "descricao": "Confere as fórmulas do relatório aberto sem compilar: erros de tipo, campos inexistentes e armadilhas.",
                   "parametros": {},
                   "exemplos": ["confere as fórmulas do relatório", "confere o relatório antes de compilar", "tem erro nas fórmulas", "verifica as expressões do relatório"],
                   "palavras": ["confere", "conferir", "verifica", "fórmulas", "expressões"],
+                  "consulta": true,
+                  "confirmar": false
+                },
+                {
+                  "nome": "explicar_condicoes",
+                  "titulo": "Explicar as condições",
+                  "descricao": "Explica em português quais linhas o banco envia (condições da consulta) e o que o filtro do relatório tira depois.",
+                  "parametros": {},
+                  "exemplos": [
+                    "quais condições tem a consulta",
+                    "quais são as condições da consulta",
+                    "explica as condições do select",
+                    "explica o where da consulta",
+                    "quais filtros tem o relatório",
+                    "o que filtra o relatório",
+                    "quais linhas vêm do banco",
+                    "quais linhas a consulta traz",
+                    "quantas condições tem a consulta",
+                    "o relatório tem filtro",
+                    "tem algum filtro no relatório",
+                    "mostra as condições",
+                    "mostra os filtros do relatório"
+                  ],
+                  "palavras": ["condição", "condições", "filtro", "filtros", "filtra", "where", "linhas"],
+                  "consulta": true,
+                  "confirmar": false
+                },
+                {
+                  "nome": "explicar_formulas",
+                  "titulo": "Explicar as fórmulas",
+                  "descricao": "Explica em português o que cada fórmula do relatório faz, mesmo as escritas em Java.",
+                  "parametros": {
+                    "nome": {"tipo": "texto", "obrigatorio": false, "descricao": "Só a fórmula com este nome"}
+                  },
+                  "exemplos": [
+                    "explica a fórmula",
+                    "o que faz a fórmula",
+                    "o que a fórmula faz",
+                    "quais fórmulas tem o relatório",
+                    "quais são as fórmulas do relatório",
+                    "quantas fórmulas tem o relatório",
+                    "lista as fórmulas",
+                    "mostra as fórmulas do relatório",
+                    "explica as fórmulas do relatório"
+                  ],
+                  "palavras": ["fórmula", "fórmulas"],
+                  "consulta": true,
+                  "confirmar": false
+                },
+                {
+                  "nome": "mostrar_dependencias",
+                  "titulo": "Mostrar onde é usado",
+                  "descricao": "Mostra de que um campo, parâmetro, fórmula ou tabela depende e onde ele é usado.",
+                  "parametros": {
+                    "nome": {"tipo": "texto", "obrigatorio": false, "descricao": "O campo, parâmetro, fórmula ou tabela"}
+                  },
+                  "exemplos": [
+                    "onde o campo é usado",
+                    "onde o parâmetro é usado",
+                    "onde a fórmula é usada",
+                    "onde a tabela é usada",
+                    "quem usa o campo",
+                    "quem usa o parâmetro",
+                    "de que a fórmula depende",
+                    "quais as dependências do campo",
+                    "mostra as dependências do campo",
+                    "o que usa a tabela"
+                  ],
+                  "palavras": ["usado", "usada", "usa", "depende", "dependência", "dependências"],
+                  "consulta": true,
+                  "confirmar": false
+                },
+                {
+                  "nome": "listar_sem_uso",
+                  "titulo": "Listar o que nada usa",
+                  "descricao": "Lista os campos, parâmetros, fórmulas e totais que nada no relatório usa.",
+                  "parametros": {},
+                  "exemplos": [
+                    "quais campos não são usados",
+                    "quais parâmetros não são usados",
+                    "quais fórmulas não são usadas",
+                    "o que está sem uso no relatório",
+                    "lista os campos sem uso",
+                    "tem campo sem uso"
+                  ],
+                  "palavras": ["sem uso", "não são usados", "não são usadas", "não é usado"],
+                  "consulta": true,
+                  "confirmar": false
+                },
+                {
+                  "nome": "adicionar_condicao",
+                  "titulo": "Acrescentar uma condição à consulta",
+                  "descricao": "Acrescenta uma condição à consulta: o banco só envia as linhas que passarem. Cria os parâmetros que o usuário vai preencher.",
+                  "parametros": {
+                    "campo": {"tipo": "texto", "obrigatorio": true, "descricao": "Campo da condição"},
+                    "tipo": {"tipo": "escolha", "obrigatorio": false, "opcoes": ["período", "igual", "contém", "a partir de", "até"], "descricao": "Como comparar (data: período; os outros: igual)"},
+                    "banco": {"tipo": "escolha", "obrigatorio": false, "opcoes": ["Oracle", "PostgreSQL", "Firebird", "MySQL", "MariaDB", "SQL Server"], "descricao": "Banco de dados"}
+                  },
+                  "exemplos": [
+                    "filtra a consulta por um campo",
+                    "filtra o relatório por um campo",
+                    "quero filtrar pelo campo",
+                    "adiciona uma condição pelo campo",
+                    "filtra pelo período do campo",
+                    "cria um filtro por parâmetro na consulta",
+                    "cria um filtro por período",
+                    "adiciona uma condição na consulta pelo campo",
+                    "põe uma condição no select com o campo",
+                    "traz só as linhas por período do campo"
+                  ],
+                  "palavras": ["filtra", "filtre", "filtrar", "cria um filtro", "crie um filtro", "adiciona um filtro", "filtro por", "uma condição pelo", "uma condição na", "uma condição no", "traz só"],
+                  "confirmar": true
+                },
+                {
+                  "nome": "remover_condicao",
+                  "titulo": "Tirar uma condição da consulta",
+                  "descricao": "Tira da consulta as condições que usam um campo ou parâmetro. Mais linhas podem vir do banco.",
+                  "parametros": {
+                    "campo": {"tipo": "texto", "obrigatorio": true, "descricao": "Campo ou parâmetro da condição"}
+                  },
+                  "exemplos": [
+                    "tira a condição do campo",
+                    "remove a condição da consulta",
+                    "tira o filtro do campo",
+                    "remove o filtro por parâmetro",
+                    "apaga a condição do parâmetro",
+                    "para de filtrar pelo campo"
+                  ],
+                  "palavras": ["tira a condição", "remove a condição", "apaga a condição", "exclui a condição", "tirar a condição", "remover a condição", "tira o filtro", "remove o filtro", "apaga o filtro", "tirar o filtro", "remover o filtro", "para de filtrar"],
+                  "confirmar": true
+                },
+                {
+                  "nome": "criar_formula",
+                  "titulo": "Criar uma fórmula",
+                  "descricao": "Cria uma fórmula em português (escreva NOME = conta depois de dois-pontos, com os campos entre chaves).",
+                  "parametros": {
+                    "formula": {"tipo": "texto", "obrigatorio": true, "descricao": "Fórmula (NOME = conta, por exemplo: DOBRO = {VALOR} * 2)"}
+                  },
+                  "exemplos": ["cria a fórmula", "cria uma fórmula nova", "adiciona uma fórmula", "nova fórmula"],
+                  "palavras": ["cria a fórmula", "cria uma fórmula", "crie a fórmula", "crie uma fórmula", "adiciona a fórmula", "adiciona uma fórmula", "nova fórmula"],
+                  "confirmar": false
+                },
+                {
+                  "nome": "mudar_formula",
+                  "titulo": "Mudar uma fórmula",
+                  "descricao": "Troca a conta de uma fórmula que já existe (escreva NOME = conta nova depois de dois-pontos).",
+                  "parametros": {
+                    "formula": {"tipo": "texto", "obrigatorio": true, "descricao": "Fórmula (NOME = conta nova, por exemplo: DOBRO = {VALOR} * 3)"}
+                  },
+                  "exemplos": ["muda a fórmula", "altera a fórmula", "corrige a fórmula", "troca a fórmula", "atualiza a fórmula"],
+                  "palavras": ["muda a fórmula", "mude a fórmula", "altera a fórmula", "altere a fórmula", "corrige a fórmula", "troca a fórmula", "atualiza a fórmula"],
+                  "confirmar": true
+                },
+                {
+                  "nome": "abrir_tela",
+                  "titulo": "Abrir uma janela",
+                  "descricao": "Abre a janela certa do editor: condições, tabelas, fórmulas, filtro ou dependências.",
+                  "parametros": {
+                    "tela": {"tipo": "escolha", "obrigatorio": true, "opcoes": ["condições", "tabelas", "fórmulas", "filtro", "dependências"], "descricao": "Qual janela"}
+                  },
+                  "exemplos": ["abre as condições", "abre a tela de fórmulas", "abre as tabelas", "abre o filtro do relatório", "abre o mapa de dependências"],
+                  "palavras": ["abre", "abra", "abrir"],
+                  "confirmar": false
+                },
+                {
+                  "nome": "mostrar_novidades",
+                  "titulo": "Mostrar as novidades",
+                  "descricao": "Conta o que há de novo nesta versão do JasperLivre.",
+                  "parametros": {},
+                  "exemplos": [
+                    "quais as novidades do jasperlivre",
+                    "o que há de novo no jasperlivre",
+                    "o que tem de novo nesta versão",
+                    "mostra as novidades",
+                    "quais as novidades desta versão"
+                  ],
+                  "palavras": ["novidade", "novidades", "de novo no", "de novo nesta", "de novo nessa"],
                   "consulta": true,
                   "confirmar": false
                 }

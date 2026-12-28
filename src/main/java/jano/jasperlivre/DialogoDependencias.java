@@ -126,7 +126,8 @@ public class DialogoDependencias extends JDialog {
 
     private void mostrar(Dependencias.Item i) {
         atual = i;
-        titulo.setText(i.tipo.nome + ": " + (i.nome.length() > 70 ? i.nome.substring(0, 69) + "…" : i.nome));
+        String nome = emPortugues(i).replaceAll("\\s+", " ");
+        titulo.setText(i.tipo.nome + ": " + (nome.length() > 70 ? nome.substring(0, 69) + "…" : nome));
         int n = Dependencias.alcance(i).size();
         resumo.setText(n == 0 ? "Nada no relatório usa este item." : "Mudar ou tirar este item afeta " + n + (n == 1 ? " outro." : " outros, direta ou indiretamente."));
         ramo(rUsa, i, true, new HashSet<>(Set.of(i)));
@@ -149,6 +150,13 @@ public class DialogoDependencias extends JDialog {
         }
     }
 
+    /** Uma condição do WHERE como na tela de condições; o que não é condição (ordem, agrupamento) fica como está. */
+    static String emPortugues(Dependencias.Item i) {
+        if (i.tipo != Dependencias.Tipo.CONDICAO || !(i.parte instanceof ConsultaSql.Parte p)) return i.nome;
+        CondicoesSql c = CondicoesSql.de(p.texto());
+        return i.nome.startsWith(p.texto().trim().replaceAll("\\s+", " ")) && c.raiz != null ? c.emPortugues() : i.nome;
+    }
+
     private static final class Renderizador extends DefaultTreeCellRenderer {
         @Override public Component getTreeCellRendererComponent(JTree t, Object v, boolean s, boolean ex, boolean folha, int r, boolean fo) {
             super.getTreeCellRendererComponent(t, v, s, ex, folha, r, fo);
@@ -158,8 +166,9 @@ public class DialogoDependencias extends JDialog {
             setToolTipText(null);
             if (o instanceof Dependencias.Tipo x) { setText(x.nome + " (" + ((DefaultMutableTreeNode) v).getChildCount() + ")"); setFont(t.getFont().deriveFont(Font.BOLD)); }
             else if (o instanceof Dependencias.Item i) {
-                setText(i.nome.length() > 80 ? i.nome.substring(0, 79) + "…" : i.nome);
-                setToolTipText(i.tipo.nome + ": " + i.nome);
+                String nome = emPortugues(i).replaceAll("\\s+", " ");
+                setText(nome.length() > 80 ? nome.substring(0, 79) + "…" : nome);
+                setToolTipText(i.tipo == Dependencias.Tipo.CONDICAO ? "<html><pre>" + emPortugues(i).replace("<", "&lt;") + "</pre></html>" : i.tipo.nome + ": " + i.nome);
                 setIcon(Icones.de(switch (i.tipo) { case TABELA -> "tabela"; case COLUNA, CONDICAO -> "dados"; case PARAMETRO -> "texto"; case CAMPO -> "campo"; case FILTRO -> "buscar";
                     case FORMULA -> "expressao"; case TOTAL -> "versoes"; case GRUPO -> "design"; case CONJUNTO -> "lista"; default -> "pagina"; }, 14));
             }

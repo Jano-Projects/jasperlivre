@@ -317,8 +317,8 @@ public class TestesModelo {
             && csv.get(2).get("CLIENTE").equals("Gama \"Ltda\"") && csv.get(0).get("VALOR").equals("1.234,56"));
         String modelo = jano.jasperlivre.Previa.csvModelo(new Relatorio(Files.readString(Path.of("testes/relatorios/pedidos.jrxml"))));
         conferir("CSV modelo com os campos", modelo.split("\r\n")[0].replace("\uFEFF", "").split(";").length == 4);
-        conferir("dados de exemplo coerentes", jano.jasperlivre.Previa.exemplo("NOT_ST_CNPJEMIT", "java.lang.String", 0).equals("11222333000181")
-            && ((String) jano.jasperlivre.Previa.exemplo("NOT_ST_CHAVEACESSO", "java.lang.String", 0)).length() >= 44
+        conferir("dados de exemplo coerentes", jano.jasperlivre.Previa.exemplo("CNPJ_EMPRESA", "java.lang.String", 0).equals("11222333000181")
+            && ((String) jano.jasperlivre.Previa.exemplo("CHAVE_NFE", "java.lang.String", 0)).length() >= 44
             && jano.jasperlivre.Previa.exemplo("VALOR", "java.math.BigDecimal", 0) instanceof java.math.BigDecimal);
 
         // ---------------------------------------------------------------- comparar versões
@@ -632,13 +632,16 @@ public class TestesModelo {
             && jano.jasperlivre.Ponte.nomeDoRelatorio("2º trimestre").equals("Relatorio2Trimestre")
             && jano.jasperlivre.Ponte.nomeDoRelatorio("!!").equals("NovoRelatorio"));
         Object manifesto = jano.jasperlivre.Ponte.Json.ler(jano.jasperlivre.Ponte.manifesto());
-        conferir("manifesto da ponte é JSON válido, com as dezoito ações", manifesto instanceof java.util.Map<?, ?> m
-            && m.get("acoes") instanceof List<?> acoes && acoes.size() == 18 && "jasperlivre".equals(m.get("id")));
+        conferir("manifesto da ponte é JSON válido, com as vinte e oito ações, todas com título", manifesto instanceof java.util.Map<?, ?> m
+            && m.get("acoes") instanceof List<?> acoes && acoes.size() == 28 && acoes.stream().allMatch(a -> ((java.util.Map<?, ?>) a).get("titulo") instanceof String) && "jasperlivre".equals(m.get("id")));
         conferir("só as ações que leem são de consulta, e nenhuma pede confirmação", manifesto instanceof java.util.Map<?, ?> m
             && m.get("acoes") instanceof List<?> acoes && acoes.stream().map(a -> (java.util.Map<?, ?>) a)
                 .filter(a -> Boolean.TRUE.equals(a.get("consulta"))).peek(a -> conferir("consulta sem confirmação: " + a.get("nome"), Boolean.FALSE.equals(a.get("confirmar"))))
                 .map(a -> String.valueOf(a.get("nome"))).toList().equals(List.of("descrever_relatorio", "mostrar_consulta", "listar_campos",
-                    "listar_parametros", "listar_variaveis", "explicar_compilacao", "conferir_formulas")));
+                    "listar_parametros", "listar_variaveis", "explicar_compilacao", "conferir_formulas",
+                    "explicar_condicoes", "explicar_formulas", "mostrar_dependencias", "listar_sem_uso", "mostrar_novidades")));
+        conferir("as novidades são as desta versão", new String(jano.jasperlivre.Ponte.class.getResourceAsStream("novidades.md").readAllBytes(), java.nio.charset.StandardCharsets.UTF_8)
+            .startsWith("**JasperLivre " + jano.jasperlivre.App.VERSAO + "**"));
         conferir("SQL para o chat: tira o recuo do .jrxml e guarda quebras e comentários", jano.jasperlivre.Ponte.sqlParaMostrar(
             "\r\n        SELECT\r\n    /* nota */\r\n    a,\r\n      b\r\n    FROM t\r\n  ").equals("SELECT\n/* nota */\na,\n  b\nFROM t"));
         conferir("SQL para o chat: vazio e de uma linha", jano.jasperlivre.Ponte.sqlParaMostrar(null).isEmpty()
@@ -749,32 +752,32 @@ public class TestesModelo {
 
         // ---------------------------------------------------------------- prévia da página: valores, condições e rotação
         Relatorio dn = new Relatorio(Files.readString(Path.of("testes/relatorios/danfe-paisagem.jrxml")));
-        jano.jasperlivre.Avaliador av = new jano.jasperlivre.Avaliador(dn, null, java.util.Map.of("P_PATH", "/x/"), null);
+        jano.jasperlivre.Avaliador av = new jano.jasperlivre.Avaliador(dn, null, java.util.Map.of("PASTA", "/x/"), null);
         Element raizDn = dn.raiz();
         conferir("prévia: textos, trechos e formatos calculados como no Java", calcula(av, raizDn, 3,
             "\"Nº \" + new java.text.DecimalFormat(\"#,##0\").format(1234567)", "Nº 1.234.567",
-            "$F{NOT_ST_CNPJDEST}.substring(0,2) + \".\" + $F{NOT_ST_CNPJDEST}.substring(2,5)", "11.222",
-            "$V{V_LOGO}", "/x/logo.png", "$V{REPORT_COUNT} * 2 + 1", 7, "7 / 2", 3, "1 + 2 + \"a\" + 1 + 2", "3a12",
-            "$F{NOT_ST_NATOP} == null ? \"-\" : $F{NOT_ST_NATOP}.trim().toUpperCase()", "NATOP 3",
+            "$F{CNPJ_CLIENTE}.substring(0,2) + \".\" + $F{CNPJ_CLIENTE}.substring(2,5)", "11.222",
+            "$V{LOGOTIPO}", "/x/logo.png", "$V{REPORT_COUNT} * 2 + 1", 7, "7 / 2", 3, "1 + 2 + \"a\" + 1 + 2", "3a12",
+            "$F{NATUREZA} == null ? \"-\" : $F{NATUREZA}.trim().toUpperCase()", "NATUREZA 3",
             "IF($V{REPORT_COUNT} > 2, \"sim\", \"não\")", "sim", "((String) null) == null", true,
             "new java.math.BigDecimal(\"10\").divide(new java.math.BigDecimal(\"3\"), 2, java.math.BigDecimal.ROUND_HALF_UP)", new java.math.BigDecimal("3.33"),
-            "((String) null).trim()", null, "$F{NOT_CH_ENTREGA}.equals(\"S\") || $P{NAO_EXISTE} == null || true", true));
+            "((String) null).trim()", null, "$F{CH_ENTREGA}.equals(\"S\") || $P{NAO_EXISTE} == null || true", true));
         java.math.BigDecimal somaDn = java.math.BigDecimal.ZERO;
         for (int i = 0; i < 3; i++) somaDn = somaDn.add((java.math.BigDecimal) jano.jasperlivre.Previa.exemplo("V", "java.math.BigDecimal", i));
-        conferir("prévia: total soma as linhas mostradas", calcula(av, raizDn, 3, "$V{V_TOTAL}", somaDn));
+        conferir("prévia: total soma as linhas mostradas", calcula(av, raizDn, 3, "$V{TOTAL}", somaDn));
         conferir("prévia: \"Imprimir quando\" (falso e nulo escondem; o que não dá para saber mostra)",
-            !av.imprime("$F{NOT_CH_ENTREGA}.equals(\"S\")", raizDn, 1) && av.imprime("$F{NOT_CH_ENTREGA}.equals(\"N\")", raizDn, 1)
-            && !av.imprime("((String) null).equals(\"S\")", raizDn, 1) && av.imprime("algumaClasse.metodo($F{NOT_ST_NATOP})", raizDn, 1)
+            !av.imprime("$F{CH_ENTREGA}.equals(\"S\")", raizDn, 1) && av.imprime("$F{CH_ENTREGA}.equals(\"N\")", raizDn, 1)
+            && !av.imprime("((String) null).equals(\"S\")", raizDn, 1) && av.imprime("algumaClasse.metodo($F{NATUREZA})", raizDn, 1)
             && av.imprime("algumaClasse.metodo(1) || ((String) null).isEmpty()", raizDn, 1)
             && !av.imprime("algumaClasse.metodo(1) && false", raizDn, 1) && av.imprime("", raizDn, 1));
         conferir("prévia: nada do relatório é executado", av.imprime("System.exit(0) == null", raizDn, 1)
             && av.imprime("Runtime.getRuntime().exec(\"x\") == null", raizDn, 1) && av.imprime("new java.io.File(\"x\").delete()", raizDn, 1));
-        jano.jasperlivre.Avaliador avCsv = new jano.jasperlivre.Avaliador(dn, List.of(java.util.Map.of("NOT_CH_ENTREGA", "S", "NOT_RE_VPROD", "1.242,56")), null, null);
-        conferir("prévia: com o CSV, valem os dados dele", avCsv.imprime("$F{NOT_CH_ENTREGA}.equals(\"S\")", raizDn, 1)
-            && calcula(avCsv, raizDn, 1, "$F{NOT_RE_VPROD}", new java.math.BigDecimal("1242.56"), "$F{NOT_ST_NATOP}", null));
+        jano.jasperlivre.Avaliador avCsv = new jano.jasperlivre.Avaliador(dn, List.of(java.util.Map.of("CH_ENTREGA", "S", "VALOR_PRODUTOS", "1.242,56")), null, null);
+        conferir("prévia: com o CSV, valem os dados dele", avCsv.imprime("$F{CH_ENTREGA}.equals(\"S\")", raizDn, 1)
+            && calcula(avCsv, raizDn, 1, "$F{VALOR_PRODUTOS}", new java.math.BigDecimal("1242.56"), "$F{NATUREZA}", null));
         Element girado = Relatorio.elementos(dn.bandaDaSecao("background")).get(1);
         conferir("rotação lida do elemento", Relatorio.efetivo(girado, "rotation").equals("Left"));
-        String chaveEx = (String) jano.jasperlivre.Previa.exemplo("NOT_ST_CHAVEACESSO", "java.lang.String", 0);
+        String chaveEx = (String) jano.jasperlivre.Previa.exemplo("CHAVE_NFE", "java.lang.String", 0);
         conferir("chave de acesso de exemplo com 44 dígitos", chaveEx.matches("\\d{44}"));
 
         // ---------------------------------------------------------------- abrir e gravar com segurança

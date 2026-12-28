@@ -1,5 +1,39 @@
 # Histórico de versões
 
+## 0.23.0 — 2026-12-28
+
+### Consulta ou fórmula: o programa mostra a diferença
+- **O caminho dos dados** aparece no alto das janelas de Dados: *1. Tabelas e colunas* e *2. Condições* rodam no banco, *3. Fórmulas e filtro* roda no relatório, *4. Folha* imprime. A etapa atual fica marcada, e um clique leva às outras.
+- O menu **Dados** separa *No banco: o que vem* de *No relatório: o que fazer com o que veio*.
+- O **filtro do relatório** avisa quando a regra poderia ir para a consulta, onde o banco nem envia as outras linhas, e quando o lugar certo é ali mesmo.
+- Ao criar um parâmetro, a janela lembra que ele sozinho não filtra nada.
+
+### Condições da consulta (Shift+F7)
+- O `WHERE` em português, em grupos: **TODAS precisam valer** ou **QUALQUER UMA basta**, com as alternativas numeradas. A condição selecionada fica marcada no SQL.
+- Acrescentar, editar e tirar pelas listas: coluna, comparação e parâmetro, valor fixo ou outra coluna. O parâmetro que não existe é criado junto.
+- **Está no período**: cria as duas datas e inclui o último dia inteiro, com a escrita certa para cada banco. A hora que vier
+  junto da data é descartada. Conferido em Oracle, PostgreSQL, Firebird, MariaDB e SQL Server, com o JasperReports 6.21.3.
+- **E se o parâmetro vier vazio?** Uma simulação mostra o que filtra, o que fica fora de uso e o que falta preencher.
+- **Desfazer** dentro da janela da consulta.
+- O painel Dados lista as condições, e o mapa de dependências as mostra em português.
+
+### Fórmulas em Java, lidas em português
+- Em **Fórmulas** (F7), o quadro **O que ela faz, em português** traduz o código: *se {CNPJ} está preenchido: {CNPJ} no formato 00.000.000/0000-00; senão: …*. É só leitura, e o que ele não conhece fica só em Java, sem adivinhar.
+- Funções novas em português: `telefone({FONE})`, com 10 ou 11 dígitos, e `chave_nfe({CHAVE})`, de quatro em quatro.
+
+### Pelo Aprendiz
+- **Entender o relatório**: *quais condições tem a consulta?*, *explica a fórmula MARGEM*, *quais fórmulas tem o relatório?*, *onde o campo VALOR é usado?* e *quais campos não são usados?*.
+- **Criar**: *filtra por período pelo campo DATA* (cria a condição e os parâmetros, com confirmação) e `cria a fórmula: DOBRO = {VALOR} * 2` (confere antes de gravar).
+- **Mudar fórmulas**: `muda a fórmula: DOBRO = {VALOR} * 3` mostra como era e como ficou.
+- **Banco na frase**: *filtra por período pelo campo DATA no Oracle*.
+- **Tirar condições**: *tira a condição do campo DATA* mostra o que saiu e qual parâmetro ficou sem uso.
+- *abre as condições* (ou as tabelas, as fórmulas, as dependências) e *quais as novidades?*.
+- O botão **Perguntar ao Aprendiz** também está nas janelas da consulta e das fórmulas. Com uma janela aberta que possa conflitar, o pedido é recusado com o motivo.
+
+### Testes
+- A leitura das fórmulas em Java, inclusive o que ela não pode adivinhar, e os pedidos novos do Aprendiz com as janelas abertas.
+- Leitura, escrita e simulação das condições. Acrescentar, trocar e inverter são conferidos pela tabela verdade: nenhuma mudança altera o sentido do resto do `WHERE`.
+
 ## 0.22.0 — 2026-12-28
 
 ### Fórmulas (F7)
@@ -415,7 +449,7 @@ A 0.11.0 não chegou a ser publicada: a homologação do lançamento pegou o def
 ## 0.3.0 — 2026-11-30
 
 ### Sub-relatórios
-- **A caixa do sub-relatório mostra o arquivo que ele usa** (ex.: *Sub-relatório · NFE_DANFE_FATURA.jasper*), tirado da expressão do `.jasper`.
+- **A caixa do sub-relatório mostra o arquivo que ele usa** (ex.: *Sub-relatório · pedido-itens.jasper*), tirado da expressão do `.jasper`.
 - **Lista de sub-relatórios** no painel Dados, com todos os sub-relatórios do arquivo, inclusive os que estão dentro de molduras e grupos.
 - **Propriedades do sub-relatório**: o arquivo usado, a expressão (editável), de onde vêm os dados (conexão ou fonte de dados) e os parâmetros passados pelo relatório principal.
 - **Abrir o sub-relatório**: dois cliques na caixa ou na lista, ou o botão *Abrir sub-relatório*, abrem o `.jrxml` dele **numa janela nova**, com o relatório principal ainda aberto. O programa procura o arquivo na pasta do relatório principal pelo nome do `.jasper` e pergunta onde ele está, se não achar. Fechar uma janela só encerra o programa quando ela é a última.

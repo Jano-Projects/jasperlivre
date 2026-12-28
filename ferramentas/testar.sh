@@ -41,14 +41,15 @@ etapa "1. Modelo do relatório"
 java -Dstdout.encoding=UTF-8 -Djava.awt.headless=true -cp "$CP" TestesModelo
 
 etapa "1b. Fórmulas, consulta e dependências"
-# TestesFormulas também calcula cada fórmula com o JasperReports de verdade, nas versões baixadas. Os três não
+# TestesFormulas também calcula cada fórmula com o JasperReports de verdade, nas versões baixadas. Os quatro não
 # dependem um do outro: rodam juntos, e a saída de cada um aparece em ordem.
 java -Dstdout.encoding=UTF-8 -Djava.awt.headless=true -cp "$CP" TestesFormulas $(ls -d build/conteudo/jasperreports 2>/dev/null || true) > build/testes/formulas.log 2>&1 & p1=$!
 java -Dstdout.encoding=UTF-8 -Djava.awt.headless=true -cp "$CP" TestesConsulta > build/testes/consulta.log 2>&1 & p2=$!
 java -Dstdout.encoding=UTF-8 -Djava.awt.headless=true -cp "$CP" TestesDependencias > build/testes/dependencias.log 2>&1 & p3=$!
+java -Dstdout.encoding=UTF-8 -Djava.awt.headless=true -cp "$CP" TestesCondicoes > build/testes/condicoes.log 2>&1 & p4=$!
 falhou=0
-wait "$p1" || falhou=1; wait "$p2" || falhou=1; wait "$p3" || falhou=1
-grep -hv "^Picked" build/testes/formulas.log build/testes/consulta.log build/testes/dependencias.log
+wait "$p1" || falhou=1; wait "$p2" || falhou=1; wait "$p3" || falhou=1; wait "$p4" || falhou=1
+grep -hv "^Picked" build/testes/formulas.log build/testes/consulta.log build/testes/condicoes.log build/testes/dependencias.log
 [ "$falhou" = 0 ] || exit 1
 
 etapa "2. Interface"

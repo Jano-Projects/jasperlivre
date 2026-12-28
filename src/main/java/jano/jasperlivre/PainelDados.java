@@ -32,11 +32,11 @@ public class PainelDados extends JPanel {
     public void aoAbrirSubrelatorio(Consumer<Element> c) { abrirSubrelatorio = c; }
 
     private Consumer<Object> formulas = t -> { };
-    private Runnable tabelas = () -> { };
+    private Consumer<Boolean> tabelas = x -> { };
     private Consumer<Element> mapa = e -> { };
 
     /** Como abrir as janelas de fórmulas (com o tipo da nova ou o elemento a abrir), de tabelas e do mapa de dependências. */
-    void aoAbrirJanelas(Consumer<Object> formulas, Runnable tabelas, Consumer<Element> mapa) { this.formulas = formulas; this.tabelas = tabelas; this.mapa = mapa; }
+    void aoAbrirJanelas(Consumer<Object> formulas, Consumer<Boolean> tabelas, Consumer<Element> mapa) { this.formulas = formulas; this.tabelas = tabelas; this.mapa = mapa; }
 
     /** Deixa a ferramenta pronta para pôr o campo, parâmetro ou variável na folha com um clique. */
     void posicionar(Element el) {
@@ -87,7 +87,8 @@ public class PainelDados extends JPanel {
             m.add(itemMenu("Total (soma, contagem…)…", "versoes", () -> formulas.accept(Formulas.Tipo.TOTAL)));
             m.add(itemMenu("Filtro do relatório…", "buscar", () -> formulas.accept(Formulas.Tipo.FILTRO)));
             m.addSeparator();
-            m.add(itemMenu("Tabela ou campo da consulta…", "tabela", () -> tabelas.run()));
+            m.add(itemMenu("Tabela ou campo da consulta…", "tabela", () -> tabelas.accept(false)));
+            m.add(itemMenu("Condição da consulta (quais linhas vêm)…", "buscar", () -> tabelas.accept(true)));
             m.add(itemMenu("Campo avulso…", "campo", () -> novoDado("field")));
             m.add(itemMenu("Parâmetro…", "texto", () -> novoDado("parameter")));
             m.add(itemMenu("Variável (todas as opções)…", "versoes", () -> editarVariavel(null)));
@@ -133,8 +134,14 @@ public class PainelDados extends JPanel {
         if (rel != null) {
             DefaultMutableTreeNode sql = new DefaultMutableTreeNode(new Item("SQL", rel.consulta().isBlank() ? "Consulta SQL (vazia)" : "Consulta SQL", "", null));
             raiz.add(sql);
+            List<CondicoesSql.No> conds = new CondicoesSql(new ConsultaSql(rel.consulta())).folhas();
+            if (!conds.isEmpty()) {
+                DefaultMutableTreeNode gc = new DefaultMutableTreeNode("Condições da consulta (" + conds.size() + ")");
+                for (CondicoesSql.No n : conds) { String t = CondicoesSql.frase(n); gc.add(new DefaultMutableTreeNode(new Item("COND", t.length() > 80 ? t.substring(0, 79) + "…" : t, "", null))); }
+                raiz.add(gc);
+            }
             String filtro = expressao(rel.raiz(), "filterExpression");
-            if (!filtro.isBlank()) raiz.add(new DefaultMutableTreeNode(new Item("FILTRO", "Filtro: " + FormulaSimples.legivel(filtro).replaceAll("\\s+", " "), "", null)));
+            if (!filtro.isBlank()) raiz.add(new DefaultMutableTreeNode(new Item("FILTRO", "Filtro do relatório: " + FormulaSimples.legivel(filtro).replaceAll("\\s+", " "), "", null)));
             grupo("Campos", "field", rel.campos());
             grupo("Parâmetros", "parameter", rel.parametros());
             grupo("Fórmulas", "variable", rel.variaveis().stream().filter(Formulas::ehFormula).toList());
@@ -199,6 +206,7 @@ public class PainelDados extends JPanel {
         if (i == null) return;
         if (i.tipo.equals("SQL")) { editarConsulta(); return; }
         if (i.tipo.equals("FILTRO")) { formulas.accept(Formulas.Tipo.FILTRO); return; }
+        if (i.tipo.equals("COND")) { tabelas.accept(true); return; }
         if (i.tipo.equals("S")) { d.selecionar(i.el); abrirSubrelatorio.accept(i.el); return; }
         if (i.tipo.equals("G") || i.tipo.equals("E") || i.tipo.equals("D")) { editar(i); return; }
         if (i.tipo.equals("F")) { inserirColuna(i.nome); return; }
@@ -211,7 +219,7 @@ public class PainelDados extends JPanel {
         if (p == null) return;
         arvore.setSelectionPath(p);
         Item i = selecionado();
-        if (i == null || i.tipo.equals("SQL") || i.tipo.equals("FILTRO")) return;
+        if (i == null || i.tipo.equals("SQL") || i.tipo.equals("FILTRO") || i.tipo.equals("COND")) return;
         JPopupMenu m = new JPopupMenu();
         if (i.tipo.equals("S")) {
             JMenuItem abrir = new JMenuItem("Abrir sub-relatório");
@@ -265,6 +273,7 @@ public class PainelDados extends JPanel {
         switch (i.tipo) {
             case "SQL": editarConsulta(); break;
             case "FILTRO": formulas.accept(Formulas.Tipo.FILTRO); break;
+            case "COND": tabelas.accept(true); break;
             case "S": d.selecionar(i.el); abrirSubrelatorio.accept(i.el); break;
             case "F": case "P": editarDado(i.el); break;
             case "V": formulas.accept(i.el); break;
@@ -779,7 +788,8 @@ public class PainelDados extends JPanel {
         p.add(new JLabel(campo ? "Nome (igual ao nome da coluna na consulta):" : "Nome do parâmetro:"));
         p.add(nome);
         p.add(new JLabel("Tipo:")); p.add(tipo);
-        p.add(new JLabel("Descrição (opcional):")); p.add(descricao);
+        p.add(new JLabel(campo ? "Descrição (opcional):" : "Pergunta ao usuário (opcional):")); p.add(descricao);
+        if (!campo) p.add(new JLabel("<html>O parâmetro sozinho <b>não filtra nada</b>. Depois, use-o em Dados › Condições da consulta.</html>"));
         SwingUtilities.invokeLater(nome::requestFocusInWindow);
         if (JOptionPane.showConfirmDialog(this, p, campo ? "Novo campo" : "Novo parâmetro", JOptionPane.OK_CANCEL_OPTION,
             JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) return;
@@ -822,7 +832,7 @@ public class PainelDados extends JPanel {
             setFont(t.getFont());
             if (o instanceof Item) {
                 Item i = (Item) o;
-                setIcon(Icones.de(i.tipo.equals("SQL") ? "dados" : i.tipo.equals("FILTRO") ? "buscar" : i.tipo.equals("S") ? "pagina" : i.tipo.equals("F") ? "campo" : i.tipo.equals("P") ? "texto"
+                setIcon(Icones.de(i.tipo.equals("SQL") ? "dados" : i.tipo.equals("FILTRO") || i.tipo.equals("COND") ? "buscar" : i.tipo.equals("S") ? "pagina" : i.tipo.equals("F") ? "campo" : i.tipo.equals("P") ? "texto"
                     : i.tipo.equals("G") ? "design" : i.tipo.equals("E") ? "tema" : i.tipo.equals("D") ? "lista" : "versoes", 14));
                 if (i.tipo.equals("S")) {
                     setText(i.nome);
@@ -830,8 +840,9 @@ public class PainelDados extends JPanel {
                     return this;
                 }
                 String tipo = i.classe.isEmpty() ? "" : i.classe.substring(i.classe.lastIndexOf('.') + 1);
-                setText(i.tipo.equals("SQL") ? i.nome : "<html>" + i.nome + " <font color='#8792A0'>" + tipo + "</font></html>");
-                setToolTipText(i.tipo.equals("SQL") ? "Dois cliques para editar a consulta" : i.tipo.equals("G") ? "Grupo · dois cliques para editar"
+                setText(i.tipo.equals("SQL") ? i.nome : "<html>" + i.nome.replace("<", "&lt;") + " <font color='#8792A0'>" + tipo + "</font></html>");
+                setToolTipText(i.tipo.equals("SQL") ? "O que o banco envia · dois cliques para editar a consulta em SQL" : i.tipo.equals("COND") ? "Escolhe quais linhas o banco envia · dois cliques para abrir as condições"
+                    : i.tipo.equals("FILTRO") ? "Descarta linhas depois que o banco as enviou · dois cliques para editar" : i.tipo.equals("G") ? "Grupo · dois cliques para editar"
                     : i.tipo.equals("E") ? "Estilo · dois cliques para editar"
                     : i.tipo.equals("D") ? "Conjunto de dados das listas · dois cliques para editar a consulta e os campos" : i.expressao() + " · " + i.classe + " · F2 edita");
             } else {

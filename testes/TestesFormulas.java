@@ -38,6 +38,10 @@ public class TestesFormulas {
         {"tamanho({CLIENTE})", "9", "0"},
         {"substituir({CLIENTE}; \"Ltda\"; \"S.A.\")", "ACME S.A.", ""},
         {"cnpj({CNPJ})", "11.222.333/0001-81", ""},
+        {"telefone(\"4733221100\")", "(47) 3322-1100", "(47) 3322-1100"},
+        {"telefone(\"(47) 99988-7766\")", "(47) 99988-7766", "(47) 99988-7766"},
+        {"telefone(\"1234\")", "1234", "1234"},
+        {"chave_nfe(\"35261211222333000181550010000012341000012345\")", "3526 1211 2223 3300 0181 5500 1000 0012 3410 0001 2345", "3526 1211 2223 3300 0181 5500 1000 0012 3410 0001 2345"},
         {"numero({TEXTO_NUM}) * 2", "25,0", "0"},
         {"numero({CLIENTE})", "", ""},
         {"texto({VALOR}; \"R$ #,##0.00\")", "R$ 1.234,56", ""},
@@ -89,11 +93,55 @@ public class TestesFormulas {
 
     static String traduzir(Relatorio r, String t, boolean filtro) throws FormulaSimples.Erro { return FormulaSimples.traduzir(t, r.raiz(), filtro).java(); }
 
+    /** O que uma fórmula em Java faz, em português. null: não sabe ler, e não pode adivinhar. */
+    static final String[][] LEITURAS = {
+        {"$F{A} != null ? $F{A} : \"\"", "{A} (nada se vier vazio)"},
+        {"$F{A} == null ? BigDecimal.ZERO : $F{A}", "{A} (0 se vier vazio)"},
+        {"$F{A} != null && $F{A}.signum() > 0 ? $F{A} : null", "se {A} > 0: {A}\nsenão: nada"},
+        {"$F{A} != null && $F{A}.signum() != 0", "{A} está preenchido e {A} é diferente de 0"},
+        {"0 < $F{A}.compareTo($F{B})", "{A} > {B}"},
+        {"$F{A}.substring(0,2) + \".\" + $F{A}.substring(2,5) + \"/\" + $F{A}.substring(5,9)", "{A} no formato 00.000/0000"},
+        // pedaços fora de ordem não são um formato
+        {"$F{A}.substring(2,4) + $F{A}.substring(0,2)", "{A} (do 3º ao 4º caractere) + {A} (os 2 primeiros caracteres)"},
+        {"String.format(\"%08d\", $F{A}.longValue()).replaceFirst(\"(\\\\d{5})(\\\\d{3})\", \"$1-$2\")", "{A} com 8 dígitos (zeros à esquerda) no formato 00000-000"},
+        {"!\"S\".equals($F{A})", "{A} é diferente de \"S\""},
+        {"!($V{X} == true)", "não {@X}"},
+        {"Boolean.TRUE.equals($F{A})", "{A}"},
+        {"!($F{A} && $F{B})", "não ({A} e {B})"},
+        {"($F{A} == null || $F{B} == null) && $P{C} != null", "({A} está vazio ou {B} está vazio) e {?C} está preenchido"},
+        {"$F{A} != null || $F{B} != null || $F{C} != null", "pelo menos um destes está preenchido ({A}, {B}, {C})"},
+        {"$F{A} != null || $F{B} != null", "{A} está preenchido ou {B} está preenchido"},
+        {"java.util.Arrays.asList(\"1\",\"2\").contains($F{A})", "{A} está em (\"1\"; \"2\")"},
+        {"new java.text.SimpleDateFormat(\"dd/MM/yyyy\").format($F{A})", "{A} no formato \"dd/MM/yyyy\""},
+        {"$F{A}.multiply($F{B}.add($F{C}))", "{A} * ({B} + {C})"},
+        {"$F{A} - ($F{B} - $F{C})", "{A} - ({B} - {C})"},
+        {"\"1\".equals($F{A}) ? \"Um\" : \"2\".equals($F{A}) ? \"Dois\" : \"\"", "se {A} = \"1\": \"Um\"\nsenão, se {A} = \"2\": \"Dois\"\nsenão: nada"},
+        {"\"S\".equals($F{A}) ? \"x\" : \"x\"", "\"x\""},
+        {"(String) $F{A} /* nota */", "{A}"},
+        {"$F{A} == null ? \"\" : String.format($F{A}.intValue() > 99999 ? \"%06d\" : \"%05d\", $F{A}.longValue()).replaceFirst(\"^(\\\\d{2,3})(\\\\d{3})$\", \"$1/$2\")", "{A} com 6 ou 5 dígitos (zeros à esquerda) no formato 00/000 ou 000/000 (nada se vier vazio)"},
+        {"$F{A}.replace(\"\\r\",\"\").split(\"\\n\",-1).length > 3", "linhas({A}) > 3"},
+        {"$F{A}.split(\";\").length > 3", null},
+        {"new java.text.DecimalFormat(\"0.\" + \"0\".repeat($F{B})).format($F{A}).replaceFirst(\"[.,]$\", \"\")", "{A} como número, com o formato calculado por {B}, sem ponto ou vírgula no fim"},
+        {"$F{A}.metodoDoSistema(1)", null},
+        {"br.com.erp.Util.calcular($F{A})", null},
+        {"java.util.stream.IntStream.range(0, 3).mapToObj(i -> $F{A})", null},
+        {"$F{A} +", null},
+        {"$F{A} \"x\"", null},
+        {"", null},
+    };
+
     public static void main(String[] args) throws Exception {
         TimeZone.setDefault(TimeZone.getTimeZone("America/Sao_Paulo"));
         System.setProperty("jasperlivre.registro", "build/testes/erros.log");
         Files.createDirectories(Path.of("build/testes"));
         Relatorio r = base();
+
+        // ------------------------------------------------ leitura do Java em português (0.23)
+        for (String[] c : LEITURAS) {
+            String lida = LeituraJava.ler(c[0], r.raiz());
+            conferir("leitura: " + c[0].replaceAll("\\s+", " "), java.util.Objects.equals(lida, c[1]));
+            if (!java.util.Objects.equals(lida, c[1])) System.out.println("      deu:      " + lida + "\n      esperado: " + c[1]);
+        }
 
         // ------------------------------------------------ tradução e guarda
         List<String> ruins = new ArrayList<>();

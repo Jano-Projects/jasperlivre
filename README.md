@@ -54,6 +54,8 @@ ele abra sem surpresas. Tudo com software livre, rodando no seu computador.
 - **Comparar versões**: o que mudou entre dois relatórios (`.jrxml` ou `.jasper`), com antes e depois de cada propriedade e relatório em HTML para a homologação.
 - **Fórmulas em português** (F7): filtro do relatório, valores, totais e *imprimir quando* numa janela só, como no Crystal Reports. Escreva `se {VALOR} > 1000 então "Alto" senão "Normal"`, veja a validação na hora e **teste linha a linha no próprio JasperReports** antes de salvar.
 - **Tabelas e campos da consulta** (Ctrl+F7): acrescente e tire tabelas, colunas e condições do `SELECT` sem escrever SQL; o campo e a coluna na folha são criados junto.
+- **Condições da consulta** (Shift+F7): quais linhas o banco envia, em português e em grupos (*todas precisam valer* ou *qualquer uma basta*). Monte pelas listas, crie os parâmetros junto e **simule o que acontece quando um deles vem vazio**.
+- **O caminho dos dados** no alto de cada janela: o que roda no banco, o que roda no relatório e onde cada regra deve ficar.
 - **Mapa de dependências**: quem usa o quê, da tabela do banco até o texto na folha, e o que sai junto antes de tirar qualquer coisa.
 - **Conferir fórmulas** (F8): todas as expressões compiladas com os tipos dos campos, como o JasperReports faz, com erros em português e um clique para ir ao elemento. Pega também armadilhas que só aparecem na impressão (campo nulo, texto com `==`, total no título, "Página X de Y") e os erros de layout que o JasperReports só mostra ao compilar (elemento fora da seção, da moldura ou da lista, parâmetro da consulta não declarado).
 - **Variáveis, grupos e estilos**: somas, contagens e subtotais por grupo, grupos com nova página e cabeçalho repetido, estilos aplicados a vários elementos. Renomear um campo atualiza todas as expressões.
@@ -65,6 +67,8 @@ ele abra sem surpresas. Tudo com software livre, rodando no seu computador.
 - **Pelo Aprendiz** (Ponte Jano): com o [Aprendiz](https://github.com/Jano-Projects/aprendiz-dev) instalado, o botão *Perguntar ao Aprendiz* abre o assistente ao lado, e você pede em português:
   - *cria um relatório novo com grupos em paisagem*: ele pergunta o título e os campos e monta o relatório pelo mesmo assistente do *Arquivo → Novo…*;
   - *qual o sql do relatório?*, *quais são os campos?* (ou os parâmetros, ou as variáveis), *descreve o relatório aberto* e *por que a compilação falhou?*: consulta o relatório aberto, sem mudar nada, e explica os erros comuns em português;
+  - *quais condições tem a consulta?*, *explica a fórmula MARGEM*, *onde o campo VALOR é usado?*, *quais campos não são usados?* e *quais as novidades?*: explica o relatório, mesmo com fórmulas em Java;
+  - *filtra por período pelo campo DATA*, *tira a condição do campo DATA* e `cria a fórmula: DOBRO = {VALOR} * 2`: cria a condição com os parâmetros, ou a fórmula já conferida;
   - *adiciona o campo valor decimal*, *remove o campo cidade* e *usa esta consulta: select ...*: edita o relatório aberto (cada pedido se desfaz com um Ctrl+Z);
   - *agrupa por cidade*, *adiciona o total de valor por grupo*, *numera as páginas*, *muda o título para Vendas do mês* e *cria o parâmetro data_inicial do tipo data*;
   - *confere as fórmulas do relatório*, *põe o relatório em paisagem* e *salva e compila*.
@@ -95,8 +99,12 @@ ele abra sem surpresas. Tudo com software livre, rodando no seu computador.
 <td><img src="docs/capturas/tabelas-campos.png" alt="Tabelas e campos: as tabelas do banco à esquerda, as da consulta com as colunas à direita e o SQL embaixo"></td>
 </tr>
 <tr>
+<td><img src="docs/capturas/condicoes.png" alt="Condições da consulta em português, em grupos, com a simulação dos parâmetros ao lado e o trecho marcado no SQL"></td>
+<td><img src="docs/capturas/dependencias.png" alt="Mapa de dependências: do que um item depende e quem o usa"></td>
+</tr>
+<tr>
 <td><img src="docs/capturas/previa-real.png" alt="Prévia real: o relatório gerado pelo JasperReports com dados de exemplo"></td>
-<td><img src="docs/capturas/comparar.png" alt="Comparar versões: as mudanças entre duas versões do DANFE, com antes e depois"></td>
+<td><img src="docs/capturas/comparar.png" alt="Comparar versões: as mudanças entre duas versões de um relatório de pedidos, com antes e depois"></td>
 </tr>
 <tr>
 <td><img src="docs/capturas/novo-relatorio.png" alt="O assistente de relatório novo: modelo lista com grupos, campos lidos do SELECT com título, tipo e total"></td>
@@ -196,6 +204,7 @@ src/main/java/jano/jasperlivre/
 ├── App.java                  ponto de entrada (--compilar, --recuperar, --conferir, --prever, --comparar, --versao)
 ├── Janela.java               janela principal: menus, barra, abas, arquivos
 ├── AcoesDaPonte.java         o que o Aprendiz pede ao editor pela Ponte Jano
+├── LeituraJava.java          conta em português o que uma fórmula em Java faz (só leitura)
 ├── Designer.java             a folha: seções, elementos, réguas, prévia
 ├── Relatorio.java            modelo do .jrxml (XML em árvore) + desfazer/refazer, em camadas:
 │   RelatorioBase → Dados → Criacao → Tabelas → Graficos → Relatorio

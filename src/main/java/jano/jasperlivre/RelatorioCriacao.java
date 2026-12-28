@@ -33,7 +33,7 @@ public abstract class RelatorioCriacao extends RelatorioDados {
 
     /**
      * Nome do arquivo que o sub-relatório usa, tirado da expressão: o último texto entre aspas,
-     * sem a pasta. Ex.: $P{SUBREPORT_DIR} + "NFE_DANFE_FATURA.jasper" → NFE_DANFE_FATURA.jasper.
+     * sem a pasta. Ex.: $P{SUBREPORT_DIR} + "pedido-itens.jasper" → pedido-itens.jasper.
      * Devolve null quando a expressão não tem um nome fixo (ex.: um parâmetro com o relatório já carregado).
      */
     public static String arquivoSubrelatorio(Element el) {

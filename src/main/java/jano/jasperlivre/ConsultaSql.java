@@ -25,8 +25,8 @@ public final class ConsultaSql {
     /** Uma condição do WHERE (separadas por AND), ou um item do GROUP BY ou do ORDER BY. */
     public record Parte(String texto, Set<String> tabelas, int ini, int fim) { }
 
-    private enum T { PALAVRA, TEXTO, NUMERO, PARAMETRO, SIMBOLO }
-    private record Token(T t, String v, int ini, int fim, int nivel) {
+    enum T { PALAVRA, TEXTO, NUMERO, PARAMETRO, SIMBOLO }
+    record Token(T t, String v, int ini, int fim, int nivel) {
         boolean eh(String p) { return t == T.PALAVRA && v.equalsIgnoreCase(p); }
         boolean simbolo(String s) { return t == T.SIMBOLO && v.equals(s); }
     }
@@ -336,7 +336,7 @@ public final class ConsultaSql {
 
     private String trocar(int de, int ate, String por) { return sql.substring(0, de) + por + sql.substring(ate); }
 
-    private String quebra(int pos) {
+    String quebra(int pos) {
         int l = sql.lastIndexOf('\n', pos - 1);
         if (l < 0) return " ";
         int f = l + 1;
@@ -425,8 +425,8 @@ public final class ConsultaSql {
         if (iniWhere < 0) return conferido(trocar(fimFrom, fimFrom, (sql.contains("\n") ? quebra(fimFrom) : " ") + "WHERE " + c));
         String s = temOu ? trocar(condicoes.get(0).ini, condicoes.get(0).fim, "(" + condicoes.get(0).texto + ")") : sql;
         int fim = temOu ? fimWhere + 2 : fimWhere;
-        // com uma condição só, a linha é a do WHERE: o AND fica alinhado pelo fim com ele
-        String q = sql.contains("\n") ? quebra(fimWhere) + (condicoes.size() == 1 && quebra(fimWhere).equals(quebra(iniWhere)) ? "  " : "") : " ";
+        // a linha da última condição (ela pode ocupar várias); se é a do WHERE, o AND fica alinhado pelo fim com ele
+        String linha = quebra(condicoes.get(condicoes.size() - 1).ini), q = sql.contains("\n") ? linha + (condicoes.size() == 1 && linha.equals(quebra(iniWhere)) ? "  " : "") : " ";
         return conferido(s.substring(0, fim) + q + "AND " + c + s.substring(fim));
     }
 
@@ -436,6 +436,12 @@ public final class ConsultaSql {
         if (condicoes.size() == 1) return conferido(semEspacoAntes(iniWhere, fimWhere));
         return conferido(i < condicoes.size() - 1 ? trocar(p.ini, condicoes.get(i + 1).ini, "") : trocar(condicoes.get(i - 1).fim, p.fim, ""));
     }
+
+    /** A consulta sem o WHERE: vêm todas as linhas. */
+    String semWhere() throws NaoDa { exigir(); return conferido(semEspacoAntes(iniWhere, fimWhere)); }
+
+    /** O que está depois do WHERE, para {@link CondicoesSql}. */
+    List<Token> tokensDoWhere() { return motivo != null || iniWhere < 0 ? List.of() : tokens.stream().filter(t -> t.ini > iniWhere && t.fim <= fimWhere).toList(); }
 
     /** Por que a tabela não pode sair, ou null. */
     public String impedimento(Tabela t) {
@@ -500,13 +506,13 @@ public final class ConsultaSql {
     }
 
     /** Um trecho digitado não pode fechar parênteses de fora, abrir comentário nem juntar outro comando. */
-    private static void conferirTrecho(String s, String oque) throws NaoDa {
+    static void conferirTrecho(String s, String oque) throws NaoDa {
         if (s.isBlank()) throw new NaoDa("Escreva " + oque + ".");
         if (s.contains("--") || s.contains("/*")) throw new NaoDa("Tire os comentários: aqui vai só " + oque + ".");
         for (Token t : separar(s)) if (t.nivel == 0 && (t.simbolo(";") || t.eh("WHERE") || t.eh("FROM") || t.eh("SELECT"))) throw new NaoDa("Aqui vai só " + oque + ", sem \"" + t.v + "\".");
     }
 
-    private static String conferido(String s) throws NaoDa {
+    static String conferido(String s) throws NaoDa {
         ConsultaSql c = new ConsultaSql(s);
         if (c.motivo != null) throw new NaoDa("A mudança deixaria a consulta com um erro: " + c.motivo);
         return s;

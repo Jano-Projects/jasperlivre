@@ -96,6 +96,25 @@ public class FumacaInterface {
             rel.desfazer();
             return desenhou && entrou && rel.xml().equals(antes);
         });
+        passo("Condições: a alternativa com período cria os dois parâmetros, e o Desfazer da janela volta tudo", () -> {
+            String antes = rel.xml();
+            jano.jasperlivre.DialogoTabelas d = new jano.jasperlivre.DialogoTabelas(janela, rel, n -> { }, () -> { });
+            invocar(d, "mostrarCondicoes");
+            boolean desenhou = desenhar((JComponent) d.getContentPane());
+            jano.jasperlivre.CondicoesSql c = new jano.jasperlivre.CondicoesSql(new jano.jasperlivre.ConsultaSql(rel.consulta()));
+            String periodo = jano.jasperlivre.CondicoesSql.escrever("p.data_emissao", jano.jasperlivre.CondicoesSql.Op.PERIODO, java.util.List.of("$P{D_INI}", "$P{D_FIM}"), jano.jasperlivre.CondicoesSql.Banco.PADRAO);
+            invocar(d, "gravarCondicao", c.acrescentar(null, false, periodo), java.util.List.of(new String[]{"D_INI", "java.util.Date", "Data inicial"}, new String[]{"D_FIM", "java.util.Date", "Data final"}));
+            Object painel = campo(d, "condicoes");
+            java.util.Map<?, ?> valores = (java.util.Map<?, ?>) campo(painel, "valores");
+            ((JTextField) valores.get("D_INI")).setText("01/12/2026");
+            String falta = (String) invocar(painel, "resumo");
+            ((JTextField) valores.get("D_FIM")).setText("31/12/2026");
+            String filtra = (String) invocar(painel, "resumo");
+            boolean criou = rel.existe("parameter", "D_INI") && rel.existe("parameter", "D_FIM") && desenhar((JComponent) d.getContentPane());
+            ((JButton) campo(d, "desfazer")).doClick();
+            d.dispose();
+            return desenhou && criou && falta.contains("Falta D_FIM") && filtra.contains("busca pela opção 2") && rel.xml().equals(antes);
+        });
         passo("Mapa de dependências e o aviso do que sai junto", () -> {
             JDialog d = new jano.jasperlivre.DialogoDependencias(janela, rel, rel.campos().get(0), e -> { });
             boolean desenhou = desenhar((JComponent) d.getContentPane());
@@ -311,8 +330,10 @@ public class FumacaInterface {
                 && Math.abs(((Number) altura.getValue()).doubleValue() - 210) < 0.01
                 && ((JRadioButton) campo(dp, "paisagem")).isSelected();   // 297 × 210 mm: A4 deitado, paisagem
             esq.setValue(150.0); dir.setValue(150.0);
-            new javax.swing.Timer(300, e -> { for (Window w : Window.getWindows()) if (w instanceof JDialog j && w != dp && w.isShowing()) j.dispose(); }).start();
+            javax.swing.Timer fecha = new javax.swing.Timer(300, e -> { for (Window w : Window.getWindows()) if (w instanceof JDialog j && w != dp && w.isShowing()) j.dispose(); });
+            fecha.start();
             boolean recusou = !(boolean) validar.invoke(dp);
+            fecha.stop();      // senão ele fecharia as janelas das próximas etapas
             dp.dispose();
             return aceitou && digitado && recusou;
         });
@@ -392,6 +413,71 @@ public class FumacaInterface {
                 System.out.println(String.join("\n---\n", sql, campos, umCampo, nenhum, params, vars, resumo));
                 synchronized (erros) { erros.add(new AssertionError("Ponte Jano 0.21")); }
             }
+            // 0.23: condições, fórmulas e dependências, em português
+            pedir.apply("definir_consulta", java.util.Map.of("sql", "select c.nome,\n  c.cidade,\n  c.dt_cad cadastro\nfrom clientes c where (c.ativo = 1 or c.nome = $P{NOME})"));
+            pedir.apply("adicionar_campo", java.util.Map.of("nome", "cadastro", "tipo", "data"));
+            int periodo = pedir.apply("adicionar_condicao", java.util.Map.of("campo", "data"));      // o único campo de data
+            int contem = pedir.apply("adicionar_condicao", java.util.Map.of("campo", "cidad", "tipo", "contém"));
+            int semCampo = pedir.apply("adicionar_condicao", java.util.Map.of("campo", "xyz")), dataContem = pedir.apply("adicionar_condicao", java.util.Map.of("campo", "cadastro", "tipo", "contém"));
+            String sql23 = ler.apply("mostrar_consulta", java.util.Map.of()), condicoes = ler.apply("explicar_condicoes", java.util.Map.of());
+            int formula = pedir.apply("criar_formula", java.util.Map.of("formula", "saudação = \"Sr. \" + {nome}")), repetida = pedir.apply("criar_formula", java.util.Map.of("formula", "SAUDACAO = 1"));
+            int semIgual = pedir.apply("criar_formula", java.util.Map.of("formula", "margem")), semEsse = pedir.apply("criar_formula", java.util.Map.of("formula", "X = {nada}"));
+            String explica = ler.apply("explicar_formulas", java.util.Map.of("nome", "Saudação")), deps = ler.apply("mostrar_dependencias", java.util.Map.of("nome", "nome"));
+            String semUso = ler.apply("listar_sem_uso", java.util.Map.of()), novas = ler.apply("mostrar_novidades", java.util.Map.of());
+            boolean ok23 = periodo == 200 && contem == 200 && semCampo == 409 && dataContem == 400 && formula == 200 && repetida == 400 && semIgual == 400 && semEsse == 400
+                && sql23.contains("c.dt_cad >= CAST($P{cadastro_INI} AS DATE) AND c.dt_cad < CAST($P{cadastro_FIM} AS DATE) + 1");
+            ok23 = ok23 && sql23.contains("c.cidade LIKE $P{cidade}") && sql23.contains("(c.ativo = 1 or c.nome = $P{NOME})")
+                && condicoes.contains("    QUALQUER UMA destas basta:\n        Opção 1: ativo é igual a 1") && condicoes.contains("**nenhuma linha vem**")
+                && explica.contains("\"Sr. \" + {nome}") && explica.contains("campo **nome**") && deps.contains("fórmula **saudacao**") && semUso.contains("saudacao") && novas.contains("JasperLivre " + jano.jasperlivre.App.VERSAO);
+            // com a janela da consulta aberta, ela se atualiza; com a de fórmulas, a mudança é recusada
+            int abre = pedir.apply("abrir_tela", java.util.Map.of("tela", "condições")), comJanela = -1, comFormulas = -1;
+            String visto = "";
+            for (int passo = 0; passo < 2; passo++) {
+                Dialog d = null;
+                for (int i = 0; i < 400 && d == null; i++) { Thread.sleep(50); for (Window w : Window.getWindows()) if (w instanceof Dialog x && x.isShowing() && x.isModal()) d = x; }
+                if (d == null) break;
+                if (passo == 0) {
+                    comJanela = pedir.apply("adicionar_condicao", java.util.Map.of("campo", "nome"));
+                    visto = String.valueOf(((JTextArea) campo(d, "sql")).getText());
+                } else comFormulas = pedir.apply("adicionar_condicao", java.util.Map.of("campo", "nome"));
+                SwingUtilities.invokeAndWait(d::dispose);
+                if (passo == 0) pedir.apply("abrir_tela", java.util.Map.of("tela", "fórmulas"));
+            }
+            ok23 = ok23 && abre == 200 && comJanela == 200 && visto.contains("c.nome = $P{nome}") && comFormulas == 400;
+            System.out.println((ok23 ? "  ✓ " : "  ✘ ") + "Ponte Jano 0.23: condições, fórmulas, dependências e janelas abertas");
+            if (!ok23) {
+                System.out.println(String.join("\n---\n", periodo + " " + contem + " " + semCampo + " " + dataContem + " " + formula + " " + repetida + " " + semIgual + " " + semEsse + " " + abre + " " + comJanela + " " + comFormulas, sql23, condicoes, explica, deps, semUso, visto));
+                synchronized (erros) { erros.add(new AssertionError("Ponte Jano 0.23")); }
+            }
+            pedir.apply("definir_consulta", java.util.Map.of("sql", "select nome,\n  cidade\nfrom clientes"));
+            // mudar uma fórmula, sem deixar que ela use a si mesma; e o banco dito na frase
+            pedir.apply("criar_formula", java.util.Map.of("formula", "tratamento = \"Sr. \" + {nome}"));
+            String mudou = ler.apply("mudar_formula", java.util.Map.of("formula", "tratamento = \"Dr. \" + {nome}")), explicou = ler.apply("explicar_formulas", java.util.Map.of("nome", "tratamento"));
+            int laco = pedir.apply("mudar_formula", java.util.Map.of("formula", "tratamento = {@tratamento} + \"!\"")), semFormula = pedir.apply("mudar_formula", java.util.Map.of("formula", "nenhuma = 1"));
+            java.util.prefs.Preferences prefs = java.util.prefs.Preferences.userNodeForPackage(jano.jasperlivre.App.class);
+            String bancoAntes = prefs.get("condicoes.banco.nome", null);
+            pedir.apply("definir_consulta", java.util.Map.of("sql", "select c.nome, c.cidade, c.dt_cad cadastro from clientes c"));
+            String oracle = ler.apply("adicionar_condicao", java.util.Map.of("campo", "cadastro", "banco", "Oracle")), sqlOracle = ler.apply("mostrar_consulta", java.util.Map.of());
+            if (bancoAntes == null) prefs.remove("condicoes.banco.nome"); else prefs.put("condicoes.banco.nome", bancoAntes);
+            boolean okMudar = mudou.contains("Sr.") && mudou.contains("Dr.") && explicou.contains("Dr.") && !explicou.contains("Sr.") && laco == 400 && semFormula == 400 && oracle.contains("**Oracle**") && sqlOracle.contains(">= TRUNC($P{") && sqlOracle.contains("}) + 1");
+            System.out.println((okMudar ? "  ✓ " : "  ✘ ") + "Ponte Jano 0.23: mudar fórmula e escolher o banco");
+            if (!okMudar) {
+                System.out.println(String.join("\n---\n", mudou, explicou, laco + " " + semFormula, oracle, sqlOracle));
+                synchronized (erros) { erros.add(new AssertionError("Ponte Jano 0.23: mudar fórmula e escolher o banco")); }
+            }
+            // tirar condições: o período inteiro, uma opção do OU, o que não existe e a última
+            pedir.apply("definir_consulta", java.util.Map.of("sql", "select c.nome, c.cidade, c.dt_cad cadastro from clientes c where c.dt_cad >= $P{cadastro_INI} AND c.dt_cad < CAST($P{cadastro_FIM} AS DATE) + 1 and (c.ativo = 1 or c.cidade = $P{cidade})"));
+            String tirou = ler.apply("remover_condicao", java.util.Map.of("campo", "cadastro")), sql1 = ler.apply("mostrar_consulta", java.util.Map.of());
+            int nada = pedir.apply("remover_condicao", java.util.Map.of("campo", "nome"));
+            String tirou2 = ler.apply("remover_condicao", java.util.Map.of("campo", "cidade")), tirou3 = ler.apply("remover_condicao", java.util.Map.of("campo", "ativo")), sql3 = ler.apply("mostrar_consulta", java.util.Map.of());
+            boolean okTirar = tirou.contains("cadastro_INI** e **cadastro_FIM**") && !sql1.contains("cadastro_INI") && sql1.contains("c.ativo = 1 or c.cidade = $P{cidade}") && nada == 409
+                && tirou2.contains("QUALQUER UMA") && tirou3.contains("sem condições") && !sql3.toLowerCase().contains("where");
+            System.out.println((okTirar ? "  ✓ " : "  ✘ ") + "Ponte Jano 0.23: tirar condições");
+            if (!okTirar) {
+                System.out.println(String.join("\n---\n", tirou, sql1, nada + "", tirou2, tirou3, sql3));
+                synchronized (erros) { erros.add(new AssertionError("Ponte Jano 0.23: tirar condições")); }
+            }
+            pedir.apply("definir_consulta", java.util.Map.of("sql", "select nome,\n  cidade\nfrom clientes"));
             // ações da 0.19: grupos, totais, numeração, título, parâmetro e conferência; o resultado tem de compilar (etapa 3)
             int[] r19 = {
                 pedir.apply("adicionar_campo", java.util.Map.of("nome", "valor_total", "tipo", "decimal")),
