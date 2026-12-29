@@ -641,6 +641,8 @@ public final class Ponte {
     }
 
     static Resposta executarPedido(Map<String, Object> pedido) {
+        // quem acabou de abrir o editor (o Aprendiz faz isso) já manda o pedido: espera a janela ficar pronta
+        for (int i = 0; i < 100 && executor == null; i++) try { Thread.sleep(100); } catch (InterruptedException x) { Thread.currentThread().interrupt(); break; }
         Executor e = executor;
         if (e == null) return Resposta.erro(500, "falha_execucao", "O JasperLivre ainda está abrindo. Peça de novo em instantes.", null, null);
         Object p = pedido.get("parametros");

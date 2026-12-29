@@ -66,15 +66,20 @@ public final class FormulaSimples {
     private final boolean filtro;
     private final List<Simbolo> simbolos = new ArrayList<>();
     private int p;
+    /** Traduz como antes da 1.0.0, para reconhecer as fórmulas gravadas por versões anteriores. */
+    private boolean antiga;
 
     private FormulaSimples(Element conjunto, boolean filtro) { this.conjunto = conjunto; this.filtro = filtro; }
 
     // ------------------------------------------------------------------ para quem usa
 
     /** Traduz. conjunto: a raiz do relatório ou um subDataset; filtro: a fórmula decide quais linhas entram. */
-    public static Traducao traduzir(String texto, Element conjunto, boolean filtro) throws Erro {
+    public static Traducao traduzir(String texto, Element conjunto, boolean filtro) throws Erro { return traduzir(texto, conjunto, filtro, false); }
+
+    private static Traducao traduzir(String texto, Element conjunto, boolean filtro, boolean antiga) throws Erro {
         if (texto == null || texto.isBlank()) throw new Erro("A fórmula está vazia.", 0);
         FormulaSimples f = new FormulaSimples(conjunto, filtro);
+        f.antiga = antiga;
         f.ler(texto);
         No n = f.expressao();
         Simbolo s = f.ver();
@@ -102,8 +107,10 @@ public final class FormulaSimples {
     public static String emPortugues(String expressao, Element conjunto, boolean filtro) {
         String[] partes = separar(expressao);
         if (partes == null) return null;
-        try { return semEspacos(traduzir(partes[0], conjunto, filtro).java).equals(semEspacos(partes[1])) ? partes[0] : null; }
-        catch (Erro e) { return null; }
+        for (boolean antiga : new boolean[]{false, true})
+            try { if (semEspacos(traduzir(partes[0], conjunto, filtro, antiga).java).equals(semEspacos(partes[1]))) return partes[0]; }
+            catch (Erro e) { return null; }
+        return null;
     }
 
     private static String semEspacos(String s) { return s.replaceAll("\\s+", " ").trim(); }
@@ -523,7 +530,7 @@ public final class FormulaSimples {
         {"Texto", "substituir(texto; antigo; novo)", "substituir(|; \".\"; \"\")", "Troca um trecho por outro em todo o texto."},
         {"Texto", "texto(valor; formato)", "texto(|; \"#,##0.00\")", "Número ou data como texto. O formato é opcional."},
         {"Texto", "digitos(texto)", "digitos(|)", "Só os números do texto, sem pontos nem traços."},
-        {"Números", "numero(texto)", "numero(|)", "Transforma um texto como 1234,56 em número. Texto que não é número fica vazio."},
+        {"Números", "numero(texto)", "numero(|)", "Transforma um texto como 1234,56 ou 1.234,56 em número. Texto que não é número fica vazio."},
         {"Números", "arredondar(número; casas)", "arredondar(|; 2)", "Arredonda para o número de casas."},
         {"Números", "absoluto(número)", "absoluto(|)", "O valor sem o sinal."},
         {"Números", "porcentagem(parte; total)", "porcentagem(|; )", "Quanto a parte representa do total, de 0 a 100."},
@@ -573,6 +580,11 @@ public final class FormulaSimples {
                 if (v.tipo == Tipo.NUMERO) return v;
                 if (v.tipo != Tipo.TEXTO) throw new Erro("numero(…) transforma texto em número, e isto é " + v.tipo.nome + ".", v.pos);
                 List<String> c = new ArrayList<>(v.existe());
+                // 1234,56 ou 1234.56; com vírgula, os pontos são de milhar: 1.234,56
+                if (!antiga) {
+                    c.add(v.java + ".trim().matches(\"-?(\\\\d+([.,]\\\\d+)?|\\\\d{1,3}(\\\\.\\\\d{3})+,\\\\d+)\")");
+                    return numero(s, "new BigDecimal(" + v.java + ".trim().replaceAll(\"\\\\.(?=.*,)\", \"\").replace(\",\", \".\"))", c, false);
+                }
                 c.add(v.java + ".trim().matches(\"-?\\\\d+([.,]\\\\d+)?\")");
                 return numero(s, "new BigDecimal(" + v.java + ".trim().replace(\",\", \".\"))", c, false);
             }
@@ -602,6 +614,8 @@ public final class FormulaSimples {
                 return numero(s, "new BigDecimal(Math.round((" + meiaNoite(a.get(1)) + ".getTime() - " + meiaNoite(a.get(0)) + ".getTime()) / 86400000.0))", c, true);
             }
             case "somar_dias": args(s, a, 2, Tipo.DATA, Tipo.NUMERO);
+                // dias do calendário, e não 24 horas: na virada do horário de verão, sairia o dia anterior
+                if (!antiga) return new No("java.sql.Timestamp.valueOf(new java.sql.Timestamp(" + a.get(0).java + ".getTime()).toLocalDateTime().plusDays(" + valor(a.get(1)) + ".longValue()))", Tipo.DATA, a.get(0).existe(), false, null, false, s.pos);
                 return new No("new java.util.Date(" + a.get(0).java + ".getTime() + " + valor(a.get(1)) + ".longValue() * 86400000L)", Tipo.DATA, a.get(0).existe(), false, null, false, s.pos);
             case "cnpj": args(s, a, 1, Tipo.TEXTO); return mascara(s, a, "(\\\\d{2})(\\\\d{3})(\\\\d{3})(\\\\d{4})(\\\\d{2})", "$1.$2.$3/$4-$5");
             case "cpf": args(s, a, 1, Tipo.TEXTO); return mascara(s, a, "(\\\\d{3})(\\\\d{3})(\\\\d{3})(\\\\d{2})", "$1.$2.$3-$4");

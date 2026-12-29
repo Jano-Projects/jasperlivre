@@ -980,7 +980,7 @@ public class Janela extends JFrame {
             xmlSujo = false;
             return true;
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(this, "O XML tem um erro e não pôde ser aplicado:\n\n" + e.getMessage(),
+            JOptionPane.showMessageDialog(this, "O XML tem um erro e não pôde ser aplicado:\n\n" + explicar(e).replace("O arquivo tem um erro de XML n", "N"),
                 "XML inválido", JOptionPane.ERROR_MESSAGE);
             return false;
         }
@@ -1154,7 +1154,7 @@ public class Janela extends JFrame {
                     if (Files.exists(jrxml)) { if (!fila.contains(jrxml.toAbsolutePath())) fila.add(jrxml.toAbsolutePath()); }
                     else naoEncontrados.add(jrxml.getFileName().toString());
                 }
-            } catch (Exception e) { log("Não foi possível ler " + fila.get(i).getFileName() + ": " + e.getMessage()); }
+            } catch (Exception e) { log("Não foi possível ler " + fila.get(i).getFileName() + ": " + explicar(e)); }
         }
         log("Compilar tudo: " + fila.size() + " relatório(s) com JasperReports " + v.nome + ".");
         for (String n : naoEncontrados) log("  ! sub-relatório sem .jrxml na pasta: " + n);
@@ -1636,9 +1636,23 @@ public class Janela extends JFrame {
     }
 
     void erro(String titulo, Exception e) {
-        log(titulo + ": " + e.getMessage());
+        String s = explicar(e);
+        log(titulo + ": " + s);
         Registro.erro(titulo, e);
-        JOptionPane.showMessageDialog(this, e.getMessage(), titulo, JOptionPane.ERROR_MESSAGE);
+        JOptionPane.showMessageDialog(this, s, titulo, JOptionPane.ERROR_MESSAGE);
+    }
+
+    /** O erro em português: os do sistema de arquivos só trazem o caminho, e os do leitor de XML vêm em inglês. */
+    static String explicar(Throwable e) {
+        String m = e.getMessage() == null || e.getMessage().isBlank() ? "Erro inesperado (" + e.getClass().getSimpleName() + "). Veja Ajuda → Registro de erros." : e.getMessage();
+        if (e instanceof java.nio.file.NoSuchFileException) return "O arquivo (ou a pasta dele) não existe mais:\n" + m;
+        if (e instanceof java.nio.file.AccessDeniedException) return "Sem permissão para usar este arquivo. Ele pode ser só de leitura ou estar aberto em outro programa:\n" + m;
+        if (e instanceof org.xml.sax.SAXParseException) {
+            org.xml.sax.SAXParseException x = (org.xml.sax.SAXParseException) e;
+            return (x.getLineNumber() <= 1 ? "O arquivo não é um relatório .jrxml (não é um XML)." : "O arquivo tem um erro de XML na linha " + x.getLineNumber() + ", coluna " + x.getColumnNumber() + ".") + "\n\nDetalhe: " + m;
+        }
+        if (e instanceof java.io.IOException && m.toLowerCase().matches("(?s).*(no space left|espaço insuficiente|not enough space).*")) return "O disco está cheio: libere espaço e tente de novo. O arquivo que já existia continua inteiro.\n\nDetalhe: " + m;
+        return m;
     }
 
     /** Abre o erros.log (para anexar a um relato de problema) ou diz onde ele ficaria. */

@@ -56,7 +56,7 @@ public final class Compilador {
         if (so.contains("win") && System.getenv("APPDATA") != null) return Paths.get(System.getenv("APPDATA"), "JasperLivre");
         if (so.contains("mac")) return Paths.get(System.getProperty("user.home"), "Library", "Application Support", "JasperLivre");
         String xdg = System.getenv("XDG_CONFIG_HOME");
-        return (xdg != null ? Paths.get(xdg) : Paths.get(System.getProperty("user.home"), ".config")).resolve("jasperlivre");
+        return (xdg != null && !xdg.isEmpty() ? Paths.get(xdg) : Paths.get(System.getProperty("user.home"), ".config")).resolve("jasperlivre");
     }
 
     /**

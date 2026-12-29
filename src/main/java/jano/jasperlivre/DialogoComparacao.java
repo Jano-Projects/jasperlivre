@@ -158,7 +158,7 @@ public class DialogoComparacao extends JDialog {
             Files.writeString(fc.getSelectedFile().toPath(), Comparacao.html(mudancas, nomeAntes, nomeDepois), StandardCharsets.UTF_8);
             if (Desktop.isDesktopSupported()) try { Desktop.getDesktop().browse(fc.getSelectedFile().toURI()); } catch (Exception ignorado) { }
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(this, "Não foi possível salvar: " + e.getMessage());
+            JOptionPane.showMessageDialog(this, "Não foi possível salvar: " + Janela.explicar(e));
         }
     }
 

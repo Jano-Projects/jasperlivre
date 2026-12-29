@@ -175,7 +175,7 @@ public final class DialogoNovo extends JDialog {
         Object v = modelos.getSelectedValue();
         if (v instanceof Path) {
             try { resultado = Files.readString((Path) v, StandardCharsets.UTF_8); dispose(); }
-            catch (Exception e) { JOptionPane.showMessageDialog(this, "Não foi possível ler o modelo: " + e.getMessage()); }
+            catch (Exception e) { JOptionPane.showMessageDialog(this, "Não foi possível ler o modelo: " + Janela.explicar(e)); }
             return;
         }
         Modelos.Opcoes o = new Modelos.Opcoes();

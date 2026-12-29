@@ -355,7 +355,12 @@ public final class Avaliador {
         if (o instanceof String) return deTexto((String) o, nome, a);
         if (o instanceof Boolean && nome.equals("booleanValue") && n == 0) return o;
         if (o instanceof Number) return deNumero((Number) o, nome, a);
+        if (o instanceof java.time.LocalDateTime && nome.equals("plusDays") && n == 1) {
+            if (a[0] == null) throw new Nulo();
+            return ((java.time.LocalDateTime) o).plusDays(((Number) a[0]).longValue());
+        }
         if (o instanceof Date) {
+            if (o instanceof java.sql.Timestamp && nome.equals("toLocalDateTime") && n == 0) return ((java.sql.Timestamp) o).toLocalDateTime();
             if (nome.equals("getTime") && n == 0) return ((Date) o).getTime();
             if (n == 1 && a[0] == null && nome.matches("before|after")) throw new Nulo();
             if (n == 1 && a[0] instanceof Date) {
@@ -462,6 +467,7 @@ public final class Avaliador {
                 if (a[0] instanceof String) return new BigDecimal((String) a[0]);
                 return a[0] instanceof Double || a[0] instanceof Float ? new BigDecimal(((Number) a[0]).doubleValue()) : decimal(a[0]);
             } break;
+            case "java.sql.Timestamp": if (n == 1 && a[0] instanceof Long) return new java.sql.Timestamp((Long) a[0]); break;
             case "Integer": if (n == 1) return a[0] instanceof String ? (Object) Integer.valueOf((String) a[0]) : (Object) inteiro(a[0]); break;
             case "Long": if (n == 1) return new BigDecimal(emTexto(a[0])).longValueExact(); break;
             case "Double": if (n == 1) return Double.valueOf(emTexto(a[0])); break;
@@ -529,6 +535,7 @@ public final class Avaliador {
                 if (n == 1 && p == null) throw new Nulo();
                 break;
             case "Math.round": if (n == 1 && p == null) throw new Nulo(); if (n == 1 && p instanceof Number) return Math.round(((Number) p).doubleValue()); break;
+            case "java.sql.Timestamp.valueOf": if (n == 1 && p instanceof java.time.LocalDateTime) return java.sql.Timestamp.valueOf((java.time.LocalDateTime) p); break;
             case "BigDecimal.valueOf": if (n == 1 && p == null) throw new Nulo(); if (n == 1 && p instanceof Number) return decimal(p); break;
             case "Integer.toString": case "Objects.toString": if (n == 1) return emTexto(p); break;
             case "TRIM": if (n == 1) return p == null ? null : emTexto(p).trim(); break;
