@@ -279,7 +279,10 @@ public class TestesModelo {
             .anyMatch(p -> p.nivel == jano.jasperlivre.Conferencia.Nivel.ERRO && p.mensagem.contains("multiply")));
         conferir("imprimir quando precisa ser verdadeiro/falso", uma.apply("$F{NUMERO}", "java.lang.Boolean").erros() == 1);
         conferir("texto comparado com == é aviso", uma.apply("$F{CLIENTE} == \"ACME\"", "java.lang.Boolean").avisos() == 1);
-        conferir("método em campo que pode ser nulo é aviso", uma.apply("$F{CLIENTE}.trim()", null).avisos() == 1);
+        conferir("método em campo que pode ser nulo é só dica: o JasperReports não para por isso",
+            uma.apply("$F{CLIENTE}.trim()", null).avisos() == 0 && uma.apply("$F{CLIENTE}.trim()", null).problemas.size() == 1);
+        conferir("DecimalFormat com campo que pode ser nulo é aviso: esse para a impressão",
+            uma.apply("new java.text.DecimalFormat(\"0.00\").format($F{VALOR})", null).avisos() == 1);
         conferir("com verificação de nulo, sem aviso", uma.apply("$F{CLIENTE} == null ? \"\" : $F{CLIENTE}.trim()", null).problemas.isEmpty());
         conferir("tipo do resultado", uma.apply("$F{VALOR}.add(java.math.BigDecimal.ONE)", null).tipos.get(0).equals("java.math.BigDecimal"));
         conferir("método que declara exceção não é erro, como no JasperReports",

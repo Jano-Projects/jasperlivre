@@ -369,6 +369,8 @@ public final class Avaliador {
             }
         }
         if (o instanceof java.text.Format && nome.equals("format") && n == 1) {
+            // DecimalFormat com valor vazio não dá vazio: derruba a impressão, e a prévia não pode dizer que sai em branco
+            if (a[0] == null && o instanceof java.text.NumberFormat) throw new NaoSabe("formatar um valor vazio para a impressão");
             if (a[0] == null) throw new Nulo();
             return ((java.text.Format) o).format(a[0]);
         }

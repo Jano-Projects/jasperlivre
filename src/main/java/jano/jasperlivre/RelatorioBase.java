@@ -121,7 +121,7 @@ public abstract class RelatorioBase {
     private static boolean usaQuebraDoWindows(java.nio.file.Path p) throws java.io.IOException {
         try (java.io.InputStream in = java.nio.file.Files.newInputStream(p)) {
             byte[] b = in.readNBytes(64 * 1024);
-            for (int i = 0; i < b.length; i++) if (b[i] == '\n') return i > 0 && b[i - 1] == '\r';
+            for (int i = 0; i < b.length; i++) if (b[i] == '\n') return i > 0 && (b[i - 1] == '\r' || i > 1 && b[i - 1] == 0 && b[i - 2] == '\r');   // em UTF-16 há um zero entre os dois
             return false;
         }
     }

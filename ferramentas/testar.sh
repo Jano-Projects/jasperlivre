@@ -101,6 +101,7 @@ paralelo "formulas|$T1" sem_tela -cp "$CP" TestesFormulas $(ls -d build/conteudo
 paralelo "consulta|$T1" sem_tela -cp "$CP" TestesConsulta
 paralelo "condicoes|$T1" sem_tela -cp "$CP" TestesCondicoes
 paralelo "dependencias|$T1" sem_tela -cp "$CP" TestesDependencias
+[ "$TEM_TELA" = 0 ] || paralelo "regressao|$T1" com_tela -cp "$CP" jano.jasperlivre.TestesRegressao
 interface_na_fila
 T2="2b. Baterias (sorteios com semente fixa)"
 paralelo "bateria-consulta|$T2" bateria Consulta testes/dados/consultas.sql

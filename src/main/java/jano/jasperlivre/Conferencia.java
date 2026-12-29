@@ -663,10 +663,28 @@ public final class Conferencia {
                 for (ExpressionTree lado : List.of(b.getLeftOperand(), b.getRightOperand())) {
                     Ref ref = ref(lado);
                     if (ref != null && ref.podeSerNulo && ref.tipo.matches("java.lang.(Integer|Long|Double|Float|Short|Boolean)") && !verificaNulo(indice(b), ref))
-                        avisar(b, "AVISO", "Conta com $" + ref.t + "{" + ref.nome + "}: se ele vier nulo, a impressão para com NullPointerException. "
-                            + "Proteja com ($" + ref.t + "{" + ref.nome + "} == null ? 0 : $" + ref.t + "{" + ref.nome + "}).");
+                        avisar(b, "DICA", "Conta com $" + ref.t + "{" + ref.nome + "}: se ele vier vazio, a conta inteira fica vazia e " + SAI_VAZIO
+                            + "Para contar como zero: ($" + ref.t + "{" + ref.nome + "} == null ? 0 : $" + ref.t + "{" + ref.nome + "}).");
                 }
             return super.visitBinary(b, x);
+        }
+
+        /** O JasperReports engole o NullPointerException: a impressão continua, com a expressão valendo nulo. */
+        private static final String SAI_VAZIO = "sai \"null\" no papel (ou em branco, com \"Em branco quando nulo\" marcado). ";
+
+        private String traduzida(Tree t) { int i = indice(t); return i < 0 ? "" : traduzidas.get(i).replaceAll("\\s+", ""); }
+
+        /** Integer.parseInt("") ou new BigDecimal("abc"): diferente do valor vazio, isto derruba o relatório. */
+        private void textoComoNumero(Tree t, Ref ref) {
+            if (!ref.tipo.equals("java.lang.String") || !ref.podeSerNulo || traduzida(t).matches(".*" + Pattern.quote(ref.id) + "\\.(matches|isEmpty|isBlank|trim\\(\\)\\.(isEmpty|matches))\\(.*")) return;
+            avisar(t, "AVISO", "Se $" + ref.t + "{" + ref.nome + "} vier com um texto que não é número (ou sem nada escrito), a impressão para com erro. "
+                + "Confira antes: $" + ref.t + "{" + ref.nome + "} != null && $" + ref.t + "{" + ref.nome + "}.matches(\"-?\\\\d+\") ? … : null.");
+        }
+
+        @Override public Void visitNewClass(NewClassTree n, Void x) {
+            if (n.getArguments().size() == 1 && nomeTipo(tipo(n)).matches("java\\.math\\.Big(Decimal|Integer)|java\\.lang\\.(Integer|Long|Double)") && ref(n.getArguments().get(0)) != null)
+                textoComoNumero(n, ref(n.getArguments().get(0)));
+            return super.visitNewClass(n, x);
         }
 
         @Override public Void visitMethodInvocation(MethodInvocationTree mi, Void x) {
@@ -677,11 +695,23 @@ public final class Conferencia {
                 if (metodo.equals("divide") && tr.equals("java.math.BigDecimal") && mi.getArguments().size() == 1)
                     avisar(mi, "AVISO", "BigDecimal.divide(x) sem casas e arredondamento para a impressão com erro quando a divisão não é exata "
                         + "(ex.: 10 / 3). Use .divide(x, 2, RoundingMode.HALF_UP).");
+                List<? extends ExpressionTree> args = mi.getArguments();
+                Ref arg = args.isEmpty() ? null : ref(args.get(0));
+                if (metodo.equals("format") && args.size() == 1 && tr.matches("java\\.text\\.(Decimal|Number)Format") && arg != null && arg.podeSerNulo && !verificaNulo(indice(mi), arg))
+                    avisar(mi, "AVISO", "Se $" + arg.t + "{" + arg.nome + "} vier vazio, a impressão para com erro: o DecimalFormat não aceita valor vazio. "
+                        + "Prefira o formato nas Propriedades do campo, ou proteja: ($" + arg.t + "{" + arg.nome + "} == null ? \"\" : …).");
+                if (arg != null && ms.getExpression().toString().matches("(java\\.lang\\.)?(Integer|Long|Double|Short|Float)") && metodo.matches("parse\\w+|valueOf")) textoComoNumero(mi, arg);
+                if (metodo.equals("substring") && ref(ms.getExpression()) != null && args.stream().anyMatch(a -> a.toString().matches("[1-9]\\d*"))) {
+                    Ref s = ref(ms.getExpression());
+                    if (!traduzida(mi).contains(s.id + ".length()") && !traduzida(mi).contains(s.id + ".matches("))
+                        avisar(mi, "DICA", "Se o texto de $" + s.t + "{" + s.nome + "} for mais curto que o trecho pedido, a impressão para com erro. "
+                            + "Se isso puder acontecer, confira o tamanho antes: $" + s.t + "{" + s.nome + "}.length() >= " + args.get(args.size() - 1) + " ? … : $" + s.t + "{" + s.nome + "}.");
+                }
                 Ref ref = ref(ms.getExpression());
                 if (ref != null && ref.podeSerNulo && !metodo.equals("equals") && !verificaNulo(indice(mi), ref)) {
                     String vazio = ref.tipo.equals("java.lang.String") ? "\"\"" : ref.tipo.equals("java.math.BigDecimal") ? "BigDecimal.ZERO" : "null";
-                    avisar(mi, "AVISO", "$" + ref.t + "{" + ref.nome + "}." + metodo + "(…): se o valor vier nulo, a impressão para com "
-                        + "NullPointerException. Proteja: ($" + ref.t + "{" + ref.nome + "} == null ? " + vazio + " : $" + ref.t + "{" + ref.nome + "}." + metodo + "(…)).");
+                    avisar(mi, "DICA", "$" + ref.t + "{" + ref.nome + "}." + metodo + "(…): se o valor vier vazio, a expressão inteira fica vazia e " + SAI_VAZIO
+                        + "Para evitar: ($" + ref.t + "{" + ref.nome + "} == null ? " + vazio + " : $" + ref.t + "{" + ref.nome + "}." + metodo + "(…)).");
                 }
             }
             return super.visitMethodInvocation(mi, x);

@@ -1,6 +1,6 @@
 # JasperLivre
 
-Versão 0.23.1 — editor livre de relatórios JasperReports (.jrxml → .jasper).
+Versão 1.0.0 — editor livre de relatórios JasperReports (.jrxml → .jasper).
 
 > Este guia é a mesma ajuda que o JasperLivre mostra na tecla **F1**, convertida para o GitHub.
 > Gerado por `ferramentas/gerar_guia.py` a partir de `src/main/resources/jano/jasperlivre/ajuda.html`:
@@ -223,6 +223,7 @@ Clique numa condição para ver o trecho dela marcado no SQL, embaixo.
 - **+ E também**: mais uma exigência. **+ Ou então**: uma alternativa. As duas entram ao lado do que está selecionado; sem seleção, valem para a consulta inteira.
 - Escolha a coluna, a comparação e com o que comparar: um **parâmetro**, que o usuário preenche, um valor fixo ou outra coluna. Se o parâmetro não existir, ele é criado junto.
 - **Está no período (duas datas)**: cria a data inicial e a final e inclui o último dia inteiro, até 23:59. A hora que o sistema enviar junto da data é descartada. Escolha o **Banco**: a escrita muda no Oracle, no MySQL e no SQL Server.
+- **O sistema envia a data como texto (31/12/2026)**: marque se o relatório falha no sistema ao informar a data. O parâmetro é criado como *Texto* e a consulta o converte em data, com a escrita do seu banco. Para mudar um parâmetro que já existe, troque antes o tipo dele no painel Dados.
 - **Trocar todas / qualquer uma** muda o tipo do grupo. **Desfazer** volta a última mudança feita na janela.
 - O que não couber nas listas se escreve em SQL e aparece com a marca *em SQL*.
 
@@ -287,8 +288,8 @@ O que for definido no próprio elemento tem prioridade sobre o estilo. O botão 
 |  |  |
 |---|---|
 | **✘ Erro** | A compilação vai falhar. Ex.: `$F{VALOR} * 2` com BigDecimal (use `$F{VALOR}.multiply(new BigDecimal(2))`); "imprimir quando" que não é uma condição; código de barras com número (use `String.valueOf(...)`); campo que não existe. |
-| **⚠ Atenção** | Compila, mas pode sair errado ou parar na impressão. Ex.: texto comparado com `==` (use `"S".equals($F{X})`); `$F{X}.trim()` com campo que pode vir nulo; formato de número num texto; total no título sem "avaliar no fim". |
-| **• Dica** | Melhorias, como evitar a palavra "null" num texto montado com `+`. |
+| **⚠ Atenção** | Compila, mas pode sair errado ou parar na impressão. Ex.: texto comparado com `==` (use `"S".equals($F{X})`); `new DecimalFormat("0.00").format($F{X})` com campo que pode vir vazio (o relatório inteiro para); `Integer.parseInt($F{X})` com um texto que não é número; formato de número num texto; total no título sem "avaliar no fim". |
+| **• Dica** | Melhorias, como evitar a palavra "null" num texto montado com `+` ou em `$F{X}.trim()` e `$F{QTD} * 2` com o campo vazio. |
 
 A conferência também aplica as **regras de layout e de consulta** que o JasperReports aplica ao compilar, para o erro aparecer antes: elemento que passa do fim da seção, da largura da moldura ou do item da lista; largura negativa; seções que não cabem na página; `$P{...}` na consulta sem parâmetro declarado. E avisa o que compila mas sai feio: elemento fora do papel, texto fixo que não cabe na caixa, textos um por cima do outro e fontes que só saem iguais no PDF se estiverem instaladas (as DejaVu sempre funcionam).
 
@@ -404,6 +405,7 @@ O botão **Perguntar ao Aprendiz**, no canto direito da barra (e no menu *Ajuda*
 | **onde o campo VALOR é usado?** | Mostra do que o campo (ou parâmetro, fórmula ou tabela) depende e quem o usa. *Quais campos não são usados?* lista o que sobra. |
 | **filtra por período pelo campo DATA** | Acrescenta a condição à consulta e cria a data inicial e a final (pede confirmação). Também: *filtra pelo campo CIDADE*, *filtra cliente que contém* e *filtra a partir de DATA*. |
 | **filtra por período pelo campo DATA no Oracle** | O mesmo, escrito para o seu banco. O JasperLivre lembra da escolha. |
+| **filtra por período pelo campo DATA com datas como texto** | Para o sistema que envia a data como texto: o parâmetro é criado como Texto e a consulta faz a conversão. |
 | **muda a fórmula: DOBRO = {VALOR} * 3** | Troca a conta de uma fórmula que já existe e mostra como era (pede confirmação). |
 | **tira a condição do campo DATA** | Tira da consulta as condições que usam o campo ou o parâmetro (pede confirmação) e diz qual parâmetro ficou sem uso. |
 | **cria a fórmula: DOBRO = {VALOR} * 2** | Cria a fórmula em português, depois de conferir. Se um campo não existir, sugere o nome certo. |
@@ -523,7 +525,11 @@ Uma expressão usa um campo ou parâmetro que não existe. Crie-o no painel Dado
 
 ### "Long cannot be cast to Date" ou "Erro ao converter o parâmetro"
 
-O relatório funciona na prévia, mas falha no sistema: ele envia a data como **texto** e não consegue convertê-la para o tipo do parâmetro. Deixe o parâmetro com o tipo **Texto**, sem valor padrão, e converta na consulta. No Oracle: `COLUNA >= TO_DATE($P{DATA_INI}, 'DD/MM/YYYY')` e, para incluir o último dia inteiro, `COLUNA < TO_DATE($P{DATA_FIM}, 'DD/MM/YYYY') + 1`. Alguns sistemas também leem a expressão do **valor padrão** como se fosse um texto digitado; se o erro mostrar a expressão, tire o valor padrão desse parâmetro.
+O relatório funciona na prévia, mas falha no sistema: ele envia a data como **texto** e não consegue convertê-la para o tipo do parâmetro. O caminho mais curto: em [Condições da consulta](#condições-da-consulta-quais-linhas-vêm), crie a condição do período com **O sistema envia a data como texto** marcado. Se preferir escrever, deixe o parâmetro com o tipo **Texto**, sem valor padrão, e converta na consulta. No Oracle: `COLUNA >= TO_DATE($P{DATA_INI}, 'DD/MM/YYYY')` e, para incluir o último dia inteiro, `COLUNA < TO_DATE($P{DATA_FIM}, 'DD/MM/YYYY') + 1`. Alguns sistemas também leem a expressão do **valor padrão** como se fosse um texto digitado; se o erro mostrar a expressão, tire o valor padrão desse parâmetro.
+
+### "O arquivo mudou no disco"
+
+Outro programa (ou outra janela do JasperLivre) gravou o mesmo `.jrxml` depois que você o abriu. Para não perder o que foi feito lá, salve com outro nome e use *Comparar com…*; substitua só se tiver certeza.
 
 ### O sistema não abre o .jasper novo
 

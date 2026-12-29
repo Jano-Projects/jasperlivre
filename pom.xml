@@ -6,7 +6,7 @@
 
     <groupId>jano</groupId>
     <artifactId>jasperlivre</artifactId>
-    <version>0.23.1</version>
+    <version>1.0.0</version>
     <name>JasperLivre</name>
     <description>Editor livre de relatórios JasperReports (.jrxml → .jasper)</description>
     <licenses><license><name>MIT</name></license></licenses>

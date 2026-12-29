@@ -17,6 +17,36 @@ public class BateriaConferencia {
     static final String EXTENSAO =
             "(?s).*(Unknown entity http|mondrian\\.).*";
 
+    /** Expressões com o campo vazio ou estranho: a conferência diz que a impressão para só quando ela para mesmo. */
+    static final String[] ARMADILHAS = {
+        "$F{N}.toString()", "$F{N}.negate()", "$F{T}.trim()", "$F{I} * 2", "$F{I} > 1 ? \"a\" : \"b\"",
+        "new java.text.SimpleDateFormat(\"dd/MM\").format($F{D})", "new java.math.BigDecimal(\"2\").add($F{N})",
+        "new java.text.DecimalFormat(\"0.00\").format($F{N})", "java.text.NumberFormat.getInstance().format($F{N})",
+        "Integer.parseInt($F{X})", "Long.valueOf($F{X})", "new java.math.BigDecimal($F{X})", "$F{X}.substring(0, 5)",
+        "$F{N} == null ? \"\" : new java.text.DecimalFormat(\"0.00\").format($F{N})",
+        "$F{X}.length() >= 5 ? $F{X}.substring(0, 5) : $F{X}",
+        "$F{X} != null && $F{X}.matches(\"-?\\\\d+\") ? Integer.valueOf($F{X}) : null",
+    };
+
+    static int armadilhas(List<Path> cp) throws Exception {
+        int ruins = 0;
+        for (String e : ARMADILHAS) {
+            String x = "<jasperReport xmlns=\"http://jasperreports.sourceforge.net/jasperreports\" name=\"a\" pageWidth=\"500\" pageHeight=\"500\" columnWidth=\"460\""
+                + " leftMargin=\"20\" rightMargin=\"20\" topMargin=\"20\" bottomMargin=\"20\">"
+                + "<field name=\"N\" class=\"java.math.BigDecimal\"/><field name=\"D\" class=\"java.util.Date\"/><field name=\"I\" class=\"java.lang.Integer\"/>"
+                + "<field name=\"T\" class=\"java.lang.String\"/><field name=\"X\" class=\"java.lang.String\"/><detail><band height=\"20\"><textField>"
+                + "<reportElement x=\"0\" y=\"0\" width=\"200\" height=\"20\"/><textFieldExpression><![CDATA[" + e + "]]></textFieldExpression></textField></band></detail></jasperReport>";
+            var r = net.sf.jasperreports.engine.JasperCompileManager.compileReport(new java.io.ByteArrayInputStream(x.getBytes("UTF-8")));
+            boolean para = false;
+            try {
+                net.sf.jasperreports.engine.JasperFillManager.fillReport(r, new HashMap<>(), new net.sf.jasperreports.engine.data.JRMapCollectionDataSource(List.of(Map.of("X", "abc"))));
+            } catch (net.sf.jasperreports.engine.JRException | RuntimeException estourou) { para = true; }
+            boolean avisa = Conferencia.conferir(new Relatorio(x), cp).problemas.stream().anyMatch(p -> p.mensagem.contains("a impressão para"));
+            if (para != avisa) { ruins++; System.out.println("ARMADILHA " + e + ": a impressão " + (para ? "para" : "segue") + ", a conferência " + (avisa ? "avisa" : "não avisa")); }
+        }
+        return ruins;
+    }
+
     public static void main(String[] a) throws Exception {
         List<Path> cp;
         try (var s = Files.list(Path.of(a[0]))) {
@@ -89,6 +119,6 @@ public class BateriaConferencia {
                         + perd
                         + " com extensões à parte "
                         + fora);
-        System.exit(falso + perd > 0 || ok == 0 ? 1 : 0);
+        System.exit(armadilhas(cp) + falso + perd > 0 || ok == 0 ? 1 : 0);
     }
 }

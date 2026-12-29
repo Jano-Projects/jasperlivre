@@ -41,6 +41,19 @@ bash ferramentas/testar.sh
 | 5b. Erros de layout | O JasperReports recusa os relatórios de `build/testes/com-erros/` com os mesmos erros que a conferência aponta (seção, moldura, item da lista, célula da tabela e da tabela cruzada, parâmetro da consulta) |
 | 6. Prévia real | Gera PDF e páginas (`--prever`) com cada versão: dados de exemplo, CSV (`testes/dados/pedidos.csv`), código de barras, QR Code, grupos, subDataset, lista, tabela, gráficos, tabela cruzada, sub-relatório compilado na hora, os modelos do assistente e uma fonte com extensão (se a Liberation Sans estiver instalada) |
 | 7. Ida e volta | `testes/IdaEVolta.java` com os relatórios do projeto e com os **exemplos do próprio JasperReports** (`demo/samples`, ~140 do formato 6 e ~136 do formato 7, tags em `empacotar/exemplos-jasperreports.txt`): abre no editor, desenha a folha, grava sem mexer e confere que o XML tem o mesmo conteúdo, que gravar de novo dá o mesmo texto, que a comparação de versões não vê diferença e que editar tudo e desfazer volta ao gravado. Com cada versão do JasperReports: ele lê o original e o gravado e chega ao mesmo relatório, e o gravado compila sempre que o original compila. Os relatórios do formato 7 são traduzidos para o formato 6 ao abrir e de volta ao gravar (`Formato7`): a ida e volta tem de dar o mesmo XML, mover todos os elementos tem de chegar ao formato 7, e o JasperReports 6 tem de aceitar a tradução. Os exemplos são LGPL e não entram no repositório: ficam só em `build/exemplos-jr/` |
+| 1b, 2b e 8. Baterias | `testes/baterias/`: comparam o editor com o JasperReports em milhares de casos sorteados com semente fixa, então uma falha sempre se repete |
+
+| Bateria | O que compara |
+|---|---|
+| `BateriaConferencia` | os erros e avisos do F8 com o que o compilador recusa e com o que derruba a impressão |
+| `BateriaPrevia` | os valores da prévia rápida com os da impressão |
+| `BateriaFormulas` | fórmulas em português sorteadas: a prévia, o Java gerado e a volta para o português |
+| `BateriaEdicoes` | edições ao acaso, desfazer, refazer, gravar e reabrir: o XML volta igual |
+| `BateriaConsulta` | tirar e acrescentar tabelas, colunas e condições em `testes/dados/consultas.sql` |
+| `BateriaPonte` | cada ação do manifesto com pedidos certos, incompletos e inválidos: o recusado não muda nada |
+| `BateriaTela` | cliques, teclas e menus ao acaso, sem exceção nem travamento |
+
+As etapas rodam em paralelo, com um registro para cada uma em `build/testes/logs/`. `TRABALHOS=1 bash ferramentas/testar.sh` roda uma por vez.
 
 Ao achar um relatório que o editor não trata bem, coloque uma cópia **sem dados sensíveis** em `testes/relatorios/`. Ele passa a ser compilado em todos os testes e entra na ida e volta. Para testar a ida e volta com uma pasta sua (sem copiar nada para o repositório):
 
