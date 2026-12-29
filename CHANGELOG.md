@@ -2,7 +2,7 @@
 
 ## 1.0.0 (LTS) — 2026-12-29
 
-A primeira versão de **suporte prolongado**. Traz poucas novidades: o trabalho foi procurar erros em tudo o que o programa já fazia, com baterias de testes que comparam cada resultado com o do próprio JasperReports, e consertá-los. A série 1.0 recebe só correções (veja [Versões](CONTRIBUTING.md#versões)).
+A primeira versão de **suporte prolongado**. Traz poucas novidades: o trabalho foi procurar erros em tudo o que o programa já fazia, com baterias de testes que comparam cada resultado com o do próprio JasperReports, e consertá-los. A série 1.0 recebe só correções (veja [Versões](https://github.com/Jano-Projects/jasperlivre/blob/main/CONTRIBUTING.md#versões)).
 
 ### Novo
 - **Datas que o sistema envia como texto**: nas *Condições da consulta*, a opção **O sistema envia a data como texto (31/12/2026)** cria o parâmetro como texto e faz a conversão no SQL, com a escrita de cada banco. É a saída para *Long cannot be cast to Date* e *Erro ao converter o parâmetro*.
@@ -35,6 +35,7 @@ A primeira versão de **suporte prolongado**. Traz poucas novidades: o trabalho 
 ### Pelo Aprendiz (Ponte Jano)
 - *filtra por período pelo campo DATA com datas como texto* cria a condição para os sistemas que enviam texto. Se a consulta já trabalha assim, a condição nova segue o mesmo jeito sozinha.
 - O JasperLivre confere cada pedido antes de executar (ação, parâmetros, tipos, escolhas) e recusa sem confirmação o que grava ou apaga.
+- Mais jeitos de perguntar: *quais linhas o banco envia?*, *o que a consulta filtra?*, *o que mudou nesta versão?*. *Remove a condição do campo NOME* não é mais confundido com tirar o campo. Para campos chamados DATA, use o Aprendiz 2.32 ou mais novo.
 - Um pedido feito enquanto o programa abre espera a janela em vez de falhar.
 
 ### Testes

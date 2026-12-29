@@ -390,6 +390,8 @@ public final class Ponte {
                     "quais filtros tem o relatório",
                     "o que filtra o relatório",
                     "quais linhas vêm do banco",
+                    "quais linhas o banco envia",
+                    "o que a consulta filtra",
                     "quais linhas a consulta traz",
                     "quantas condições tem a consulta",
                     "o relatório tem filtro",
@@ -457,7 +459,8 @@ public final class Ponte {
                     "quais fórmulas não são usadas",
                     "o que está sem uso no relatório",
                     "lista os campos sem uso",
-                    "tem campo sem uso"
+                    "tem campo sem uso",
+                    "tem algum campo sem uso"
                   ],
                   "palavras": ["sem uso", "não são usados", "não são usadas", "não é usado"],
                   "consulta": true,
@@ -481,6 +484,7 @@ public final class Ponte {
                     "filtra pelo período do campo",
                     "cria um filtro por parâmetro na consulta",
                     "cria um filtro por período",
+                    "filtra por período com datas como texto",
                     "adiciona uma condição na consulta pelo campo",
                     "põe uma condição no select com o campo",
                     "traz só as linhas por período do campo"
@@ -497,6 +501,7 @@ public final class Ponte {
                   },
                   "exemplos": [
                     "tira a condição do campo",
+                    "remove a condição do campo",
                     "remove a condição da consulta",
                     "tira o filtro do campo",
                     "remove o filtro por parâmetro",
@@ -549,9 +554,11 @@ public final class Ponte {
                     "o que há de novo no jasperlivre",
                     "o que tem de novo nesta versão",
                     "mostra as novidades",
-                    "quais as novidades desta versão"
+                    "quais as novidades desta versão",
+                    "o que há de novo",
+                    "o que mudou nesta versão"
                   ],
-                  "palavras": ["novidade", "novidades", "de novo no", "de novo nesta", "de novo nessa"],
+                  "palavras": ["novidade", "novidades", "há de novo", "mudou nesta versão", "de novo no", "de novo nesta", "de novo nessa"],
                   "consulta": true,
                   "confirmar": false
                 }
