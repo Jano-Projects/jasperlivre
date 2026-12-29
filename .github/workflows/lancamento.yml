@@ -125,6 +125,29 @@ jobs:
             Write-Host "compilado com JasperReports $($l.Directory.Name)"
           }
           "| Windows (aplicativo do instalador) | success |" >> $env:GITHUB_STEP_SUMMARY
+      - name: Homologar o instalador (instalar, abrir pelo JasperLivre.exe e desinstalar)
+        shell: pwsh
+        run: |
+          # O passo anterior usa o java.exe; o ícone do usuário chama o JasperLivre.exe, que é outro caminho.
+          $instalador = (Get-ChildItem saida\*.exe | Select-Object -First 1).FullName
+          $p = Start-Process $instalador -ArgumentList "/qn", "/norestart" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "a instalação terminou com o código $($p.ExitCode)" }
+          $exe = Join-Path $env:ProgramFiles "JasperLivre\JasperLivre.exe"
+          if (-not (Test-Path $exe)) { throw "não instalou $exe" }
+          $env:JPACKAGE_DEBUG = "true"
+          $app = Start-Process $exe -PassThru -RedirectStandardOutput lancador.txt -RedirectStandardError lancador-erros.txt
+          $titulo = ""
+          for ($i = 0; $i -lt 60 -and -not $app.HasExited -and $titulo -notmatch "JasperLivre"; $i++) {
+            Start-Sleep 1; $app.Refresh(); $titulo = $app.MainWindowTitle
+          }
+          Get-Content lancador.txt, lancador-erros.txt
+          if ($app.HasExited) { throw "o JasperLivre.exe fechou sozinho (código $($app.ExitCode))" }
+          if ($titulo -notmatch "JasperLivre") { throw "a janela não apareceu em 60 s (título: '$titulo')" }
+          Write-Host "abriu pelo JasperLivre.exe: $titulo"
+          Stop-Process -Id $app.Id; $app.WaitForExit()
+          $p = Start-Process $instalador -ArgumentList "uninstall", "/qn", "/norestart" -Wait -PassThru
+          Write-Host "desinstalação: código $($p.ExitCode); ainda existe: $(Test-Path $exe)"
+          "| Windows (instalar e abrir pelo ícone) | success |" >> $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v7
         with: { name: instalador-windows, path: "saida/*.exe" }
 
