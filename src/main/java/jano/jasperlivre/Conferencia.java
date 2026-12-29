@@ -296,7 +296,8 @@ public final class Conferencia {
         for (Ref ref : refs.values()) ln.accept("  " + ref.tipo + " " + ref.id + ";");
         for (int i = 0; i < traduzidas.size(); i++) {
             String expr = traduzidas.get(i);
-            ln.accept("  void e" + i + "() {");
+            // como nos métodos que o JasperReports gera: SimpleDateFormat.parse e outros que declaram exceção compilam
+            ln.accept("  void e" + i + "() throws Throwable {");
             if (expr.trim().equals("null")) { ln.accept("    Object x" + i + " = null;"); inicio.add(linha[0]); fimLinha.add(linha[0]); ln.accept(""); }
             else {
                 ln.accept("    var x" + i + " = (");
@@ -469,6 +470,8 @@ public final class Conferencia {
         if (primeira.matches(".*'\\)' expected.*")) return "Falta fechar um parêntese.";
         if (primeira.matches(".*'\\(' expected.*")) return "Falta abrir um parêntese.";
         if (primeira.contains("illegal start of expression") || primeira.contains("expected")) return "Erro de escrita (sintaxe): " + primeira.replace("expected", "esperado") + ".";
+        if ((m = Pattern.compile("unreported exception (\\S+?);").matcher(primeira)).find())
+            return "Dentro de uma função -> o Java não deixa passar a falha " + m.group(1).replaceAll(".*\\.", "") + ". Faça essa conta fora dela, ou use um método que não a declare.";
         if (primeira.contains("cannot be dereferenced")) return "Não dá para chamar um método num valor " + primeira.replaceAll(" cannot be dereferenced.*", "") + " (tipo primitivo).";
         if (primeira.contains("possible lossy conversion")) return "Conversão com perda de precisão: " + primeira.replaceAll(".*from\\s*", "de ").replace(" to ", " para ") + ".";
         if (primeira.contains("cannot be applied to")) return "O método recebeu valores de tipo diferente do esperado: " + primeira.replace("java.lang.", "") + ".";

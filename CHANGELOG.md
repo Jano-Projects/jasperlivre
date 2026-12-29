@@ -1,5 +1,13 @@
 # Histórico de versões
 
+## 0.23.1 — 2026-12-29
+
+### Correções
+- **Conferência sem alarme falso**: expressões que chamam métodos com exceção declarada, como `new java.text.SimpleDateFormat("dd/MM/yyyy").parse($P{DATA})`, apareciam com o erro *unreported exception*, embora o JasperReports as compile. Dentro de uma função `->` o erro é real e continua apontado, agora em português.
+
+### Ajuda
+- Nos problemas comuns: o que fazer quando o sistema envia a data como texto e o relatório falha com *Long cannot be cast to Date* ou *Erro ao converter o parâmetro*.
+
 ## 0.23.0 — 2026-12-28
 
 ### Consulta ou fórmula: o programa mostra a diferença

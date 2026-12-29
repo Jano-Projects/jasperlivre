@@ -1,6 +1,6 @@
 # JasperLivre
 
-Versão 0.23.0 — editor livre de relatórios JasperReports (.jrxml → .jasper).
+Versão 0.23.1 — editor livre de relatórios JasperReports (.jrxml → .jasper).
 
 > Este guia é a mesma ajuda que o JasperLivre mostra na tecla **F1**, convertida para o GitHub.
 > Gerado por `ferramentas/gerar_guia.py` a partir de `src/main/resources/jano/jasperlivre/ajuda.html`:
@@ -520,6 +520,10 @@ Algum elemento passa da altura da seção. O JasperLivre aumenta a seção autom
 ### "Field not found" / "Parameter not found"
 
 Uma expressão usa um campo ou parâmetro que não existe. Crie-o no painel Dados ou corrija o nome (maiúsculas e minúsculas fazem diferença).
+
+### "Long cannot be cast to Date" ou "Erro ao converter o parâmetro"
+
+O relatório funciona na prévia, mas falha no sistema: ele envia a data como **texto** e não consegue convertê-la para o tipo do parâmetro. Deixe o parâmetro com o tipo **Texto**, sem valor padrão, e converta na consulta. No Oracle: `COLUNA >= TO_DATE($P{DATA_INI}, 'DD/MM/YYYY')` e, para incluir o último dia inteiro, `COLUNA < TO_DATE($P{DATA_FIM}, 'DD/MM/YYYY') + 1`. Alguns sistemas também leem a expressão do **valor padrão** como se fosse um texto digitado; se o erro mostrar a expressão, tire o valor padrão desse parâmetro.
 
 ### O sistema não abre o .jasper novo
 

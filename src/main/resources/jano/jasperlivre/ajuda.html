@@ -522,6 +522,8 @@ já com a versão que conseguiu ler selecionada. Sub-relatórios que só têm o 
 <p>Algum elemento passa da altura da seção. O JasperLivre aumenta a seção automaticamente ao mover elementos; se o erro aparecer, aumente a altura da seção indicada.</p>
 <h3>"Field not found" / "Parameter not found"</h3>
 <p>Uma expressão usa um campo ou parâmetro que não existe. Crie-o no painel Dados ou corrija o nome (maiúsculas e minúsculas fazem diferença).</p>
+<h3>"Long cannot be cast to Date" ou "Erro ao converter o parâmetro"</h3>
+<p>O relatório funciona na prévia, mas falha no sistema: ele envia a data como <b>texto</b> e não consegue convertê-la para o tipo do parâmetro. Deixe o parâmetro com o tipo <b>Texto</b>, sem valor padrão, e converta na consulta. No Oracle: <code>COLUNA &gt;= TO_DATE($P{DATA_INI}, 'DD/MM/YYYY')</code> e, para incluir o último dia inteiro, <code>COLUNA &lt; TO_DATE($P{DATA_FIM}, 'DD/MM/YYYY') + 1</code>. Alguns sistemas também leem a expressão do <b>valor padrão</b> como se fosse um texto digitado; se o erro mostrar a expressão, tire o valor padrão desse parâmetro.</p>
 <h3>O sistema não abre o .jasper novo</h3>
 <p>Provavelmente a versão usada para compilar é diferente da versão do sistema. Compile com a mesma versão do <code>jasperreports-X.Y.Z.jar</code> do sistema.</p>
 <h3>Onde ficam as versões importadas?</h3>
