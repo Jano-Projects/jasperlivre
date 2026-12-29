@@ -14,8 +14,8 @@ import static jano.jasperlivre.Relatorio.*;
 public final class Formulas {
 
     public enum Tipo {
-        FILTRO("Filtro do relatório", "Decide quais linhas entram no relatório. As outras não aparecem nem contam nos totais."),
-        VALOR("Fórmulas", "Calculam um valor em cada linha, para mostrar na folha ou usar em outra fórmula."),
+        FILTRO("Filtro do relatório", "Descarta linhas DEPOIS que o banco já as enviou. As descartadas não aparecem nem contam nos totais."),
+        VALOR("Fórmulas", "Calculam um valor em cada linha que veio do banco. Não mudam quais linhas vêm."),
         TOTAL("Totais e contagens", "Somam, contam ou tiram a média das linhas, no relatório todo ou por grupo."),
         GRUPO("Grupos", "O relatório abre um grupo novo toda vez que o resultado muda."),
         QUANDO("Imprimir quando", "Decidem se um elemento ou uma seção aparece."),

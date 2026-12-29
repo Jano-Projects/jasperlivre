@@ -24,8 +24,10 @@ th { background-color: #F1F3F5; text-align: left; }
 <li><a href="#elementos">Elementos: textos, campos, imagens, códigos de barras e mais</a></li>
 <li><a href="#selecao">Selecionar, alinhar, copiar e colar</a></li>
 <li><a href="#impressao">Comportamento na impressão</a></li>
+<li><a href="#caminho">Consulta ou fórmula? O caminho dos dados</a></li>
 <li><a href="#formulas">Fórmulas: criar, testar e validar</a></li>
 <li><a href="#consulta">Tabelas e campos da consulta</a></li>
+<li><a href="#condicoes">Condições da consulta: quais linhas vêm</a></li>
 <li><a href="#dependencias">Mapa de dependências</a></li>
 <li><a href="#dados">Campos, parâmetros, variáveis e expressões</a></li>
 <li><a href="#variaveis">Variáveis, totais e grupos</a></li>
@@ -70,7 +72,7 @@ th { background-color: #F1F3F5; text-align: left; }
 <ul>
 <li><b>Barra de ferramentas</b> (topo): arquivo, desfazer, copiar e colar, alinhar, zoom, prévia, tema e compilação.</li>
 <li><b>Paleta</b> (coluna estreita ao lado da folha): as ferramentas para criar elementos. Passe o mouse sobre um ícone para ver o nome.</li>
-<li><b>Dados</b> (esquerda): consulta SQL, filtro, campos, parâmetros, fórmulas, totais, grupos e estilos. O botão <i>+ Novo</i> cria cada um; <i>Editar</i> (ou F2) altera o selecionado.</li>
+<li><b>Dados</b> (esquerda): consulta SQL e as condições dela, filtro do relatório, campos, parâmetros, fórmulas, totais, grupos e estilos. O botão <i>+ Novo</i> cria cada um; <i>Editar</i> (ou F2) altera o selecionado.</li>
 <li><b>Estrutura</b> (aba ao lado de Dados): todas as seções e seus elementos, com busca. Um clique seleciona na folha, inclusive elementos escondidos atrás de outros.</li>
 <li><b>Designer</b> (centro): a folha no tamanho real, com as seções empilhadas. Os nomes das seções ficam na faixa colorida à esquerda da folha.</li>
 <li><b>Propriedades</b> (direita): o que estiver selecionado — o relatório, uma seção ou um elemento.</li>
@@ -145,10 +147,26 @@ Para <b>mostrar ou esconder seções</b>, use o menu <i>Relatório → Seções<
 </table>
 <p>Clicando no fundo da folha (fora de seções e elementos), o painel mostra as opções do relatório: o que imprimir quando a consulta não traz dados, título e resumo em páginas separadas, colunas (etiquetas) e imports Java.</p>
 
+<h2><a name="caminho"></a>Consulta ou fórmula? O caminho dos dados</h2>
+<p>Todo relatório passa por quatro etapas, nesta ordem. A faixa no alto das janelas do menu <i>Dados</i> mostra em qual você está, e um clique leva às outras.</p>
+<table border="0">
+<tr><th>Etapa</th><th>Quem faz</th><th>O que decide</th><th>Onde</th></tr>
+<tr><th>1. Tabelas e colunas</th><td>o banco</td><td>o que buscar</td><td>Ctrl+F7</td></tr>
+<tr><th>2. Condições</th><td>o banco</td><td>quais linhas vêm</td><td>Shift+F7</td></tr>
+<tr><th>3. Fórmulas e filtro</th><td>o relatório</td><td>o que fazer com as linhas que vieram: calcular, formatar, somar, esconder, descartar</td><td>F7</td></tr>
+<tr><th>4. Folha</th><td>o relatório</td><td>onde cada coisa é impressa</td><td>Designer</td></tr>
+</table>
+<p><b>Dois lugares filtram, e não são iguais:</b></p>
+<ul>
+<li><b>Condição da consulta</b> (etapa 2): o banco nem envia as outras linhas. É o lugar para "só a nota 1234", "só este período", "só esta filial".</li>
+<li><b>Filtro do relatório</b> (etapa 3): o banco envia tudo, e o relatório descarta. Serve quando a regra depende de uma fórmula, que só existe depois.</li>
+</ul>
+<p class="cuidado"><b>Criar um parâmetro não filtra nada.</b> Ele só guarda o que o usuário informou. Para filtrar, use-o numa condição da consulta. Quem mostra a tela para o usuário preencher é o sistema que chama o relatório.</p>
+
 <h2><a name="formulas"></a>Fórmulas: criar, testar e validar</h2>
 <p><i>Dados → Fórmulas</i> (F7) reúne todas as fórmulas do relatório, separadas pelo que cada uma faz:</p>
 <table border="0">
-<tr><th>Filtro do relatório</th><td>Decide <b>quais linhas entram</b>. As que ficam de fora não aparecem nem contam nos totais.</td></tr>
+<tr><th>Filtro do relatório</th><td><b>Descarta linhas depois que o banco já as enviou</b>. As descartadas não aparecem nem contam nos totais. Se a regra puder ir para a consulta, a janela avisa.</td></tr>
 <tr><th>Fórmulas</th><td>Calculam um <b>valor</b> em cada linha, para mostrar na folha ou usar em outra fórmula.</td></tr>
 <tr><th>Totais e contagens</th><td>Somam, contam ou tiram a média das linhas, no relatório todo ou voltando a zero a cada grupo.</td></tr>
 <tr><th>Grupos</th><td>Abrem um grupo novo quando o resultado muda.</td></tr>
@@ -160,6 +178,7 @@ Para <b>mostrar ou esconder seções</b>, use o menu <i>Relatório → Seções<
 <li><code>{VALOR} entre 100 e 500 e {UF} em ("SP"; "RJ")</code></li>
 <li><code>arredondar({VALOR} * 0,1; 2)</code></li>
 <li><code>dias_entre({VENCIMENTO}; hoje()) &gt; 30 ou {SITUACAO} está vazio</code></li>
+<li><code>cnpj({CNPJ}), cpf({CPF}), cep({CEP}), telefone({FONE}), chave_nfe({CHAVE})</code></li>
 <li><code>"Pedido " &amp; {NUMERO} &amp; " de " &amp; texto({DATA}; "dd/MM/yyyy")</code></li>
 </ul>
 <p><code>{CAMPO}</code> é um campo, <code>{?PARAMETRO}</code> um parâmetro e <code>{@FORMULA}</code> outra fórmula ou total. Textos vão entre aspas, datas entre <code>#</code> (<code>#31/12/2026#</code>), decimais com vírgula,
@@ -168,22 +187,41 @@ e os valores de uma função se separam com <code>;</code>. Dois cliques na list
 <h3>Validar e testar</h3>
 <p>A fórmula é validada enquanto você escreve, com a explicação do erro. <b>Testar</b> (Ctrl+Enter) calcula a fórmula no próprio JasperReports, na versão escolhida, e mostra o resultado linha a linha ao lado dos campos usados:
 num filtro, quais linhas entram; num total, o acumulado. Os dados são de exemplo ou de um CSV seu, os mesmos da prévia real, e <i>Parâmetros…</i> define os valores dos parâmetros. Nada é gravado até <i>Salvar fórmula</i>.</p>
-<p>Quem prefere Java marca <i>Java</i> e escreve a expressão como o JasperReports guarda. Uma fórmula escrita em Java não volta para o português.
-A fórmula em português fica guardada num comentário no começo da expressão: o <code>.jrxml</code> continua normal e abre em qualquer editor. Se a expressão for mudada por fora, ela passa a abrir em Java.</p>
-<p class="cuidado">O filtro do relatório roda <b>depois</b> que o banco devolveu as linhas. Para tabelas grandes, prefira uma condição na consulta (<i>Dados → Tabelas e campos</i>), que nem traz as linhas do banco.
+<p>Quem prefere Java marca <i>Java</i> e escreve a expressão como o JasperReports guarda. Uma fórmula escrita em Java não volta para o português,
+mas o quadro <b>O que ela faz, em português</b>, embaixo do código, diz o que ela calcula: <i>se {CNPJ} está preenchido: {CNPJ} no formato 00.000.000/0000-00; senão: {CPF} no formato 000.000.000-00</i>.
+É só leitura: a fórmula não muda. Quando ela usa um código que o JasperLivre não conhece, o quadro não aparece: ele não adivinha.</p>
+<p>A fórmula em português fica guardada num comentário no começo da expressão: o <code>.jrxml</code> continua normal e abre em qualquer editor. Se a expressão for mudada por fora, ela passa a abrir em Java.</p>
+<p class="cuidado">O filtro do relatório roda <b>depois</b> que o banco devolveu as linhas. Para tabelas grandes, prefira uma <a href="#condicoes">condição da consulta</a>, que nem traz as linhas do banco.
 E o filtro não pode usar totais: eles só existem depois que as linhas foram escolhidas.</p>
 
 <h2><a name="consulta"></a>Tabelas e campos da consulta</h2>
-<p><i>Dados → Tabelas e campos</i> (Ctrl+F7) mostra a consulta em partes: as tabelas, as colunas de cada uma e as condições. Os comentários e a formatação do SQL são mantidos.</p>
+<p><i>Dados → Tabelas e campos</i> (Ctrl+F7) mostra o que o relatório busca no banco: as tabelas e as colunas de cada uma. Quais linhas vêm fica em <a href="#condicoes">Condições da consulta</a>. Os comentários e a formatação do SQL são mantidos.</p>
 <ul>
 <li><b>+ Tabela</b>: a tabela, o apelido e como ela se liga às outras (<code>c.id = p.id_cliente</code>).</li>
 <li><b>+ Campo</b>: põe a coluna no <code>SELECT</code>, cria o campo com o tipo e, se marcado, a coluna na folha com o título.</li>
-<li><b>+ Condição</b>: entra no <code>WHERE</code>, com parâmetros se quiser.</li>
 <li><b>Tirar</b>: antes de tirar uma tabela ou coluna, mostra o que sai junto e o que precisa de ajuste. Um Ctrl+Z traz tudo de volta.</li>
 </ul>
 <p>O JasperLivre <b>não se conecta ao banco</b>. Para escolher as tabelas numa lista em vez de digitar, use <i>Importar tabelas…</i>: a janela traz a consulta pronta para Oracle, PostgreSQL, MySQL, SQL Server e Firebird; rode na ferramenta que você já usa,
 salve em CSV e importe. Também serve um <code>.sql</code> com os <code>CREATE TABLE</code>. Com as chaves estrangeiras no <code>.sql</code>, a ligação entre as tabelas já vem sugerida. Só ficam guardados nomes e tipos, no seu computador.</p>
 <p>Consultas com <code>UNION</code>, procedimentos e as montadas por <code>$P!{...}</code> não são editadas por partes: a janela diz o motivo, e o botão <i>Editar o SQL…</i> abre o texto.</p>
+
+<h2><a name="condicoes"></a>Condições da consulta: quais linhas vêm</h2>
+<p><i>Dados → Condições da consulta</i> (Shift+F7) mostra o <code>WHERE</code> em português, em grupos:</p>
+<ul>
+<li><b>TODAS estas precisam valer</b>: a linha só vem se passar em cada uma (<code>AND</code>).</li>
+<li><b>QUALQUER UMA destas basta</b>: são alternativas, numeradas como <i>Opção 1</i>, <i>Opção 2</i>… (<code>OR</code>).</li>
+</ul>
+<p>Clique numa condição para ver o trecho dela marcado no SQL, embaixo.</p>
+<ul>
+<li><b>+ E também</b>: mais uma exigência. <b>+ Ou então</b>: uma alternativa. As duas entram ao lado do que está selecionado; sem seleção, valem para a consulta inteira.</li>
+<li>Escolha a coluna, a comparação e com o que comparar: um <b>parâmetro</b>, que o usuário preenche, um valor fixo ou outra coluna. Se o parâmetro não existir, ele é criado junto.</li>
+<li><b>Está no período (duas datas)</b>: cria a data inicial e a final e inclui o último dia inteiro, até 23:59. A hora que o sistema enviar junto da data é descartada. Escolha o <b>Banco</b>: a escrita muda no Oracle, no MySQL e no SQL Server.</li>
+<li><b>Trocar todas / qualquer uma</b> muda o tipo do grupo. <b>Desfazer</b> volta a última mudança feita na janela.</li>
+<li>O que não couber nas listas se escreve em SQL e aparece com a marca <i>em SQL</i>.</li>
+</ul>
+<p><b>E se o parâmetro vier vazio?</b> Preencha os campos à direita como o usuário faria: a janela marca o que passa a filtrar, o que fica fora de uso e o que falta. Comparar com um parâmetro vazio não traz nenhuma linha; a exceção é <i>está na lista</i>, que sem lista traz todas.</p>
+<p class="cuidado">Essa simulação não consulta o banco: ela mostra quais condições valem, não quais linhas existem. As prévias do JasperLivre também não: as condições só agem quando o sistema roda o relatório.</p>
+<p><b>Exemplo:</b> pedir o número da nota e o período. Em <i>+ Condição</i> (ou <i>+ Ou então</i>, se já houver outra forma de buscar), escolha a coluna do número, <i>é igual a</i>, e digite um nome para o parâmetro. Depois selecione essa condição, clique em <i>+ E também</i>, escolha a coluna da data e <i>está no período</i>.</p>
 
 <h2><a name="dependencias"></a>Mapa de dependências</h2>
 <p><i>Dados → Mapa de dependências</i> mostra, para cada item, do que ele <b>depende</b> e por quem <b>é usado</b>, da tabela do banco até o texto na folha: tabela → coluna → campo → fórmula ou total → grupo, filtro ou elemento.
@@ -358,6 +396,17 @@ assistente de relatório novo e abre numa aba nova. Com grupos, pergunta por qua
 <i>qual a expressão da variável V_TOTAL?</i></td></tr>
 <tr><th>descreve o relatório aberto</th><td>Resume a página, as margens, a consulta SQL, os campos, os parâmetros, os grupos, os sub-relatórios e a última compilação.</td></tr>
 <tr><th>por que a compilação falhou?</th><td>Traz as mensagens do compilador e, nos erros comuns, a causa mais provável.</td></tr>
+<tr><th>quais condições tem a consulta?</th><td>Diz em português quais linhas o banco envia, o que acontece se os parâmetros vierem vazios e se o relatório tem filtro próprio.</td></tr>
+<tr><th>explica a fórmula MARGEM</th><td>Diz o que a fórmula faz, o que ela usa e quem a usa, mesmo se for em Java. <i>Quais fórmulas tem o relatório?</i> lista todas.</td></tr>
+<tr><th>onde o campo VALOR é usado?</th><td>Mostra do que o campo (ou parâmetro, fórmula ou tabela) depende e quem o usa. <i>Quais campos não são usados?</i> lista o que sobra.</td></tr>
+<tr><th>filtra por período pelo campo DATA</th><td>Acrescenta a condição à consulta e cria a data inicial e a final (pede confirmação). Também: <i>filtra pelo campo CIDADE</i>,
+<i>filtra cliente que contém</i> e <i>filtra a partir de DATA</i>.</td></tr>
+<tr><th>filtra por período pelo campo DATA no Oracle</th><td>O mesmo, escrito para o seu banco. O JasperLivre lembra da escolha.</td></tr>
+<tr><th>muda a fórmula: DOBRO = {VALOR} * 3</th><td>Troca a conta de uma fórmula que já existe e mostra como era (pede confirmação).</td></tr>
+<tr><th>tira a condição do campo DATA</th><td>Tira da consulta as condições que usam o campo ou o parâmetro (pede confirmação) e diz qual parâmetro ficou sem uso.</td></tr>
+<tr><th>cria a fórmula: DOBRO = {VALOR} * 2</th><td>Cria a fórmula em português, depois de conferir. Se um campo não existir, sugere o nome certo.</td></tr>
+<tr><th>abre as condições</th><td>Abre a janela pedida: <i>tabelas</i>, <i>condições</i>, <i>fórmulas</i> ou <i>dependências</i>. Essas janelas também têm o botão <b>Perguntar ao Aprendiz</b>.</td></tr>
+<tr><th>quais as novidades?</th><td>Conta o que mudou na versão instalada.</td></tr>
 <tr><th>adiciona o campo valor decimal</th><td>Cria o campo e a coluna na tabela, no estilo da primeira coluna e com o formato brasileiro; estreita as colunas se a nova não couber.</td></tr>
 <tr><th>remove o campo cidade</th><td>Apaga o campo, a coluna e o título dela. Pede confirmação.</td></tr>
 <tr><th>usa esta consulta: select ...</th><td>Troca a consulta SQL (pede confirmação) e avisa as colunas sem campo.</td></tr>
@@ -453,7 +502,8 @@ já com a versão que conseguiu ler selecionada. Sub-relatórios que só têm o 
 <tr><th>F2</th><td>Editar o texto ou a expressão do elemento (no painel Dados: editar o item)</td></tr>
 <tr><th>Ctrl+] / Ctrl+[</th><td>Trazer para a frente / Mandar para o fundo</td></tr>
 <tr><th>Alt (arrastando)</th><td>Mover sem as guias de alinhamento</td></tr>
-<tr><th>F7 / Ctrl+F7</th><td>Fórmulas (lá dentro, Ctrl+Enter testa e Ctrl+S salva) / Tabelas e campos da consulta</td></tr>
+<tr><th>Ctrl+F7 / Shift+F7</th><td>Consulta: tabelas e campos / condições (quais linhas vêm)</td></tr>
+<tr><th>F7</th><td>Fórmulas e filtro (lá dentro, Ctrl+Enter testa e Ctrl+S salva)</td></tr>
 <tr><th>F8</th><td>Conferir fórmulas</td></tr>
 <tr><th>F6</th><td>Prévia real (PDF); na janela da prévia, F5 gera de novo e PageUp/PageDown trocam de página</td></tr>
 <tr><th>Ctrl+Shift+setas</th><td>Alinhar à esquerda, direita, topo ou base</td></tr>

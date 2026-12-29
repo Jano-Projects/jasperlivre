@@ -13,7 +13,8 @@ import static jano.jasperlivre.Relatorio.*;
 
 /**
  * Tabelas e campos da consulta: à esquerda, as tabelas do banco que a pessoa importou; à direita, as que o relatório
- * usa, com as colunas e as condições. Acrescentar e tirar mexe no SELECT, nos campos e, se pedido, na folha.
+ * usa, com as colunas. Na outra aba, as condições (quais linhas vêm). Acrescentar e tirar mexe no SELECT, nos campos e,
+ * se pedido, na folha.
  */
 public class DialogoTabelas extends JDialog {
 
@@ -27,13 +28,22 @@ public class DialogoTabelas extends JDialog {
     private final JTextArea sql = new JTextArea(9, 60);
     private final JLabel aviso = new JLabel(" ");
     private final JTextField busca = new JTextField(12);
-    private final JButton maisTabela = new JButton("+ Tabela…"), maisColuna = new JButton("+ Campo…"), maisCondicao = new JButton("+ Condição…"), tirar = new JButton("Tirar…");
+    private final JButton maisTabela = new JButton("+ Tabela…"), maisColuna = new JButton("+ Campo…"), tirar = new JButton("Tirar…");
     private final JCheckBox naFolha = new JCheckBox("Pôr o campo novo também na folha", true);
     private DicionarioTabelas dicionario = DicionarioTabelas.carregar();
     private ConsultaSql q;
+    private final PainelCondicoes condicoes;
+    private final JPanel paginas = new JPanel(new CardLayout());
+    private FaixaFluxo.Etapa etapa = FaixaFluxo.Etapa.COLUNAS;
+    private final FaixaFluxo faixa;
+    private final JButton desfazer = new JButton("Desfazer", Icones.de("desfazer", 16));
+    /** Mudanças feitas nesta janela que "Desfazer" ainda pode voltar. */
+    private int feitas;
+    /** Vai para a janela de fórmulas (ela abre depois que esta fecha). */
+    Runnable irFormulas;
 
     public DialogoTabelas(Window dono, Relatorio rel, Consumer<String> criarNaFolha, Runnable editarSql) {
-        super(dono, "Tabelas e campos da consulta", ModalityType.APPLICATION_MODAL);
+        super(dono, "Consulta: o que vem do banco", ModalityType.APPLICATION_MODAL);
         this.rel = rel; this.criarNaFolha = criarNaFolha; this.editarSql = editarSql;
         for (JTree t : new JTree[]{banco, consulta}) { t.setRootVisible(false); t.setShowsRootHandles(true); t.setRowHeight(22); t.setCellRenderer(new Renderizador()); t.setToggleClickCount(0); ToolTipManager.sharedInstance().registerComponent(t); }
         conjuntos.addItem("Relatório");
@@ -62,15 +72,13 @@ public class DialogoTabelas extends JDialog {
         consulta.addTreeSelectionListener(e -> botoes());
         maisTabela.addActionListener(e -> novaTabela("", ""));
         maisColuna.addActionListener(e -> novaColuna(tabelaSelecionada(), "", "java.lang.String"));
-        maisCondicao.addActionListener(e -> novaCondicao());
         tirar.addActionListener(e -> tirar());
         consulta.getInputMap().put(KeyStroke.getKeyStroke("DELETE"), "tirar");
         consulta.getActionMap().put("tirar", new AbstractAction() { @Override public void actionPerformed(ActionEvent e) { if (tirar.isEnabled()) tirar(); } });
         JPanel dir = new JPanel(new BorderLayout(0, 6)), db = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
-        for (JButton b : new JButton[]{maisTabela, maisColuna, maisCondicao, tirar}) db.add(b);
+        for (JButton b : new JButton[]{maisTabela, maisColuna, tirar}) db.add(b);
         dir.setBorder(BorderFactory.createTitledBorder("Na consulta do relatório"));
         JPanel dt = new JPanel(new BorderLayout(0, 4));
-        if (conjuntos.getItemCount() > 1) dt.add(conjuntos, BorderLayout.NORTH);
         dt.add(db);
         dir.add(dt, BorderLayout.NORTH); dir.add(new JScrollPane(consulta)); dir.add(naFolha, BorderLayout.SOUTH);
 
@@ -78,28 +86,81 @@ public class DialogoTabelas extends JDialog {
         sql.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
         JPanel baixo = new JPanel(new BorderLayout(0, 4)), bt = new JPanel(new BorderLayout());
         JButton editar = new JButton("Editar o SQL…");
-        editar.addActionListener(e -> { editarSql.run(); recarregar(); });
-        bt.add(new JLabel("Como fica o SQL")); bt.add(editar, BorderLayout.EAST);
+        editar.addActionListener(e -> { editarSql.run(); feitas = 0; recarregar(); });
+        bt.add(new JLabel("O SQL enviado ao banco")); bt.add(editar, BorderLayout.EAST);
         aviso.setForeground(new Color(0xB9770E));
         baixo.add(bt, BorderLayout.NORTH); baixo.add(new JScrollPane(sql)); baixo.add(aviso, BorderLayout.SOUTH);
         this.editar = editar;
-        JSplitPane lados = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, esq, dir), div = new JSplitPane(JSplitPane.VERTICAL_SPLIT, lados, baixo);
-        lados.setBorder(null); lados.setResizeWeight(0.35);
+        JSplitPane lados = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, esq, dir), div = new JSplitPane(JSplitPane.VERTICAL_SPLIT, paginas, baixo);
+        lados.setBorder(new EmptyBorder(6, 0, 0, 0)); lados.setResizeWeight(0.35);
+        condicoes = new PainelCondicoes(rel, this::conjunto, this::gravarCondicao, this::marcarNoSql, (t, c) -> dicionario.colunas(t).stream().filter(x -> x.nome().equalsIgnoreCase(c)).findFirst().map(x -> DicionarioTabelas.tipoJava(x.tipo())).orElse(null));
+        condicoes.setBorder(new EmptyBorder(8, 0, 0, 0));
+        paginas.add(lados, FaixaFluxo.Etapa.COLUNAS.name());
+        paginas.add(condicoes, FaixaFluxo.Etapa.CONDICOES.name());
+        faixa = new FaixaFluxo(e -> { if (e == FaixaFluxo.Etapa.FORMULAS) { if (irFormulas != null) { dispose(); SwingUtilities.invokeLater(irFormulas); } } else mostrar(e); });
         div.setResizeWeight(0.65); div.setBorder(new EmptyBorder(8, 10, 4, 10));
         JButton fechar = new JButton("Fechar"), ajuda = new JButton("Ajuda");
         fechar.addActionListener(e -> dispose());
-        ajuda.addActionListener(e -> Ajuda.mostrar(this, "consulta"));
+        ajuda.addActionListener(e -> Ajuda.mostrar(this, etapa == FaixaFluxo.Etapa.CONDICOES ? "condicoes" : "consulta"));
         JPanel sul = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        desfazer.setToolTipText("Volta a última mudança feita nesta janela");
+        desfazer.addActionListener(e -> { if (feitas > 0) { rel.desfazer(); feitas--; recarregar(); } });
+        sul.add(desfazer);
+        if (Janela.de(this) != null) sul.add(Janela.de(this).botaoDoAprendiz());
         sul.add(ajuda); sul.add(fechar);
+        JPanel norte = new JPanel(new BorderLayout(0, 4));
+        norte.add(faixa);
+        if (conjuntos.getItemCount() > 1) {
+            JPanel c = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 2));
+            c.add(new JLabel("Consulta de")); c.add(conjuntos);
+            norte.add(c, BorderLayout.SOUTH);
+        }
+        add(norte, BorderLayout.NORTH);
         add(div); add(sul, BorderLayout.SOUTH);
         getRootPane().registerKeyboardAction(e -> dispose(), KeyStroke.getKeyStroke("ESCAPE"), JComponent.WHEN_IN_FOCUSED_WINDOW);
+        addWindowListener(new WindowAdapter() { @Override public void windowOpened(WindowEvent e) { (etapa == FaixaFluxo.Etapa.CONDICOES ? condicoes : consulta).requestFocusInWindow(); } });
         montarBanco();
         recarregar();
-        setSize(1060, 740);
+        setSize(1120, 800);
         setLocationRelativeTo(dono);
     }
 
     private final JButton editar;
+
+    /** Abre direto nas condições. */
+    void mostrarCondicoes() { mostrar(FaixaFluxo.Etapa.CONDICOES); }
+
+    private void mostrar(FaixaFluxo.Etapa e) {
+        etapa = e;
+        ((CardLayout) paginas.getLayout()).show(paginas, e.name());
+        recarregar();
+    }
+
+    /** Mostra no SQL o trecho da condição escolhida. */
+    private void marcarNoSql(CondicoesSql.No n) {
+        if (n == null || n.fim > sql.getDocument().getLength()) { sql.select(0, 0); return; }
+        sql.select(n.ini, n.fim);
+        sql.getCaret().setSelectionVisible(true);
+        try { Rectangle r = sql.modelToView2D(n.ini).getBounds(); r.x = 0; r.height = Math.min(120, sql.modelToView2D(n.fim).getBounds().y + r.height - r.y); sql.scrollRectToVisible(r); }
+        catch (javax.swing.text.BadLocationException | RuntimeException e) { /* a janela ainda não foi desenhada */ }
+    }
+
+    private void gravarCondicao(String novo, List<String[]> parametros) {
+        Element c = conjunto();
+        rel.emUmPasso(() -> {
+            for (String[] p : parametros) {
+                Element e = rel.novoDadoEm(c, "parameter", p[0], p[1]);
+                if (!p[2].isEmpty()) rel.editarParametro(e, p[1], p[2], "", true);
+            }
+            Dependencias.definirConsulta(rel, c, novo);
+            return null;
+        });
+        feitas++;
+        recarregar();
+    }
+
+    /** O Aprendiz mexeu no relatório com esta janela aberta: mostra o novo estado, e Desfazer vale também para isso. */
+    void mudouPorFora() { feitas++; recarregar(); }
 
     private Element conjunto() { int i = conjuntos.getSelectedIndex(); return i <= 0 ? rel.raiz() : rel.conjuntos().get(i - 1); }
 
@@ -134,14 +195,16 @@ public class DialogoTabelas extends JDialog {
             rConsulta.add(n);
         }
         ramo("Colunas calculadas ou sem tabela", q.colunas.stream().filter(c -> q.tabelasDe(c).isEmpty()).toList());
-        ramo("Condições (WHERE)", q.condicoes);
         ((DefaultTreeModel) consulta.getModel()).reload();
         for (int i = 0; i < consulta.getRowCount(); i++) consulta.expandRow(i);
-        String m = q.editavel() ? new Dependencias(rel).duvidas.stream().findFirst().map(x -> "⚠ " + x).orElse(" ")
+        String m = q.editavel() && etapa == FaixaFluxo.Etapa.CONDICOES ? " " : q.editavel() ? new Dependencias(rel).duvidas.stream().findFirst().map(x -> "⚠ " + x).orElse(" ")
             : s.isBlank() ? "O relatório ainda não tem consulta: comece com \"+ Tabela…\"." : "⚠ " + q.motivo + " Use \"Editar o SQL…\".";
         aviso.setText(m);
         naFolha.setVisible(conjunto() == rel.raiz());
         editar.setEnabled(conjunto() == rel.raiz());
+        desfazer.setEnabled(feitas > 0);
+        condicoes.recarregar(q);
+        faixa.atualizar(etapa, rel, conjunto());
         botoes();
     }
 
@@ -158,9 +221,8 @@ public class DialogoTabelas extends JDialog {
         boolean vazia = sql.getText().isBlank();
         maisTabela.setEnabled(q.editavel() || vazia);
         maisColuna.setEnabled(q.editavel());
-        maisCondicao.setEnabled(q.editavel());
         Object o = no(consulta);
-        tirar.setEnabled(q.editavel() && (o instanceof ConsultaSql.Tabela || o instanceof ConsultaSql.Coluna || o instanceof ConsultaSql.Parte));
+        tirar.setEnabled(q.editavel() && (o instanceof ConsultaSql.Tabela || o instanceof ConsultaSql.Coluna));
     }
 
     private ConsultaSql.Tabela tabelaSelecionada() {
@@ -188,8 +250,7 @@ public class DialogoTabelas extends JDialog {
                 setIcon(Icones.de("campo", 14));
                 setText("<html>" + c.nome() + " <font" + cinza + ">" + (c.expressao().replaceAll(".*\\.", "").equalsIgnoreCase(c.nome()) ? "" : "= " + (c.expressao().length() > 50 ? c.expressao().substring(0, 49) + "…" : c.expressao()).replace("<", "&lt;") + " ")
                     + (f == null ? "· sem campo no relatório" : "· " + PainelDados.nomeDe(TIPOS_JAVA, f.getAttribute("class").isEmpty() ? "java.lang.String" : f.getAttribute("class"))) + "</font></html>");
-            } else if (o instanceof ConsultaSql.Parte p) { setIcon(Icones.de("buscar", 14)); setText(p.texto().trim().replaceAll("\\s+", " ")); }
-            else if (o instanceof Aviso a) { setText(a.texto); if (!s) setForeground(Tema.textoSecundario()); }
+            } else if (o instanceof Aviso a) { setText(a.texto); if (!s) setForeground(Tema.textoSecundario()); }
             return this;
         }
     }
@@ -358,23 +419,6 @@ public class DialogoTabelas extends JDialog {
         });
     }
 
-    private void novaCondicao() {
-        JTextField c = new JTextField(36);
-        JComboBox<String> p = new JComboBox<>();
-        p.addItem("Inserir um parâmetro…");
-        for (Element e : filhos(conjunto(), "parameter")) p.addItem(e.getAttribute("name"));
-        p.addActionListener(e -> { if (p.getSelectedIndex() > 0) { c.replaceSelection("$P{" + p.getSelectedItem() + "}"); p.setSelectedIndex(0); c.requestFocusInWindow(); } });
-        ConsultaSql.Tabela t = tabelaSelecionada();
-        String ex = t == null ? "valor" : t.chave() + ".valor";
-        JPanel f = formulario("Condição", c, "", p, "", new JLabel("<html><div style='width:360px'>Ex.: " + ex + " &gt; 0. Ela roda no banco, antes de as linhas chegarem ao relatório. "
-            + "Para filtrar por uma fórmula, use o filtro em Dados › Fórmulas (F7).</div></html>"));
-        perguntar("Acrescentar condição", f, () -> {
-            for (String n : ConsultaSql.parametros(c.getText())) if (!existe(conjunto(), "parameter", n)) throw new ConsultaSql.NaoDa("O parâmetro " + n + " não existe. Crie-o antes, em \"+ Novo\" no painel Dados.");
-            aplicar(q.adicionarCondicao(c.getText()), null, null);
-            return null;
-        });
-    }
-
     /** Grava o SQL novo e, se veio um campo, cria o campo e a coluna na folha: tudo num Ctrl+Z só. */
     void aplicar(String novo, String campo, String classe) {
         Element c = conjunto();
@@ -386,6 +430,7 @@ public class DialogoTabelas extends JDialog {
             }
             return null;
         });
+        feitas++;
     }
 
     // ------------------------------------------------------------------ tirar
@@ -393,13 +438,9 @@ public class DialogoTabelas extends JDialog {
     private void tirar() {
         Object o = no(consulta);
         Element c = conjunto();
-        if (o instanceof ConsultaSql.Parte p) {
-            if (JOptionPane.showConfirmDialog(this, "Tirar a condição?\n\n" + p.texto().trim() + "\n\nA consulta pode trazer mais linhas.", "Tirar condição", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
-            try { aplicar(q.removerCondicao(p), null, null); } catch (ConsultaSql.NaoDa e) { JOptionPane.showMessageDialog(this, e.getMessage()); }
-        } else {
-            Dependencias d = new Dependencias(rel);
-            if (!DialogoRemover.remover(this, rel, d, o instanceof ConsultaSql.Tabela t ? d.tabela(c, t.chave()) : d.coluna(c, ((ConsultaSql.Coluna) o).nome()))) return;
-        }
+        Dependencias d = new Dependencias(rel);
+        if (!DialogoRemover.remover(this, rel, d, o instanceof ConsultaSql.Tabela t ? d.tabela(c, t.chave()) : d.coluna(c, ((ConsultaSql.Coluna) o).nome()))) return;
+        feitas++;
         recarregar();
     }
 }

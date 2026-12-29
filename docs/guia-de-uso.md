@@ -1,6 +1,6 @@
 # JasperLivre
 
-Versão 0.22.0 — editor livre de relatórios JasperReports (.jrxml → .jasper).
+Versão 0.23.0 — editor livre de relatórios JasperReports (.jrxml → .jasper).
 
 > Este guia é a mesma ajuda que o JasperLivre mostra na tecla **F1**, convertida para o GitHub.
 > Gerado por `ferramentas/gerar_guia.py` a partir de `src/main/resources/jano/jasperlivre/ajuda.html`:
@@ -14,31 +14,33 @@ Versão 0.22.0 — editor livre de relatórios JasperReports (.jrxml → .jasper
 4. [Elementos: textos, campos, imagens, códigos de barras e mais](#elementos)
 5. [Selecionar, alinhar, copiar e colar](#selecionar-alinhar-copiar-e-colar)
 6. [Comportamento na impressão](#comportamento-na-impressão)
-7. [Fórmulas: criar, testar e validar](#fórmulas-criar-testar-e-validar)
-8. [Tabelas e campos da consulta](#tabelas-e-campos-da-consulta)
-9. [Mapa de dependências](#mapa-de-dependências)
-10. [Campos, parâmetros, variáveis e expressões](#campos-parâmetros-variáveis-e-expressões)
-11. [Variáveis, totais e grupos](#variáveis-totais-e-grupos)
-12. [Estilos](#estilos)
-13. [Conferir fórmulas](#conferir-fórmulas)
-14. [Consulta SQL e banco de dados](#consulta-sql-e-banco-de-dados)
-15. [Sub-relatórios](#sub-relatórios)
-16. [Listas e conjuntos de dados](#listas-e-conjuntos-de-dados)
-17. [Tabelas](#tabelas)
-18. [Gráficos](#gráficos)
-19. [Tabela cruzada](#tabela-cruzada)
-20. [Relatório novo: modelos e assistente](#relatório-novo-modelos-e-assistente)
-21. [Vários relatórios em abas](#vários-relatórios-em-abas)
-22. [Perguntar ao Aprendiz](#perguntar-ao-aprendiz)
-23. [Fontes no PDF](#fontes-no-pdf)
-24. [Página, orientação e prévia de impressão](#página-orientação-e-prévia-de-impressão)
-25. [Compilar e versões do JasperReports](#compilar-e-versões-do-jasperreports)
-26. [Prévia real (PDF)](#prévia-real-pdf)
-27. [Comparar versões](#comparar-versões)
-28. [Recuperar o .jrxml de um .jasper](#recuperar-o-jrxml-de-um-jasper)
-29. [Tema claro e escuro](#tema-claro-e-escuro)
-30. [Atalhos de teclado](#atalhos-de-teclado)
-31. [Dúvidas comuns](#dúvidas-comuns)
+7. [Consulta ou fórmula? O caminho dos dados](#consulta-ou-fórmula-o-caminho-dos-dados)
+8. [Fórmulas: criar, testar e validar](#fórmulas-criar-testar-e-validar)
+9. [Tabelas e campos da consulta](#tabelas-e-campos-da-consulta)
+10. [Condições da consulta: quais linhas vêm](#condições-da-consulta-quais-linhas-vêm)
+11. [Mapa de dependências](#mapa-de-dependências)
+12. [Campos, parâmetros, variáveis e expressões](#campos-parâmetros-variáveis-e-expressões)
+13. [Variáveis, totais e grupos](#variáveis-totais-e-grupos)
+14. [Estilos](#estilos)
+15. [Conferir fórmulas](#conferir-fórmulas)
+16. [Consulta SQL e banco de dados](#consulta-sql-e-banco-de-dados)
+17. [Sub-relatórios](#sub-relatórios)
+18. [Listas e conjuntos de dados](#listas-e-conjuntos-de-dados)
+19. [Tabelas](#tabelas)
+20. [Gráficos](#gráficos)
+21. [Tabela cruzada](#tabela-cruzada)
+22. [Relatório novo: modelos e assistente](#relatório-novo-modelos-e-assistente)
+23. [Vários relatórios em abas](#vários-relatórios-em-abas)
+24. [Perguntar ao Aprendiz](#perguntar-ao-aprendiz)
+25. [Fontes no PDF](#fontes-no-pdf)
+26. [Página, orientação e prévia de impressão](#página-orientação-e-prévia-de-impressão)
+27. [Compilar e versões do JasperReports](#compilar-e-versões-do-jasperreports)
+28. [Prévia real (PDF)](#prévia-real-pdf)
+29. [Comparar versões](#comparar-versões)
+30. [Recuperar o .jrxml de um .jasper](#recuperar-o-jrxml-de-um-jasper)
+31. [Tema claro e escuro](#tema-claro-e-escuro)
+32. [Atalhos de teclado](#atalhos-de-teclado)
+33. [Dúvidas comuns](#dúvidas-comuns)
 
 ## Primeiros passos
 
@@ -62,7 +64,7 @@ O caminho de sempre é:
 
 - **Barra de ferramentas** (topo): arquivo, desfazer, copiar e colar, alinhar, zoom, prévia, tema e compilação.
 - **Paleta** (coluna estreita ao lado da folha): as ferramentas para criar elementos. Passe o mouse sobre um ícone para ver o nome.
-- **Dados** (esquerda): consulta SQL, filtro, campos, parâmetros, fórmulas, totais, grupos e estilos. O botão *+ Novo* cria cada um; *Editar* (ou F2) altera o selecionado.
+- **Dados** (esquerda): consulta SQL e as condições dela, filtro do relatório, campos, parâmetros, fórmulas, totais, grupos e estilos. O botão *+ Novo* cria cada um; *Editar* (ou F2) altera o selecionado.
 - **Estrutura** (aba ao lado de Dados): todas as seções e seus elementos, com busca. Um clique seleciona na folha, inclusive elementos escondidos atrás de outros.
 - **Designer** (centro): a folha no tamanho real, com as seções empilhadas. Os nomes das seções ficam na faixa colorida à esquerda da folha.
 - **Propriedades** (direita): o que estiver selecionado — o relatório, uma seção ou um elemento.
@@ -144,13 +146,31 @@ Em Propriedades, na parte **Na impressão** de cada elemento:
 
 Clicando no fundo da folha (fora de seções e elementos), o painel mostra as opções do relatório: o que imprimir quando a consulta não traz dados, título e resumo em páginas separadas, colunas (etiquetas) e imports Java.
 
+## Consulta ou fórmula? O caminho dos dados
+
+Todo relatório passa por quatro etapas, nesta ordem. A faixa no alto das janelas do menu *Dados* mostra em qual você está, e um clique leva às outras.
+
+| Etapa | Quem faz | O que decide | Onde |
+|---|---|---|---|
+| **1. Tabelas e colunas** | o banco | o que buscar | Ctrl+F7 |
+| **2. Condições** | o banco | quais linhas vêm | Shift+F7 |
+| **3. Fórmulas e filtro** | o relatório | o que fazer com as linhas que vieram: calcular, formatar, somar, esconder, descartar | F7 |
+| **4. Folha** | o relatório | onde cada coisa é impressa | Designer |
+
+**Dois lugares filtram, e não são iguais:**
+
+- **Condição da consulta** (etapa 2): o banco nem envia as outras linhas. É o lugar para "só a nota 1234", "só este período", "só esta filial".
+- **Filtro do relatório** (etapa 3): o banco envia tudo, e o relatório descarta. Serve quando a regra depende de uma fórmula, que só existe depois.
+
+> **Atenção:** **Criar um parâmetro não filtra nada.** Ele só guarda o que o usuário informou. Para filtrar, use-o numa condição da consulta. Quem mostra a tela para o usuário preencher é o sistema que chama o relatório.
+
 ## Fórmulas: criar, testar e validar
 
 *Dados → Fórmulas* (F7) reúne todas as fórmulas do relatório, separadas pelo que cada uma faz:
 
 |  |  |
 |---|---|
-| **Filtro do relatório** | Decide **quais linhas entram**. As que ficam de fora não aparecem nem contam nos totais. |
+| **Filtro do relatório** | **Descarta linhas depois que o banco já as enviou**. As descartadas não aparecem nem contam nos totais. Se a regra puder ir para a consulta, a janela avisa. |
 | **Fórmulas** | Calculam um **valor** em cada linha, para mostrar na folha ou usar em outra fórmula. |
 | **Totais e contagens** | Somam, contam ou tiram a média das linhas, no relatório todo ou voltando a zero a cada grupo. |
 | **Grupos** | Abrem um grupo novo quando o resultado muda. |
@@ -162,6 +182,7 @@ As fórmulas são escritas **em português**, e o JasperLivre traduz para o Jasp
 - `{VALOR} entre 100 e 500 e {UF} em ("SP"; "RJ")`
 - `arredondar({VALOR} * 0,1; 2)`
 - `dias_entre({VENCIMENTO}; hoje()) > 30 ou {SITUACAO} está vazio`
+- `cnpj({CNPJ}), cpf({CPF}), cep({CEP}), telefone({FONE}), chave_nfe({CHAVE})`
 - `"Pedido " & {NUMERO} & " de " & texto({DATA}; "dd/MM/yyyy")`
 
 `{CAMPO}` é um campo, `{?PARAMETRO}` um parâmetro e `{@FORMULA}` outra fórmula ou total. Textos vão entre aspas, datas entre `#` (`#31/12/2026#`), decimais com vírgula, e os valores de uma função se separam com `;`. Dois cliques na lista da direita inserem o item no cursor, e a linha *Condição* monta uma comparação pelas listas, sem digitar.
@@ -172,22 +193,44 @@ As fórmulas são escritas **em português**, e o JasperLivre traduz para o Jasp
 
 A fórmula é validada enquanto você escreve, com a explicação do erro. **Testar** (Ctrl+Enter) calcula a fórmula no próprio JasperReports, na versão escolhida, e mostra o resultado linha a linha ao lado dos campos usados: num filtro, quais linhas entram; num total, o acumulado. Os dados são de exemplo ou de um CSV seu, os mesmos da prévia real, e *Parâmetros…* define os valores dos parâmetros. Nada é gravado até *Salvar fórmula*.
 
-Quem prefere Java marca *Java* e escreve a expressão como o JasperReports guarda. Uma fórmula escrita em Java não volta para o português. A fórmula em português fica guardada num comentário no começo da expressão: o `.jrxml` continua normal e abre em qualquer editor. Se a expressão for mudada por fora, ela passa a abrir em Java.
+Quem prefere Java marca *Java* e escreve a expressão como o JasperReports guarda. Uma fórmula escrita em Java não volta para o português, mas o quadro **O que ela faz, em português**, embaixo do código, diz o que ela calcula: *se {CNPJ} está preenchido: {CNPJ} no formato 00.000.000/0000-00; senão: {CPF} no formato 000.000.000-00*. É só leitura: a fórmula não muda. Quando ela usa um código que o JasperLivre não conhece, o quadro não aparece: ele não adivinha.
 
-> **Atenção:** O filtro do relatório roda **depois** que o banco devolveu as linhas. Para tabelas grandes, prefira uma condição na consulta (*Dados → Tabelas e campos*), que nem traz as linhas do banco. E o filtro não pode usar totais: eles só existem depois que as linhas foram escolhidas.
+A fórmula em português fica guardada num comentário no começo da expressão: o `.jrxml` continua normal e abre em qualquer editor. Se a expressão for mudada por fora, ela passa a abrir em Java.
+
+> **Atenção:** O filtro do relatório roda **depois** que o banco devolveu as linhas. Para tabelas grandes, prefira uma [condição da consulta](#condições-da-consulta-quais-linhas-vêm), que nem traz as linhas do banco. E o filtro não pode usar totais: eles só existem depois que as linhas foram escolhidas.
 
 ## Tabelas e campos da consulta
 
-*Dados → Tabelas e campos* (Ctrl+F7) mostra a consulta em partes: as tabelas, as colunas de cada uma e as condições. Os comentários e a formatação do SQL são mantidos.
+*Dados → Tabelas e campos* (Ctrl+F7) mostra o que o relatório busca no banco: as tabelas e as colunas de cada uma. Quais linhas vêm fica em [Condições da consulta](#condições-da-consulta-quais-linhas-vêm). Os comentários e a formatação do SQL são mantidos.
 
 - **+ Tabela**: a tabela, o apelido e como ela se liga às outras (`c.id = p.id_cliente`).
 - **+ Campo**: põe a coluna no `SELECT`, cria o campo com o tipo e, se marcado, a coluna na folha com o título.
-- **+ Condição**: entra no `WHERE`, com parâmetros se quiser.
 - **Tirar**: antes de tirar uma tabela ou coluna, mostra o que sai junto e o que precisa de ajuste. Um Ctrl+Z traz tudo de volta.
 
 O JasperLivre **não se conecta ao banco**. Para escolher as tabelas numa lista em vez de digitar, use *Importar tabelas…*: a janela traz a consulta pronta para Oracle, PostgreSQL, MySQL, SQL Server e Firebird; rode na ferramenta que você já usa, salve em CSV e importe. Também serve um `.sql` com os `CREATE TABLE`. Com as chaves estrangeiras no `.sql`, a ligação entre as tabelas já vem sugerida. Só ficam guardados nomes e tipos, no seu computador.
 
 Consultas com `UNION`, procedimentos e as montadas por `$P!{...}` não são editadas por partes: a janela diz o motivo, e o botão *Editar o SQL…* abre o texto.
+
+## Condições da consulta: quais linhas vêm
+
+*Dados → Condições da consulta* (Shift+F7) mostra o `WHERE` em português, em grupos:
+
+- **TODAS estas precisam valer**: a linha só vem se passar em cada uma (`AND`).
+- **QUALQUER UMA destas basta**: são alternativas, numeradas como *Opção 1*, *Opção 2*… (`OR`).
+
+Clique numa condição para ver o trecho dela marcado no SQL, embaixo.
+
+- **+ E também**: mais uma exigência. **+ Ou então**: uma alternativa. As duas entram ao lado do que está selecionado; sem seleção, valem para a consulta inteira.
+- Escolha a coluna, a comparação e com o que comparar: um **parâmetro**, que o usuário preenche, um valor fixo ou outra coluna. Se o parâmetro não existir, ele é criado junto.
+- **Está no período (duas datas)**: cria a data inicial e a final e inclui o último dia inteiro, até 23:59. A hora que o sistema enviar junto da data é descartada. Escolha o **Banco**: a escrita muda no Oracle, no MySQL e no SQL Server.
+- **Trocar todas / qualquer uma** muda o tipo do grupo. **Desfazer** volta a última mudança feita na janela.
+- O que não couber nas listas se escreve em SQL e aparece com a marca *em SQL*.
+
+**E se o parâmetro vier vazio?** Preencha os campos à direita como o usuário faria: a janela marca o que passa a filtrar, o que fica fora de uso e o que falta. Comparar com um parâmetro vazio não traz nenhuma linha; a exceção é *está na lista*, que sem lista traz todas.
+
+> **Atenção:** Essa simulação não consulta o banco: ela mostra quais condições valem, não quais linhas existem. As prévias do JasperLivre também não: as condições só agem quando o sistema roda o relatório.
+
+**Exemplo:** pedir o número da nota e o período. Em *+ Condição* (ou *+ Ou então*, se já houver outra forma de buscar), escolha a coluna do número, *é igual a*, e digite um nome para o parâmetro. Depois selecione essa condição, clique em *+ E também*, escolha a coluna da data e *está no período*.
 
 ## Mapa de dependências
 
@@ -356,6 +399,16 @@ O botão **Perguntar ao Aprendiz**, no canto direito da barra (e no menu *Ajuda*
 | **quais são os campos?** | Lista os campos com os tipos. Também vale para os *parâmetros* (com o valor padrão) e as *variáveis* (com a expressão), e para um só: *qual a expressão da variável V_TOTAL?* |
 | **descreve o relatório aberto** | Resume a página, as margens, a consulta SQL, os campos, os parâmetros, os grupos, os sub-relatórios e a última compilação. |
 | **por que a compilação falhou?** | Traz as mensagens do compilador e, nos erros comuns, a causa mais provável. |
+| **quais condições tem a consulta?** | Diz em português quais linhas o banco envia, o que acontece se os parâmetros vierem vazios e se o relatório tem filtro próprio. |
+| **explica a fórmula MARGEM** | Diz o que a fórmula faz, o que ela usa e quem a usa, mesmo se for em Java. *Quais fórmulas tem o relatório?* lista todas. |
+| **onde o campo VALOR é usado?** | Mostra do que o campo (ou parâmetro, fórmula ou tabela) depende e quem o usa. *Quais campos não são usados?* lista o que sobra. |
+| **filtra por período pelo campo DATA** | Acrescenta a condição à consulta e cria a data inicial e a final (pede confirmação). Também: *filtra pelo campo CIDADE*, *filtra cliente que contém* e *filtra a partir de DATA*. |
+| **filtra por período pelo campo DATA no Oracle** | O mesmo, escrito para o seu banco. O JasperLivre lembra da escolha. |
+| **muda a fórmula: DOBRO = {VALOR} * 3** | Troca a conta de uma fórmula que já existe e mostra como era (pede confirmação). |
+| **tira a condição do campo DATA** | Tira da consulta as condições que usam o campo ou o parâmetro (pede confirmação) e diz qual parâmetro ficou sem uso. |
+| **cria a fórmula: DOBRO = {VALOR} * 2** | Cria a fórmula em português, depois de conferir. Se um campo não existir, sugere o nome certo. |
+| **abre as condições** | Abre a janela pedida: *tabelas*, *condições*, *fórmulas* ou *dependências*. Essas janelas também têm o botão **Perguntar ao Aprendiz**. |
+| **quais as novidades?** | Conta o que mudou na versão instalada. |
 | **adiciona o campo valor decimal** | Cria o campo e a coluna na tabela, no estilo da primeira coluna e com o formato brasileiro; estreita as colunas se a nova não couber. |
 | **remove o campo cidade** | Apaga o campo, a coluna e o título dela. Pede confirmação. |
 | **usa esta consulta: select ...** | Troca a consulta SQL (pede confirmação) e avisa as colunas sem campo. |
@@ -444,7 +497,8 @@ Em *Exibir → Tema*, ou no botão da lua na barra, escolha o tema **claro** ou 
 | **F2** | Editar o texto ou a expressão do elemento (no painel Dados: editar o item) |
 | **Ctrl+] / Ctrl+[** | Trazer para a frente / Mandar para o fundo |
 | **Alt (arrastando)** | Mover sem as guias de alinhamento |
-| **F7 / Ctrl+F7** | Fórmulas (lá dentro, Ctrl+Enter testa e Ctrl+S salva) / Tabelas e campos da consulta |
+| **Ctrl+F7 / Shift+F7** | Consulta: tabelas e campos / condições (quais linhas vêm) |
+| **F7** | Fórmulas e filtro (lá dentro, Ctrl+Enter testa e Ctrl+S salva) |
 | **F8** | Conferir fórmulas |
 | **F6** | Prévia real (PDF); na janela da prévia, F5 gera de novo e PageUp/PageDown trocam de página |
 | **Ctrl+Shift+setas** | Alinhar à esquerda, direita, topo ou base |

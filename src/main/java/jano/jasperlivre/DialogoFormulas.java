@@ -45,6 +45,11 @@ public class DialogoFormulas extends JDialog {
     private final JButton testar = new JButton("Testar", Icones.de("jasper", 16)), salvar = new JButton("Salvar fórmula", Icones.de("salvar", 16)),
         excluir = new JButton("Excluir…"), naFolha = new JButton("Pôr na folha"), mostrar = new JButton("Mostrar no relatório");
     private final Box condicao = Box.createHorizontalBox();
+    private final JPanel ondeFiltrar = new JPanel(new BorderLayout(10, 0));
+    private final JLabel textoOnde = new JLabel();
+    private final FaixaFluxo faixa = new FaixaFluxo(this::irParaEtapa);
+    /** Abre a janela da consulta: true vai direto para as condições. */
+    Consumer<Boolean> irConsulta;
     private final JComboBox<String> cCampo = new JComboBox<>(), cOperador = new JComboBox<>(), cJunta = new JComboBox<>(new String[]{"e", "ou"});
     private final JTextField cValor = new JTextField(8);
     private final javax.swing.Timer espera = new javax.swing.Timer(350, e -> validar());
@@ -114,6 +119,14 @@ public class DialogoFormulas extends JDialog {
         // ---- editor no meio
         titulo.setFont(titulo.getFont().deriveFont(Font.BOLD, 15f));
         secundario(explicacao);
+        JButton abrirCondicoes = new JButton("Abrir as condições");
+        abrirCondicoes.setToolTipText("Fecha esta janela e abre as condições da consulta");
+        abrirCondicoes.addActionListener(e -> irParaEtapa(FaixaFluxo.Etapa.CONDICOES));
+        JPanel ob = new JPanel(new GridBagLayout());
+        ob.setOpaque(false);
+        ob.add(abrirCondicoes);
+        ondeFiltrar.add(textoOnde); ondeFiltrar.add(ob, BorderLayout.EAST);
+        ondeFiltrar.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 3, 0, 0, AMARELO), new EmptyBorder(2, 8, 2, 4)));
         for (String[] c : CALCULOS) calculo.addItem(c[1]);
         for (String[] t : TIPOS_JAVA) classe.addItem(t[0]);
         classe.setEditable(true);
@@ -164,7 +177,7 @@ public class DialogoFormulas extends JDialog {
 
         JPanel cab = new JPanel();
         cab.setLayout(new BoxLayout(cab, BoxLayout.Y_AXIS));
-        for (JComponent c : new JComponent[]{titulo, explicacao, campos, modo, condicao}) { c.setAlignmentX(LEFT_ALIGNMENT); cab.add(c); cab.add(Box.createVerticalStrut(4)); }
+        for (JComponent c : new JComponent[]{titulo, explicacao, ondeFiltrar, campos, modo, condicao}) { c.setAlignmentX(LEFT_ALIGNMENT); cab.add(c); cab.add(Box.createVerticalStrut(4)); }
         JPanel sulEditor = new JPanel(new BorderLayout(0, 4));
         sulEditor.add(situacao);
         JPanel acoes = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
@@ -173,7 +186,15 @@ public class DialogoFormulas extends JDialog {
         JPanel editor = new JPanel(new BorderLayout(0, 6));
         editor.add(cab, BorderLayout.NORTH);
         editor.add(new JScrollPane(texto));
-        editor.add(sulEditor, BorderLayout.SOUTH);
+        leitura.setEditable(false); leitura.setLineWrap(true); leitura.setWrapStyleWord(true);
+        leitura.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
+        leitura.setBackground(editor.getBackground());
+        painelLeitura.setBorder(BorderFactory.createTitledBorder("O que ela faz, em português (só leitura: a fórmula não muda)"));
+        painelLeitura.add(new JScrollPane(leitura));
+        painelLeitura.setPreferredSize(new Dimension(300, 130));
+        JPanel baixoEditor = new JPanel(new BorderLayout(0, 6));
+        baixoEditor.add(painelLeitura, BorderLayout.NORTH); baixoEditor.add(sulEditor);
+        editor.add(baixoEditor, BorderLayout.SOUTH);
 
         // ---- teste embaixo
         JPanel teste = new JPanel(new BorderLayout(0, 4));
@@ -203,24 +224,28 @@ public class DialogoFormulas extends JDialog {
 
         JSplitPane d2 = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, meio, dir), d1 = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, esq, d2);
         d2.setResizeWeight(1); d2.setBorder(null); d1.setBorder(new EmptyBorder(10, 10, 4, 10));
+        d1.setDividerLocation(250);
+        esq.setMinimumSize(new Dimension(200, 100));
         JButton fechar = new JButton("Fechar"), ajuda = new JButton("Ajuda");
         fechar.addActionListener(e -> fechar());
         ajuda.addActionListener(e -> Ajuda.mostrar(this, "formulas"));
         JPanel sul = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        if (Janela.de(this) != null) sul.add(Janela.de(this).botaoDoAprendiz());
         sul.add(ajuda); sul.add(fechar);
+        add(faixa, BorderLayout.NORTH);
         add(d1);
         add(sul, BorderLayout.SOUTH);
         getRootPane().registerKeyboardAction(e -> fechar(), KeyStroke.getKeyStroke("ESCAPE"), JComponent.WHEN_IN_FOCUSED_WINDOW);
         getRootPane().registerKeyboardAction(e -> testar(), KeyStroke.getKeyStroke("ctrl ENTER"), JComponent.WHEN_IN_FOCUSED_WINDOW);
         getRootPane().registerKeyboardAction(e -> { if (salvar.isEnabled()) salvar(); }, KeyStroke.getKeyStroke("ctrl S"), JComponent.WHEN_IN_FOCUSED_WINDOW);
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
-        addWindowListener(new WindowAdapter() { @Override public void windowClosing(WindowEvent e) { fechar(); } });
+        addWindowListener(new WindowAdapter() { @Override public void windowClosing(WindowEvent e) { fechar(); } @Override public void windowOpened(WindowEvent e) { (nome.isVisible() ? nome : texto).requestFocusInWindow(); } });
 
         montarLista();
         List<Formulas.Formula> l = Formulas.todas(rel);
         if (l.isEmpty()) nova(Formulas.Tipo.VALOR); else { abrir(l.get(0)); selecionarNaLista(l.get(0).no()); }
         conferirTudo();
-        setSize(1180, 780);
+        setSize(1180, 820);
         setLocationRelativeTo(dono);
     }
 
@@ -235,7 +260,37 @@ public class DialogoFormulas extends JDialog {
 
     static String html(String s) { return "<html>" + s.replace("&", "&amp;").replace("<", "&lt;").replace("\n", "<br>") + "</html>"; }
 
+    private void irParaEtapa(FaixaFluxo.Etapa e) {
+        if (e == FaixaFluxo.Etapa.FORMULAS || irConsulta == null || !podeTrocar()) return;
+        dispose();
+        SwingUtilities.invokeLater(() -> irConsulta.accept(e == FaixaFluxo.Etapa.CONDICOES));
+    }
+
+    /** No filtro, diz se a regra poderia ir para a consulta, onde o banco nem envia as outras linhas. */
+    private void explicarOnde() {
+        ondeFiltrar.setVisible(filtro(atual));
+        if (!filtro(atual)) return;
+        String t = texto.getText();
+        boolean pt = portugues.isSelected();
+        Set<String> variaveis = nomes(t, pt ? "\\{@([^}]*)}" : "\\$V\\{([^}]*)}"), camposUsados = nomes(t, pt ? "\\{([^@?}][^}]*)}" : "\\$F\\{([^}]*)}");
+        ConsultaSql q = new ConsultaSql(Dependencias.consultaDe(rel, atual.conjunto()));
+        List<String> doBanco = camposUsados.stream().filter(c -> q.coluna(c) != null).toList();
+        textoOnde.setText("<html><div style='width:300px'>" + (variaveis.isEmpty() && !camposUsados.isEmpty() && doBanco.size() == camposUsados.size()
+            ? "<b>Esta regra pode ir para a consulta.</b> " + esc(String.join(", ", doBanco)) + (doBanco.size() == 1 ? " vem" : " vêm") + " direto do banco: nas condições, as outras linhas nem são enviadas, e o relatório sai mais rápido."
+            : !variaveis.isEmpty() ? "<b>O lugar certo é aqui.</b> A regra usa " + esc(String.join(", ", variaveis)) + ", que só existe depois que o relatório calcula."
+            : "<b>Para escolher quais registros buscar, prefira as condições da consulta.</b> Aqui o banco envia tudo, e o relatório descarta. Use este filtro quando a regra depender de uma fórmula.") + "</div></html>");
+    }
+
+    private static String esc(String s) { return s.replace("&", "&amp;").replace("<", "&lt;"); }
+
+    private static Set<String> nomes(String texto, String padrao) {
+        Set<String> s = new LinkedHashSet<>();
+        for (java.util.regex.Matcher m = java.util.regex.Pattern.compile(padrao).matcher(texto); m.find(); ) s.add(m.group(1));
+        return s;
+    }
+
     private void montarLista() {
+        faixa.atualizar(FaixaFluxo.Etapa.FORMULAS, rel, rel.raiz());
         boolean antes = carregando;
         carregando = true;
         raiz.removeAllChildren();
@@ -326,7 +381,7 @@ public class DialogoFormulas extends JDialog {
         Object[][] op = {
             {Formulas.Tipo.VALOR, "Fórmula de valor", "Calcula um valor em cada linha, para mostrar ou usar noutra fórmula", "expressao"},
             {Formulas.Tipo.TOTAL, "Total ou contagem", "Soma, conta, tira a média…, no relatório todo ou por grupo", "versoes"},
-            {Formulas.Tipo.FILTRO, "Filtro do relatório", "Escolhe quais linhas entram", "buscar"},
+            {Formulas.Tipo.FILTRO, "Filtro do relatório", "Descarta linhas depois que o banco já as enviou", "buscar"},
             {Formulas.Tipo.QUANDO, "Imprimir quando", "Mostra ou esconde o elemento selecionado na folha", "pagina"}};
         for (Object[] o : op) {
             JMenuItem i = new JMenuItem((String) o[1], Icones.de((String) o[3], 16));
@@ -593,7 +648,20 @@ public class DialogoFormulas extends JDialog {
         return null;
     }
 
+    private final JTextArea leitura = new JTextArea();
+    private final JPanel painelLeitura = new JPanel(new BorderLayout());
+
+    /** Uma fórmula em Java ganha, embaixo, a leitura em português: os relatórios antigos têm muitas. */
+    private void lerEmPortugues() {
+        String s = emJava.isSelected() ? LeituraJava.ler(texto.getText(), atual.conjunto()) : null;
+        boolean mostra = s != null && texto.getText().trim().length() > 25;
+        if (mostra && !s.equals(leitura.getText())) { leitura.setText(s); leitura.setCaretPosition(0); }
+        if (painelLeitura.isVisible() != mostra) { painelLeitura.setVisible(mostra); revalidate(); }
+    }
+
     private void validar() {
+        explicarOnde();
+        lerEmPortugues();
         espera.stop();
         int minha = ++validacoes;
         valida = false;

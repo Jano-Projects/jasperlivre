@@ -217,7 +217,7 @@ public class Janela extends JFrame {
      * algumas antes do menu: as divisões da janela usam F6 e F8, e as barras de rolagem, Ctrl+PageUp e Ctrl+PageDown.
      */
     private static final Set<KeyStroke> DA_JANELA = Set.of(tecla(KeyEvent.VK_F1, 0), tecla(KeyEvent.VK_F5, 0), tecla(KeyEvent.VK_F6, 0),
-        tecla(KeyEvent.VK_F7, 0), tecla(KeyEvent.VK_F7, MENU), tecla(KeyEvent.VK_F8, 0), tecla(KeyEvent.VK_F9, 0), tecla(KeyEvent.VK_F9, MENU), tecla(KeyEvent.VK_PAGE_UP, MENU), tecla(KeyEvent.VK_PAGE_DOWN, MENU));
+        tecla(KeyEvent.VK_F7, 0), tecla(KeyEvent.VK_F7, MENU), tecla(KeyEvent.VK_F7, java.awt.event.InputEvent.SHIFT_DOWN_MASK), tecla(KeyEvent.VK_F8, 0), tecla(KeyEvent.VK_F9, 0), tecla(KeyEvent.VK_F9, MENU), tecla(KeyEvent.VK_PAGE_UP, MENU), tecla(KeyEvent.VK_PAGE_DOWN, MENU));
 
     private final KeyEventDispatcher teclasDaJanela = this::teclaDaJanela;
 
@@ -444,12 +444,16 @@ public class Janela extends JFrame {
 
         JMenu da = new JMenu("Dados");
         da.setMnemonic('D');
-        da.add(aFormulas);
+        da.add(tituloDeMenu("No banco: o que vem"));
         da.add(aTabelas);
-        da.add(aMapa);
+        da.add(aCondicoes);
+        da.add(item("Consulta em SQL…", "dados", null, () -> { if (rel != null) dados.editarConsulta(); }));
         da.addSeparator();
+        da.add(tituloDeMenu("No relatório: o que fazer com o que veio"));
+        da.add(aFormulas);
         da.add(item("Filtro do relatório…", "buscar", null, () -> abrirFormulas(Formulas.Tipo.FILTRO)));
-        da.add(item("Consulta SQL…", "dados", null, () -> { if (rel != null) dados.editarConsulta(); }));
+        da.addSeparator();
+        da.add(aMapa);
         mb.add(da);
 
         JMenu r = new JMenu("Relatório");
@@ -1415,6 +1419,20 @@ public class Janela extends JFrame {
         return acoesDaPonte.executar(acao, p, confirmado);
     }
 
+    /** A janela do editor dona de um diálogo; null se não houver. */
+    static Janela de(java.awt.Window w) {
+        while (w != null && !(w instanceof Janela)) w = w.getOwner();
+        return (Janela) w;
+    }
+
+    /** O mesmo botão da barra, para o rodapé das janelas de fórmulas e da consulta: a dúvida aparece é ali. */
+    JButton botaoDoAprendiz() {
+        JButton b = new JButton("Perguntar ao Aprendiz");
+        b.setToolTipText("Abre o Aprendiz ao lado. Pergunte, por exemplo: quais condições tem a consulta?");
+        b.addActionListener(e -> perguntarAoAprendiz());
+        return b;
+    }
+
     void mostrarMensagens() {
         if (divisaoMensagens.getHeight() - divisaoMensagens.getDividerLocation() < 80)
             divisaoMensagens.setDividerLocation(divisaoMensagens.getHeight() - 160);
@@ -1470,23 +1488,31 @@ public class Janela extends JFrame {
         else { esquerda.setSelectedComponent(dados); dados.editarItem(alvo); }
     }
 
-    final Action aFormulas = acao("Fórmulas…", "expressao", tecla(KeyEvent.VK_F7, 0), "Fórmulas, totais e filtro (F7)", () -> abrirFormulas(null));
-    final Action aTabelas = acao("Tabelas e campos…", "tabela", tecla(KeyEvent.VK_F7, MENU), "Tabelas e campos da consulta (Ctrl+F7)", this::abrirTabelas);
+    final Action aFormulas = acao("Fórmulas…", "expressao", tecla(KeyEvent.VK_F7, 0), "Fórmulas, totais e filtro: o que fazer com o que veio do banco (F7)", () -> abrirFormulas(null));
+    final Action aTabelas = acao("Tabelas e campos…", "tabela", tecla(KeyEvent.VK_F7, MENU), "Tabelas e campos: o que buscar no banco (Ctrl+F7)", () -> abrirTabelas(false));
+    final Action aCondicoes = acao("Condições da consulta…", "buscar", tecla(KeyEvent.VK_F7, java.awt.event.InputEvent.SHIFT_DOWN_MASK), "Condições: quais linhas o banco envia (Shift+F7)", () -> abrirTabelas(true));
     final Action aMapa = acao("Mapa de dependências…", "estrutura", null, "Mapa de dependências: quem usa o quê no relatório", () -> abrirMapa(designer.selecionado()));
 
     /** A oficina de fórmulas. onde: um Formulas.Tipo começa uma nova; um Element abre a fórmula dele; null mostra a lista. */
     void abrirFormulas(Object onde) {
         if (rel == null || !aplicarXmlPendente()) return;
         DialogoFormulas d = new DialogoFormulas(this, rel, arquivo, () -> (Compilador.Versao) versao.getSelectedItem(), designer.selecionado(), dados::posicionar, this::irPara);
+        d.irConsulta = this::abrirTabelas;
         if (onde instanceof Formulas.Tipo t) d.nova(t); else if (onde instanceof Element el) d.abrirEm(el);
         d.setVisible(true);
         if (d.mudou && designer.isPrevia()) alternarPrevia(true);
     }
 
-    void abrirTabelas() {
+    /** A consulta por partes; condicoes: abre na aba que diz quais linhas vêm. */
+    void abrirTabelas(boolean condicoes) {
         if (rel == null || !aplicarXmlPendente()) return;
-        new DialogoTabelas(this, rel, dados::inserirColuna, dados::editarConsulta).setVisible(true);
+        DialogoTabelas d = new DialogoTabelas(this, rel, dados::inserirColuna, dados::editarConsulta);
+        d.irFormulas = () -> abrirFormulas(null);
+        if (condicoes) d.mostrarCondicoes();
+        d.setVisible(true);
     }
+
+    private static JMenuItem tituloDeMenu(String s) { JMenuItem i = new JMenuItem(s); i.setEnabled(false); i.setFont(i.getFont().deriveFont(Font.BOLD, 11f)); return i; }
 
     void abrirMapa(Element inicial) {
         if (rel == null || !aplicarXmlPendente()) return;

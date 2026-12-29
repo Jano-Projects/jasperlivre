@@ -537,6 +537,8 @@ public final class FormulaSimples {
         {"Documentos", "cnpj(texto)", "cnpj(|)", "14 dígitos no formato 00.000.000/0000-00."},
         {"Documentos", "cpf(texto)", "cpf(|)", "11 dígitos no formato 000.000.000-00."},
         {"Documentos", "cep(texto)", "cep(|)", "8 dígitos no formato 00000-000."},
+        {"Documentos", "telefone(texto)", "telefone(|)", "10 ou 11 dígitos, com o DDD, no formato (00) 0000-0000 ou (00) 00000-0000."},
+        {"Documentos", "chave_nfe(texto)", "chave_nfe(|)", "Os 44 dígitos da chave de acesso, de quatro em quatro."},
     };
 
     private No funcao(Simbolo s, String f, List<No> a) throws Erro {
@@ -604,6 +606,9 @@ public final class FormulaSimples {
             case "cnpj": args(s, a, 1, Tipo.TEXTO); return mascara(s, a, "(\\\\d{2})(\\\\d{3})(\\\\d{3})(\\\\d{4})(\\\\d{2})", "$1.$2.$3/$4-$5");
             case "cpf": args(s, a, 1, Tipo.TEXTO); return mascara(s, a, "(\\\\d{3})(\\\\d{3})(\\\\d{3})(\\\\d{2})", "$1.$2.$3-$4");
             case "cep": args(s, a, 1, Tipo.TEXTO); return mascara(s, a, "(\\\\d{5})(\\\\d{3})", "$1-$2");
+            case "telefone": args(s, a, 1, Tipo.TEXTO); return mascara(s, a, "(\\\\d{2})(\\\\d{4,5})(\\\\d{4})", "($1) $2-$3");
+            // só os espaços do meio: um grupo de quatro que ainda tenha dígitos depois
+            case "chave_nfe": args(s, a, 1, Tipo.TEXTO); return texto(s, a, x -> x[0] + ".replaceAll(\"\\\\D\", \"\").replaceAll(\"(\\\\d{4})(?=\\\\d)\", \"$1 \")");
             case "soma": case "somar": case "media": case "contar": case "total":
                 throw new Erro("Somas, médias e contagens das linhas são criadas como Total (botão Nova fórmula). Depois, use o total aqui com {@NOME}.", s.pos);
             default:

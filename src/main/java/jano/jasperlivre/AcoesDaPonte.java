@@ -50,19 +50,45 @@ final class AcoesDaPonte {
             case "mudar_titulo" -> naTela(() -> emUmPasso(() -> ponteTitulo(p)));
             case "adicionar_parametro" -> naTela(() -> emUmPasso(() -> ponteParametro(p)));
             case "conferir_formulas" -> ponteConferir();
+            case "explicar_condicoes" -> consultar(this::ponteExplicarCondicoes);
+            case "explicar_formulas" -> consultar(() -> ponteExplicarFormulas(p));
+            case "mostrar_dependencias" -> consultar(() -> ponteDependencias(p));
+            case "listar_sem_uso" -> consultar(this::ponteSemUso);
+            case "adicionar_condicao" -> naTela(() -> emUmPasso(() -> ponteCondicao(p)));
+            case "remover_condicao" -> naTela(() -> emUmPasso(() -> ponteTirarCondicao(p)));
+            case "criar_formula" -> naTela(() -> emUmPasso(() -> ponteCriarFormula(p)));
+            case "mudar_formula" -> naTela(() -> emUmPasso(() -> ponteMudarFormula(p)));
+            case "abrir_tela" -> ponteAbrirTela(p);
+            case "mostrar_novidades" -> Ponte.Resposta.ok(novidades(), Map.of("versao", App.VERSAO));
             default -> Ponte.Resposta.erro(400, "acao_desconhecida", "Ação não declarada.", null, null);
         };
     }
 
     /** Roda na thread da interface, com a janela na frente, e devolve o resultado para a ponte. */
     Ponte.Resposta naTela(java.util.function.Supplier<Ponte.Resposta> s) {
-        return naInterface(() -> { j.toFront(); return s.get(); });
+        return naInterface(() -> {
+            Dialog d = dialogoAberto();
+            // a janela da consulta se atualiza; as outras guardam o que a pessoa está escrevendo
+            if (d != null && !(d instanceof DialogoTabelas)) return Ponte.Resposta.erro(400, "falha_execucao",
+                "A janela **" + d.getTitle() + "** está aberta no JasperLivre. Feche-a e peça de novo.", null, null);
+            String antes = d == null || j.rel == null ? null : j.rel.texto();
+            if (d == null) j.toFront(); else d.toFront();
+            Ponte.Resposta r = s.get();
+            if (antes != null && !antes.equals(j.rel.texto())) ((DialogoTabelas) d).mudouPorFora();
+            return r;
+        });
     }
 
     /** Ação que só lê: não traz a janela para a frente, para não cobrir a resposta no Aprendiz. */
     Ponte.Resposta consultar(java.util.function.Supplier<Ponte.Resposta> s) {
         return naInterface(() -> j.rel == null
             ? Ponte.Resposta.erro(400, "falha_execucao", "Nenhum relatório aberto.", null, null) : s.get());
+    }
+
+    /** O diálogo que está segurando a janela do editor, ou null. */
+    private Dialog dialogoAberto() {
+        for (Window w : Window.getWindows()) if (w instanceof Dialog d && d.isShowing() && d.isModal() && Janela.de(d) == j) return d;
+        return null;
     }
 
     private static Ponte.Resposta naInterface(java.util.function.Supplier<Ponte.Resposta> s) {
@@ -309,6 +335,10 @@ final class AcoesDaPonte {
         int mostrados = campos.size() > MAX_CAMPOS_NO_RESUMO + 5 ? MAX_CAMPOS_NO_RESUMO : campos.size();
         t.append("- Campos (").append(campos.size()).append("): ").append(campos.isEmpty() ? "nenhum" : String.join(", ", campos.subList(0, mostrados)))
          .append(mostrados < campos.size() ? " e mais " + (campos.size() - mostrados) + " (todos: *lista os campos*)" : "").append("\n");
+        CondicoesSql cond = new CondicoesSql(new ConsultaSql(j.rel.consulta()));
+        if (cond.raiz != null) t.append("- Condições da consulta: ").append(cond.folhas().size()).append(" (*quais condições tem a consulta?*)\n");
+        String filtro = Relatorio.expressao(j.rel.raiz(), "filterExpression");
+        if (!filtro.isBlank()) t.append("- Filtro do relatório: ").append(emPortugues(filtro, j.rel.raiz(), true)).append("\n");
         List<String> params = new ArrayList<>();
         for (Element pa : j.rel.parametros()) params.add(pa.getAttribute("name"));
         t.append("- Parâmetros: ").append(params.isEmpty() ? "nenhum" : String.join(", ", params)).append("\n");
@@ -671,7 +701,7 @@ final class AcoesDaPonte {
     /** Ação de consulta: confere as fórmulas do relatório aberto sem compilar (erros de tipo, campos que não existem…). */
     Ponte.Resposta ponteConferir() {
         Object[] alvo = new Object[2];
-        Ponte.Resposta preparo = naTela(() -> {
+        Ponte.Resposta preparo = naInterface(() -> {
             if (j.rel == null) return Ponte.Resposta.erro(400, "falha_execucao", "Nenhum relatório aberto.", null, null);
             try { alvo[0] = new Relatorio(j.rel.texto()); } catch (Exception e) {
                 return Ponte.Resposta.erro(500, "falha_execucao", "Não consegui ler o relatório: " + e.getMessage(), null, null);
@@ -694,5 +724,332 @@ final class AcoesDaPonte {
         if (r.erros() == 0) t.append(r.avisos() == 0 ? "\nPode compilar." : "\nCompila, mas confira os avisos.");
         if (!r.tiposConferidos) t.append("\n(Conferência simples: sem o compilador Java do JDK, os tipos não foram conferidos.)");
         return Ponte.Resposta.ok(t.toString(), Map.of("erros", r.erros(), "avisos", r.avisos()));
+    }
+
+    // ------------------------------------------------------------------ ações da 0.23: condições, fórmulas e dependências
+
+    /** Como a fórmula aparece para quem lê: o português em que foi escrita, a leitura do Java, ou o próprio código. */
+    static String emPortugues(String expressao, Element conjunto, boolean filtro) {
+        String s = FormulaSimples.emPortugues(expressao, conjunto, filtro);
+        if (s == null) s = LeituraJava.ler(expressao, conjunto);
+        return s != null && !s.contains("\n") ? emCodigo(s) : s != null ? "\n```\n" + s.replace("```", "` ` `") + "\n```" : emCodigo(FormulaSimples.soJava(expressao)) + " (em Java)";
+    }
+
+    /** Os parâmetros que têm valor padrão: valem mesmo que o usuário não preencha. */
+    private Set<String> comPadrao() {
+        Set<String> s = new HashSet<>();
+        for (Element e : j.rel.parametros()) {
+            String v = Relatorio.expressao(e, "defaultValueExpression").trim();
+            if (!v.isEmpty() && !v.equals("null")) s.add(e.getAttribute("name"));
+        }
+        return s;
+    }
+
+    /** Ação de consulta: quais linhas o banco envia, e o que o filtro do relatório tira depois. */
+    Ponte.Resposta ponteExplicarCondicoes() {
+        ConsultaSql q = new ConsultaSql(j.rel.consulta());
+        StringBuilder t = new StringBuilder();
+        Map<String, Object> dados = new LinkedHashMap<>();
+        if (j.rel.consulta().isBlank()) t.append("O relatório **").append(j.rel.nome()).append("** não tem consulta SQL.\n");
+        else if (!q.editavel()) t.append("Não consigo separar as condições desta consulta: ").append(q.motivo).append(" Peça: *mostra o sql do relatório*.\n");
+        else {
+            CondicoesSql c = new CondicoesSql(q);
+            dados.put("condicoes", c.folhas().size());
+            if (c.raiz == null) t.append("A consulta de **").append(j.rel.nome()).append("** não tem condições: o banco envia **todas** as linhas.\n");
+            else {
+                t.append("**Na consulta** de ").append(j.rel.nome()).append(", o banco só envia as linhas que passam por aqui:\n");
+                // o recuo mostra quem está dentro de quem
+                t.append("```\n").append(c.emPortugues().replace("```", "` ` `")).append("\n```\n");
+                String falta = CondicoesSql.falta(c.raiz, comPadrao());
+                if (!falta.isEmpty()) t.append("\nSe os parâmetros vierem vazios, **nenhuma linha vem**. O usuário precisa preencher ").append(falta).append(".\n");
+            }
+        }
+        String filtro = Relatorio.expressao(j.rel.raiz(), "filterExpression");
+        t.append(filtro.isBlank() ? "\nO relatório não tem filtro próprio: imprime tudo o que o banco envia."
+            : "\n**No relatório**, depois que as linhas chegam, o filtro só deixa passar: " + emPortugues(filtro, j.rel.raiz(), true));
+        t.append("\n\nPara ver e mudar pela tela: *abre as condições* (Shift+F7).");
+        return Ponte.Resposta.ok(t.toString(), dados);
+    }
+
+    private static final int MAX_FORMULAS_NO_CHAT = 20;
+
+    /** Ação de consulta: o que cada fórmula faz, em português, ou só a que foi pedida pelo nome. */
+    Ponte.Resposta ponteExplicarFormulas(Map<String, Object> p) {
+        List<Formulas.Formula> todas = Formulas.todas(j.rel);
+        if (todas.isEmpty()) return Ponte.Resposta.ok("O relatório **" + j.rel.nome() + "** não tem fórmulas: só mostra o que veio do banco. Para criar uma, peça: `cria a fórmula: DOBRO = {VALOR} * 2`.", Map.of("total", 0));
+        String nome = semMarcas(textoDe(p, "nome"));
+        StringBuilder t = new StringBuilder();
+        if (!nome.isEmpty()) {
+            List<Formulas.Formula> l = todas.stream().filter(f -> mesmoNome(f.nome(), nome)).toList();
+            if (!l.isEmpty()) {
+                Dependencias mapa = new Dependencias(j.rel);
+                for (Formulas.Formula f : l) {
+                    t.append("**").append(f.nome()).append("** (").append(f.tipo().titulo.toLowerCase(Locale.ROOT)).append("): ").append(f.tipo() == Formulas.Tipo.TOTAL ? CALCULOS.getOrDefault(f.dono().getAttribute("calculation"), "total") + " de " : "")
+                        .append(emPortugues(f.texto(), f.conjunto(), f.tipo() == Formulas.Tipo.FILTRO)).append("\n");
+                    Dependencias.Item i = mapa.de(f.dono());
+                    if (i != null) t.append("- Usa: ").append(nomes(i.usa)).append("\n- É usada por: ").append(nomes(i.usadoPor)).append("\n");
+                }
+                return Ponte.Resposta.ok(t.append("\nPara testar com dados: *abre as fórmulas* (F7).").toString(), Map.of("total", l.size()));
+            }
+            t.append("Não achei a fórmula **").append(nome).append("**. Estas são as do relatório:\n\n");
+        }
+        t.append("**").append(j.rel.nome()).append("** · fórmulas: ").append(todas.size()).append("\n");
+        int n = 0;
+        for (Formulas.Tipo tipo : Formulas.Tipo.values()) {
+            List<Formulas.Formula> l = todas.stream().filter(f -> f.tipo() == tipo).toList();
+            if (l.isEmpty()) continue;
+            t.append("\n**").append(tipo.titulo).append("** (").append(l.size()).append(")\n");
+            if (n >= MAX_FORMULAS_NO_CHAT) continue;
+            for (Formulas.Formula f : l) {
+                if (n++ >= MAX_FORMULAS_NO_CHAT) { t.append("- … (todas: *abre as fórmulas*)\n"); break; }
+                String s = emPortugues(f.texto(), f.conjunto(), tipo == Formulas.Tipo.FILTRO);
+                t.append("- ").append(f.nome()).append(": ").append(s.startsWith("\n") ? "uma decisão com vários casos (*explica a fórmula " + f.nome() + "*)" : s.length() > 160 ? s.substring(0, 158) + "…`" : s).append("\n");
+            }
+        }
+        return Ponte.Resposta.ok(t.toString().strip(), Map.of("total", todas.size()));
+    }
+
+    private static String semMarcas(String s) { return s.replaceAll("^\\$[FPV]\\{|^\\{[@?]?|}$", "").trim(); }
+
+    /** Sem acentos, maiúsculas nem pontuação: "cnpj emitente" acha "CNPJ_EMITENTE". */
+    private static boolean mesmoNome(String a, String b) { return chave(a).equals(chave(b)); }
+    private static String chave(String s) { return FormulaSimples.semAcento(s).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", ""); }
+
+    private static String nomes(Collection<Dependencias.Item> l) {
+        if (l.isEmpty()) return "nada";
+        List<String> s = l.stream().map(i -> switch (i.tipo) {
+            case CONDICAO -> "a condição \"" + CondicoesSql.de(i.nome).emPortugues().replaceAll("\\s+", " ") + "\"";
+            case ELEMENTO, SECAO -> i.nome;
+            default -> i.tipo.nome.toLowerCase(Locale.ROOT) + " **" + i.nome + "**";
+        }).distinct().toList();
+        StringBuilder t = new StringBuilder();
+        String antes = "";
+        for (String x : s.subList(0, Math.min(8, s.size()))) {
+            // "campo **A**, **B**": o tipo só aparece quando muda
+            String tipo = x.contains(" **") ? x.substring(0, x.indexOf(" **")) : "";
+            t.append(t.isEmpty() ? "" : ", ").append(!tipo.isEmpty() && tipo.equals(antes) ? x.substring(tipo.length() + 1) : x);
+            antes = tipo;
+        }
+        return t + (s.size() > 8 ? " e mais " + (s.size() - 8) : "");
+    }
+
+    /** Ação de consulta: de onde vem e quem usa um campo, parâmetro, fórmula ou tabela. */
+    Ponte.Resposta ponteDependencias(Map<String, Object> p) {
+        String nome = semMarcas(textoDe(p, "nome"));
+        if (nome.isEmpty()) return Ponte.Resposta.ok("Diga o nome, por exemplo: *onde o campo " + (j.rel.campos().isEmpty() ? "VALOR" : j.rel.campos().get(0).getAttribute("name")) + " é usado?* Para ver tudo: *abre o mapa de dependências*.", Map.of());
+        Dependencias mapa = new Dependencias(j.rel);
+        List<Dependencias.Item> l = mapa.itens.stream().filter(i -> i.tipo != Dependencias.Tipo.CONDICAO && i.tipo != Dependencias.Tipo.ELEMENTO && i.tipo != Dependencias.Tipo.SECAO)
+            .filter(i -> mesmoNome(i.nome, nome) || i.tipo == Dependencias.Tipo.TABELA && mesmoNome(i.nome.split("\\s")[0], nome)).toList();
+        // a coluna do SELECT e o campo têm o mesmo nome: quem interessa é o campo
+        if (l.stream().anyMatch(i -> i.tipo == Dependencias.Tipo.CAMPO)) l = l.stream().filter(i -> i.tipo != Dependencias.Tipo.COLUNA).toList();
+        if (l.isEmpty()) return Ponte.Resposta.ok("Não achei **" + nome + "** entre as tabelas, os campos, os parâmetros e as fórmulas de **" + j.rel.nome() + "**.", Map.of("achados", 0));
+        StringBuilder t = new StringBuilder();
+        for (Dependencias.Item i : l) {
+            int n = Dependencias.alcance(i).size();
+            t.append(i.tipo.nome).append(" **").append(i.nome).append("**\n- Depende de: ").append(nomes(i.usa)).append("\n- É usado por: ").append(nomes(i.usadoPor))
+                .append("\n- ").append(n == 0 ? "Pode sair sem afetar nada." : "Mudar ou tirar afeta " + n + (n == 1 ? " item." : " itens, direta ou indiretamente.")).append("\n");
+        }
+        return Ponte.Resposta.ok(t.append("\nO mapa completo: *abre as dependências*.").toString(), Map.of("achados", l.size()));
+    }
+
+    /** Ação de consulta: o que existe e ninguém usa. */
+    Ponte.Resposta ponteSemUso() {
+        List<Dependencias.Item> l = new Dependencias(j.rel).semUso();
+        if (l.isEmpty()) return Ponte.Resposta.ok("Tudo o que existe em **" + j.rel.nome() + "** é usado em algum lugar.", Map.of("total", 0));
+        StringBuilder t = new StringBuilder("Nada em **" + j.rel.nome() + "** usa estes itens:\n");
+        for (Dependencias.Tipo tipo : Dependencias.Tipo.values()) {
+            List<String> s = l.stream().filter(i -> i.tipo == tipo).map(i -> i.nome).toList();
+            if (!s.isEmpty()) t.append("- ").append(tipo.nome).append(" (").append(s.size()).append("): ").append(String.join(", ", s.subList(0, Math.min(25, s.size())))).append(s.size() > 25 ? " e mais " + (s.size() - 25) : "").append("\n");
+        }
+        return Ponte.Resposta.ok(t.append("\nCuidado: um parâmetro pode ser usado só pelo sistema que chama o relatório.").toString(), Map.of("total", l.size()));
+    }
+
+    /** Uma condição nova na consulta, com os parâmetros que o usuário vai preencher. */
+    Ponte.Resposta ponteCondicao(Map<String, Object> p) {
+        ConsultaSql q = new ConsultaSql(j.rel.consulta());
+        if (j.rel.consulta().isBlank()) return Ponte.Resposta.erro(400, "falha_execucao", "O relatório não tem consulta SQL. Para pôr uma, peça: *usa esta consulta: select ...*", null, null);
+        if (!q.editavel()) return Ponte.Resposta.erro(400, "falha_execucao", "Não consigo mudar esta consulta por partes: " + q.motivo + " Edite o SQL em Dados → Consulta SQL.", null, null);
+        String dito = semMarcas(textoDe(p, "campo"));
+        Element campo = campoCitado(dito);
+        if (campo == null && !chave(dito).isEmpty()) {
+            List<Element> l = j.rel.campos().stream().filter(e -> chave(e.getAttribute("name")).contains(chave(dito))).toList();
+            if (l.size() == 1) campo = l.get(0);
+            else if (l.size() > 1) return Ponte.Resposta.erro(409, "ambiguo", "Mais de um campo tem \"" + dito + "\" no nome. Qual deles?", "campo", l.stream().map(e -> e.getAttribute("name")).toList());
+        }
+        // "filtra as notas por data": nenhum campo se chama assim, mas há os que guardam data
+        if (campo == null && chave(dito).equals("data")) {
+            List<Element> l = j.rel.campos().stream().filter(e -> e.getAttribute("class").matches("java\\.(util\\.Date|sql\\.(Date|Timestamp))")).toList();
+            if (l.size() == 1) campo = l.get(0);
+            else if (l.size() > 1) return Ponte.Resposta.erro(409, "ambiguo", "O relatório tem mais de um campo de data. Qual deles?", "campo", l.stream().map(e -> e.getAttribute("name")).toList());
+        }
+        if (campo == null) return campoFaltando(dito);
+        String nome = campo.getAttribute("name"), classe = campo.getAttribute("class");
+        ConsultaSql.Coluna col = q.coluna(nome);
+        if (col == null || col.expressao().matches("(?is).*\\b(sum|count|avg|min|max)\\s*\\(.*") || ConsultaSql.parametros(col.expressao()).size() > 0)
+            return Ponte.Resposta.erro(400, "falha_execucao", "O campo **" + nome + "** " + (col == null ? "não vem direto de uma coluna da consulta" : "é calculado pela consulta") + ", então ela não pode filtrar por ele. Use o filtro do relatório: *abre o filtro*.", null, null);
+        boolean data = classe.matches("java\\.(util\\.Date|sql\\..*)"), numero = numerico(classe);
+        String como = textoDe(p, "tipo");
+        if (como.isEmpty()) como = data ? "período" : "igual";
+        if (como.equals("contém") && (data || numero)) return Ponte.Resposta.erro(400, "parametro_invalido", "O campo " + nome + " é do tipo " + tipoCurto(classe) + ": \"contém\" só serve para texto.", "tipo", null);
+        boolean duas = como.equals("período");
+        CondicoesSql.Op op = switch (como) {
+            case "período" -> data ? CondicoesSql.Op.PERIODO : CondicoesSql.Op.ENTRE;
+            case "contém" -> CondicoesSql.Op.PARECE;
+            case "a partir de" -> data ? CondicoesSql.Op.INICIO_DO_DIA : CondicoesSql.Op.MAIOR_IGUAL;
+            case "até" -> data ? CondicoesSql.Op.FIM_DO_DIA : CondicoesSql.Op.MENOR_IGUAL;
+            default -> data ? CondicoesSql.Op.PERIODO : CondicoesSql.Op.IGUAL;     // uma coluna de data guarda também a hora: "é igual" só acharia a meia-noite
+        };
+        Set<String> usados = ConsultaSql.parametros(j.rel.consulta());
+        // sem a tabela na frente: SERIE, e não PEDIDOS_SERIE; mas CLIENTE continua CLIENTE, mesmo vindo de c.nome
+        String coluna = CondicoesSql.nomeDaColuna(col.expressao()), base = (coluna.matches("[A-Za-z_]\\w*") && coluna.length() < nome.length() && nome.toLowerCase(Locale.ROOT).endsWith("_" + coluna.toLowerCase(Locale.ROOT)) ? coluna : nome).replaceAll("\\W", "_"), tipoParam = data ? "java.util.Date" : classe.isEmpty() ? "java.lang.String" : classe;
+        List<String> nomes = new ArrayList<>(), novos = new ArrayList<>();
+        for (String sufixo : duas ? new String[]{"_INI", "_FIM"} : new String[]{""}) {
+            String n = base + sufixo;
+            for (int k = 2; ; k++) {
+                String este = n;
+                Element ja = j.rel.parametros().stream().filter(e -> e.getAttribute("name").equals(este)).findFirst().orElse(null);
+                if (ja == null) { novos.add(n); break; }
+                // um parâmetro do mesmo tipo que ninguém usa na consulta foi criado para isto
+                if (!usados.contains(n) && ja.getAttribute("class").equals(tipoParam)) break;
+                n = base + sufixo + "_" + k;
+            }
+            nomes.add(n);
+        }
+        List<String> v = new ArrayList<>(nomes.stream().map(n -> "$P{" + n + "}").toList());
+        if (op == CondicoesSql.Op.PERIODO && v.size() == 1) v.add(v.get(0));
+        CondicoesSql.Banco pedido = CondicoesSql.Banco.chamado(textoDe(p, "banco")), banco = pedido != null ? pedido : PainelCondicoes.bancoPadrao(j.rel.consulta());
+        String sql;
+        try { sql = new CondicoesSql(q).acrescentar(null, true, CondicoesSql.escrever(col.expressao(), op, v, banco)); }
+        catch (ConsultaSql.NaoDa e) { return Ponte.Resposta.erro(400, "falha_execucao", "Não consegui acrescentar a condição: " + e.getMessage(), null, null); }
+        for (String n : novos) {
+            Element e = j.rel.novoDadoEm(j.rel.raiz(), "parameter", n, tipoParam);
+            j.rel.editarParametro(e, tipoParam, Modelos.rotulo(nome) + (n.contains("_INI") && duas ? ": inicial" : n.contains("_FIM") && duas ? ": final" : ""), "", true);
+        }
+        if (pedido != null) PainelCondicoes.lembrarBanco(pedido);
+        j.rel.definirConsulta(sql);
+        j.status("Condição sobre " + nome + " acrescentada (Aprendiz).");
+        String lista = String.join("** e **", nomes);
+        return Ponte.Resposta.ok("Acrescentei uma condição à **consulta**: " + (duas ? "**" + nome + "** entre **" + lista + "**" : "**" + nome + "** " + (data && op == CondicoesSql.Op.PERIODO ? "no dia" : como.equals("igual") ? "igual a" : como) + " **" + lista + "**")
+            + (data && op != CondicoesSql.Op.INICIO_DO_DIA ? (v.get(0).equals(v.get(v.size() - 1)) && !como.equals("até") ? " (o dia inteiro)" : " (o último dia entra inteiro)") : "") + ". Ela vale junto com as que já existiam.\n"
+            + (novos.isEmpty() ? "- Usei " + (nomes.size() == 1 ? "o parâmetro que já existia" : "os parâmetros que já existiam") : "- Criei " + (novos.size() == 1 ? "o parâmetro **" : "os parâmetros **") + String.join("** e **", novos) + "**, que o sistema pede ao usuário")
+            + ".\n- Se vier vazio, a condição não traz nenhuma linha." + (como.equals("contém") ? "\n- Use % no lugar de qualquer texto: Maria%." : "")
+            + (data ? "\n- Escrita para **" + banco.nome + "**." + (pedido != null ? " Vou lembrar disso." : " Se o seu banco é outro, desfaça e peça com o nome dele: *filtra pelo campo " + nome + (banco == CondicoesSql.Banco.ORACLE ? " no PostgreSQL*." : " no Oracle*.")) : "")
+            + "\n\nCtrl+Z desfaz. Para ver: *quais condições tem a consulta?*", Map.of("parametros", nomes));
+    }
+
+    /** Tira da consulta as condições sobre um campo, uma coluna ou um parâmetro. */
+    Ponte.Resposta ponteTirarCondicao(Map<String, Object> p) {
+        String dito = semMarcas(textoDe(p, "campo")), sql = j.rel.consulta();
+        ConsultaSql q = new ConsultaSql(sql);
+        if (sql.isBlank() || !q.editavel()) return Ponte.Resposta.erro(400, "falha_execucao", sql.isBlank() ? "O relatório não tem consulta SQL." : "Não consigo mudar esta consulta por partes: " + q.motivo + " Edite o SQL em Dados → Consulta SQL.", null, null);
+        CondicoesSql c = new CondicoesSql(q);
+        if (c.raiz == null) return Ponte.Resposta.erro(400, "falha_execucao", "A consulta não tem condições: o banco envia todas as linhas.", null, null);
+        Element campo = campoCitado(dito);
+        ConsultaSql.Coluna col = campo == null ? null : q.coluna(campo.getAttribute("name"));
+        String expressao = col == null ? "" : chave(col.expressao());
+        java.util.function.Predicate<CondicoesSql.No> alvo = n -> !expressao.isEmpty() && chave(n.coluna).equals(expressao)
+            || expressao.isEmpty() && !n.coluna.isEmpty() && mesmoNome(CondicoesSql.nomeDaColuna(n.coluna), dito)
+            || ConsultaSql.parametros(n.texto).stream().anyMatch(x -> mesmoNome(x, dito));
+        List<String> tiradas = new ArrayList<>();
+        Set<String> antes = ConsultaSql.parametros(sql);
+        boolean opcao = false;
+        try {
+            for (int k = 0; k < 50; k++) {
+                CondicoesSql.No n = c.folhas().stream().filter(alvo).findFirst().orElse(null);
+                if (n == null) break;
+                for (CondicoesSql.No x = n.pai; x != null; x = x.pai) opcao |= x.tipo == CondicoesSql.Tipo.QUALQUER;
+                tiradas.add(CondicoesSql.frase(n));
+                sql = c.remover(n);
+                c = new CondicoesSql(new ConsultaSql(sql));
+                if (c.raiz == null) break;
+            }
+        } catch (ConsultaSql.NaoDa e) { return Ponte.Resposta.erro(400, "falha_execucao", "Não consegui tirar a condição: " + e.getMessage(), null, null); }
+        if (tiradas.isEmpty()) {
+            List<String> l = c.folhas().stream().map(n -> CondicoesSql.nomeDaColuna(n.coluna)).filter(x -> x.matches("[\\w.]+")).distinct().toList();
+            String m = "Nenhuma condição da consulta usa \"" + dito + "\".";
+            return l.isEmpty() ? Ponte.Resposta.erro(400, "falha_execucao", m + " Veja: *quais condições tem a consulta?*", null, null) : Ponte.Resposta.erro(409, "ambiguo", m + " Qual destas?", "campo", l);
+        }
+        j.rel.definirConsulta(sql);
+        j.status("Condição sobre " + dito + " tirada (Aprendiz).");
+        antes.removeAll(ConsultaSql.parametros(sql));
+        Set<String> soltos = new Dependencias(j.rel).semUso().stream().filter(i -> i.tipo == Dependencias.Tipo.PARAMETRO).map(i -> i.nome).collect(java.util.stream.Collectors.toSet());
+        antes.retainAll(soltos);
+        return Ponte.Resposta.ok("Tirei da **consulta**:\n" + tiradas.stream().map(x -> "- " + x + "\n").collect(java.util.stream.Collectors.joining())
+            + (c.raiz == null ? "\nA consulta ficou **sem condições**: o banco envia todas as linhas." : opcao ? "\nEra uma das opções de *QUALQUER UMA destas basta*: confira o que ficou." : "\nAgora mais linhas podem vir do banco.")
+            + (antes.isEmpty() ? "" : "\nNada mais usa " + (antes.size() == 1 ? "o parâmetro **" : "os parâmetros **") + String.join("** e **", antes) + "**. Deixei no relatório, porque o sistema pode enviá-" + (antes.size() == 1 ? "lo" : "los") + ".")
+            + "\n\nCtrl+Z desfaz. Para ver: *quais condições tem a consulta?*", Map.of("tiradas", tiradas.size()));
+    }
+
+    /** "NOME = fórmula": cria a fórmula em português, já conferida. */
+    Ponte.Resposta ponteCriarFormula(Map<String, Object> p) {
+        String dito = textoDe(p, "formula");
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?s)\\s*([\\p{L}_][\\p{L}\\p{N}_ ]*?)\\s*=\\s*(.+)").matcher(dito);
+        String exemplo = "Escreva o nome, um igual e a conta, assim: `cria a fórmula: SITUACAO = se {VALOR} > 1000 então \"Alto\" senão \"Normal\"`";
+        if (!m.matches()) return Ponte.Resposta.erro(400, "parametro_invalido", exemplo, null, null);
+        List<String> l = Ponte.camposDaFrase(m.group(1));
+        if (l.size() != 1) return Ponte.Resposta.erro(400, "parametro_invalido", exemplo, null, null);
+        String nome = l.get(0), texto = m.group(2).trim();
+        if (j.rel.variaveis().stream().anyMatch(v -> mesmoNome(v.getAttribute("name"), nome))) return Ponte.Resposta.erro(400, "parametro_invalido", "Já existe uma fórmula ou total com o nome **" + nome + "**. Para mudar a que existe: `muda a fórmula: " + nome + " = …`. Para criar outra, escolha outro nome.", null, null);
+        FormulaSimples.Traducao t;
+        try { t = FormulaSimples.traduzir(texto, j.rel.raiz(), false); }
+        catch (FormulaSimples.Erro e) { return Ponte.Resposta.erro(400, "parametro_invalido", "Não criei a fórmula. " + e.getMessage() + "\nOs campos vão entre chaves, com o nome certo: *lista os campos*.", null, null); }
+        Formulas.salvarValor(j.rel, j.rel.raiz(), null, nome, t.classe(), FormulaSimples.guardar(texto, t));
+        j.status("Fórmula " + nome + " criada (Aprendiz).");
+        return Ponte.Resposta.ok("Criei a fórmula **" + nome + "** (resultado: " + t.tipo().nome + "):\n```\n" + texto.replace("```", "` ` `") + "\n```\nEla calcula um valor em cada linha; não muda quais linhas vêm. "
+            + "Para testar com dados ou pôr na folha: *abre as fórmulas* (F7). Ctrl+Z desfaz.", Map.of("nome", nome, "classe", t.classe()));
+    }
+
+    /** "NOME = fórmula": troca a conta de uma fórmula que já existe, e mostra como era. */
+    Ponte.Resposta ponteMudarFormula(Map<String, Object> p) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?s)\\s*(?:\\{@)?([\\p{L}_][\\p{L}\\p{N}_ ]*?)}?\\s*=\\s*(.+)").matcher(textoDe(p, "formula"));
+        if (!m.matches()) return Ponte.Resposta.erro(400, "parametro_invalido", "Escreva o nome da fórmula, um igual e a conta nova, assim: `muda a fórmula: DOBRO = {VALOR} * 2`", null, null);
+        String dito = m.group(1).trim(), texto = m.group(2).trim();
+        Element v = j.rel.variaveis().stream().filter(x -> mesmoNome(x.getAttribute("name"), dito.replace(' ', '_')) || mesmoNome(x.getAttribute("name"), dito)).findFirst().orElse(null);
+        List<String> ha = j.rel.variaveis().stream().filter(Formulas::ehFormula).map(x -> x.getAttribute("name")).toList();
+        if (v == null) return Ponte.Resposta.erro(400, "parametro_invalido", "Não achei a fórmula **" + dito + "**. " + (ha.isEmpty() ? "O relatório ainda não tem fórmulas; para criar: `cria a fórmula: " + dito.replace(' ', '_') + " = …`" : "As que existem: " + String.join(", ", ha) + "."), null, null);
+        String nome = v.getAttribute("name");
+        if (!Formulas.ehFormula(v)) return Ponte.Resposta.erro(400, "parametro_invalido", "**" + nome + "** é um total, e não uma fórmula de cada linha. Mude em *abre as fórmulas* (F7).", null, null);
+        FormulaSimples.Traducao t;
+        try { t = FormulaSimples.traduzir(texto, j.rel.raiz(), false); }
+        catch (FormulaSimples.Erro e) { return Ponte.Resposta.erro(400, "parametro_invalido", "Não mudei a fórmula. " + e.getMessage() + "\nOs campos vão entre chaves, com o nome certo: *lista os campos*.", null, null); }
+        String volta = Formulas.circular(j.rel.raiz(), nome, t.java());
+        if (volta != null) return Ponte.Resposta.erro(400, "parametro_invalido", "Não mudei: a fórmula acabaria usando a si mesma (" + volta + ").", null, null);
+        String antes = emPortugues(Relatorio.filho(v, "variableExpression").getTextContent(), j.rel.raiz(), false), classe = v.getAttribute("class");
+        Formulas.salvarValor(j.rel, j.rel.raiz(), v, nome, t.classe(), FormulaSimples.guardar(texto, t));
+        j.status("Fórmula " + nome + " mudada (Aprendiz).");
+        return Ponte.Resposta.ok("Mudei a fórmula **" + nome + "** (resultado: " + t.tipo().nome + "). Era:\n```\n" + antes.replace("`", "").strip() + "\n```\nAgora é:\n```\n" + texto.replace("```", "` ` `") + "\n```\n"
+            + (classe.equals(t.classe()) ? "" : "O tipo do resultado mudou. Confira quem a usa: *onde a fórmula " + nome + " é usada?*\n") + "Ctrl+Z desfaz.", Map.of("nome", nome, "classe", t.classe()));
+    }
+
+    /** Leva a pessoa à janela certa. Responde antes de abrir: a janela segura a tela até ser fechada. */
+    Ponte.Resposta ponteAbrirTela(Map<String, Object> p) {
+        String tela = textoDe(p, "tela");
+        Map<String, Runnable> telas = new LinkedHashMap<>();
+        telas.put("condições", () -> j.abrirTabelas(true));
+        telas.put("tabelas", () -> j.abrirTabelas(false));
+        telas.put("fórmulas", () -> j.abrirFormulas(null));
+        telas.put("filtro", () -> j.abrirFormulas(Formulas.Tipo.FILTRO));
+        telas.put("dependências", () -> j.abrirMapa(null));
+        Runnable abre = telas.get(tela);
+        if (abre == null) return Ponte.Resposta.erro(409, "ambiguo", "Qual tela?", "tela", List.copyOf(telas.keySet()));
+        return naTela(() -> {
+            if (j.rel == null) return Ponte.Resposta.erro(400, "falha_execucao", "Nenhum relatório aberto.", null, null);
+            if (dialogoAberto() != null) return Ponte.Resposta.erro(400, "falha_execucao", "A janela **" + dialogoAberto().getTitle() + "** já está aberta. As etapas no alto dela levam às outras.", null, null);
+            SwingUtilities.invokeLater(abre);
+            return Ponte.Resposta.ok(switch (tela) {
+                case "condições" -> "Abri as **condições da consulta** (Shift+F7): quais linhas o banco envia.";
+                case "tabelas" -> "Abri as **tabelas e campos** (Ctrl+F7): o que buscar no banco.";
+                case "fórmulas" -> "Abri as **fórmulas** (F7): o que fazer com o que veio do banco.";
+                case "filtro" -> "Abri o **filtro do relatório** (F7): o que descartar depois que as linhas chegam. Se a regra só usa colunas do banco, prefira *abre as condições*.";
+                default -> "Abri o **mapa de dependências**: quem usa o quê no relatório.";
+            }, Map.of("tela", tela));
+        });
+    }
+
+    /** O que mudou nesta versão, para o Aprendiz contar sem depender de um addon atualizado. */
+    static String novidades() {
+        try (java.io.InputStream e = AcoesDaPonte.class.getResourceAsStream("novidades.md")) {
+            return new String(e.readAllBytes(), StandardCharsets.UTF_8).strip();
+        } catch (IOException | NullPointerException e) { return "JasperLivre " + App.VERSAO + ". As novidades estão no menu Ajuda."; }
     }
 }
