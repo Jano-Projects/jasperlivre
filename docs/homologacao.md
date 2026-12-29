@@ -17,9 +17,11 @@ publicar**, confere cada um. Se alguma plataforma falhar, a versão não é publ
 | Ubuntu (LTS) | `ubuntu:latest` | o mesmo, com o `.deb` |
 | Ubuntu (mais recente) | `ubuntu:rolling` | o mesmo, com o `.deb` |
 | Fedora (mais recente) | `fedora:latest` | o mesmo, com o `.rpm` |
-| Windows | `windows-2022` | o aplicativo que vai dentro do instalador tem `JasperLivre.exe`, Java e editor; versão certa; **compila um relatório** com o Java embutido, em cada versão do JasperReports |
+| Windows | `windows-2022` | o aplicativo que vai dentro do instalador tem `JasperLivre.exe`, Java e editor; versão certa; **compila um relatório** com o Java embutido, em cada versão do JasperReports; depois o `.exe` é instalado, o programa **abre pelo `JasperLivre.exe`** (o mesmo do ícone) e é desinstalado |
 
-No Windows, a instalação do `.exe` em si (assistente, atalhos e desinstalação) fica no roteiro manual abaixo.
+No Windows, as telas do assistente e os atalhos ficam no roteiro manual abaixo: a instalação automática é silenciosa
+e roda como administrador. Vale abrir o programa também com um usuário comum, porque o `JasperLivre.exe` não é assinado
+e a proteção do computador pode responder "Acesso negado".
 
 A cada envio para a `main` e em cada pull request, o workflow [Testes](../.github/workflows/testes.yml)
 roda as etapas de `ferramentas/testar.sh`.
