@@ -1,5 +1,55 @@
 # Histórico de versões
 
+## 1.0.0 (LTS) — 2026-12-29
+
+A primeira versão de **suporte prolongado**. Traz poucas novidades: o trabalho foi procurar erros em tudo o que o programa já fazia, com baterias de testes que comparam cada resultado com o do próprio JasperReports, e consertá-los. A série 1.0 recebe só correções (veja [Versões](https://github.com/Jano-Projects/jasperlivre/blob/main/CONTRIBUTING.md#versões)).
+
+### Novo
+- **Datas que o sistema envia como texto**: nas *Condições da consulta*, a opção **O sistema envia a data como texto (31/12/2026)** cria o parâmetro como texto e faz a conversão no SQL, com a escrita de cada banco. É a saída para *Long cannot be cast to Date* e *Erro ao converter o parâmetro*.
+- **Aviso quando o arquivo mudou no disco**: se outro programa alterou o `.jrxml` aberto, o editor pergunta antes de gravar por cima.
+- **Mensagens em português** para arquivo que sumiu, sem permissão, disco cheio ou XML com defeito (com a linha). Os botões das janelas também ficam em português em qualquer sistema.
+- Fórmulas em português aceitam `numero("1.234,56")`, com ponto de milhar.
+
+### Conferência (F8)
+- Diz que a impressão **para** só quando ela para mesmo. Um campo vazio em `$F{X}.trim()` ou `$F{QTD} * 2` não derruba o relatório: sai "null" ou em branco, e agora isso é uma dica.
+- Aponta o que de fato derruba o relatório inteiro e passava em silêncio: `DecimalFormat.format` com o campo vazio, `Integer.parseInt` e `new BigDecimal` com um texto que não é número. Também dá a dica do `substring` maior que o texto.
+- Sem alarme falso nas funções do JasperReports (`TODAY()`, `YEAR()`, `TEXT()`…), nas condições de estilos usados em tabelas cruzadas e listas e nos parâmetros que o JasperReports cria sozinho.
+- O mesmo erro em várias expressões aparece em todas, e não só na primeira.
+- Novas regras de layout conferidas antes de compilar: cabeçalho e rodapé de grupo que não cabem na página, e ordenação por um campo que não existe.
+
+### Consulta e condições
+- Tirar uma coluna de um `SELECT` com `GROUP BY 1` ou `ORDER BY 2` ajusta as posições. Antes, o agrupamento ou a ordem mudava sem aviso.
+- Entende `WITH (NOLOCK)` do SQL Server, `tabela@link` e `q'[...]'` do Oracle, e `coluna::text` do PostgreSQL.
+
+### Prévias e fórmulas
+- A prévia rápida calcula como o JasperReports em casos de valor vazio, comparação, arredondamento e datas que saíam diferentes.
+- `somar_dias` conta dias do calendário, sem errar por uma hora na troca do horário de verão.
+- Fórmulas salvas por versões antigas continuam aparecendo em português.
+
+### Arquivos e edição
+- Abre `.jrxml` em UTF-16 e Windows-1252, com aspas curvas e €, sem trocar acentos.
+- Mantém as quebras de linha do arquivo (Windows ou Linux), para o controle de versões não mostrar o arquivo inteiro como mudado.
+- Se a gravação de *Salvar como* falhar, o relatório continua ligado ao arquivo de antes.
+- Renomear um campo atualiza também a ordenação e as cláusulas `$X{IN, …}`. Copiar um mapa ou outro componente entre relatórios leva os prefixos do XML.
+
+### Pelo Aprendiz (Ponte Jano)
+- *filtra por período pelo campo DATA com datas como texto* cria a condição para os sistemas que enviam texto. Se a consulta já trabalha assim, a condição nova segue o mesmo jeito sozinha.
+- O JasperLivre confere cada pedido antes de executar (ação, parâmetros, tipos, escolhas) e recusa sem confirmação o que grava ou apaga.
+- Mais jeitos de perguntar: *quais linhas o banco envia?*, *o que a consulta filtra?*, *o que mudou nesta versão?*. *Remove a condição do campo NOME* não é mais confundido com tirar o campo. Para campos chamados DATA, use o Aprendiz 2.32 ou mais novo.
+- Um pedido feito enquanto o programa abre espera a janela em vez de falhar.
+
+### Testes
+- Sete **baterias** em `testes/baterias/`: conferência × compilador, prévia × JasperReports, fórmulas sorteadas, edições com desfazer e refazer, consultas SQL de cinco bancos, ponte e uso ao acaso da tela.
+- `ferramentas/testar.sh` roda as etapas em paralelo e isola a pasta de usuário de cada teste de tela.
+
+## 0.23.1 — 2026-12-29
+
+### Correções
+- **Conferência sem alarme falso**: expressões que chamam métodos com exceção declarada, como `new java.text.SimpleDateFormat("dd/MM/yyyy").parse($P{DATA})`, apareciam com o erro *unreported exception*, embora o JasperReports as compile. Dentro de uma função `->` o erro é real e continua apontado, agora em português.
+
+### Ajuda
+- Nos problemas comuns: o que fazer quando o sistema envia a data como texto e o relatório falha com *Long cannot be cast to Date* ou *Erro ao converter o parâmetro*.
+
 ## 0.23.0 — 2026-12-28
 
 ### Consulta ou fórmula: o programa mostra a diferença

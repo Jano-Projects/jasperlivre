@@ -34,6 +34,8 @@ public class Janela extends JFrame {
     static final class Documento {
         Relatorio rel;
         Path arquivo;
+        /** Como o arquivo estava no disco ao abrir ou salvar: se mudou depois, outro programa mexeu nele. */
+        String marca;
         Compilador.Versao versao;
         boolean ouvindo;
     }
@@ -606,6 +608,7 @@ public class Janela extends JFrame {
         }
         d.rel = novo;
         d.arquivo = origem;
+        d.marca = marcaDoArquivo(origem);
         d.ouvindo = false;
         d.versao = null;
         atual = null;
@@ -766,8 +769,28 @@ public class Janela extends JFrame {
         }
     }
 
+    /** Data e tamanho do arquivo no disco; null se ele não existe. */
+    static String marcaDoArquivo(Path p) {
+        try { return p == null ? null : Files.getLastModifiedTime(p).toMillis() + "/" + Files.size(p); }
+        catch (java.io.IOException naoExiste) { return null; }
+    }
+
+    /** O arquivo do documento foi alterado por outro programa depois de aberto ou salvo aqui? */
+    static boolean mudouNoDisco(Documento d) {
+        String agora = marcaDoArquivo(d.arquivo);
+        return d.marca != null && agora != null && !agora.equals(d.marca);
+    }
+
     boolean salvar(boolean comoNovo) {
         if (!aplicarXmlPendente()) return false;
+        if (arquivo != null && !comoNovo && mudouNoDisco(atual)) {
+            Object[] opcoes = {"Salvar com outro nome…", "Substituir", "Cancelar"};
+            int o = JOptionPane.showOptionDialog(this, "Outro programa alterou " + arquivo.getFileName() + " depois que ele foi aberto aqui.\n\n"
+                + "Se substituir, o que foi feito lá se perde.", "O arquivo mudou no disco", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, opcoes, opcoes[0]);
+            if (o == 0) comoNovo = true;
+            else if (o != 1) return false;
+        }
+        Path destino = arquivo;
         if (arquivo == null || comoNovo) {
             JFileChooser fc = new JFileChooser(PREFS.get("pasta", System.getProperty("user.home")));
             fc.setFileFilter(new FileNameExtensionFilter("Relatórios JasperReports (*.jrxml)", "jrxml"));
@@ -777,16 +800,26 @@ public class Janela extends JFrame {
             if (!p.toString().toLowerCase().endsWith(".jrxml")) p = Paths.get(p + ".jrxml");
             if (Files.exists(p) && !p.equals(arquivo) && JOptionPane.showConfirmDialog(this, p.getFileName() + " já existe. Substituir?",
                 "Salvar", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return false;
-            arquivo = p;
-            atual.arquivo = p;
-            rel.definirPasta(p.getParent());
-            designer.setPastaBase(p.getParent());
-            PREFS.put("pasta", p.getParent().toString());
+            p = p.toAbsolutePath();
+            Documento outro = documentoDe(p);
+            if (outro != null && outro != atual) {
+                JOptionPane.showMessageDialog(this, p.getFileName() + " está aberto em outra aba. Feche a outra aba ou escolha outro nome.", "Salvar", JOptionPane.WARNING_MESSAGE);
+                return false;
+            }
+            destino = p;
         }
         try {
             Compilador.Versao v = (Compilador.Versao) versao.getSelectedItem();
             rel.marcarVersao(App.VERSAO, v == null ? null : v.nome);
-            Relatorio.gravarArquivo(arquivo, rel.texto());
+            Relatorio.gravarArquivo(destino, rel.texto());
+            // só agora o documento passa a ser o arquivo novo: se a gravação falhar, continua no de antes
+            if (!destino.equals(arquivo)) {
+                arquivo = atual.arquivo = destino;
+                rel.definirPasta(destino.getParent());
+                designer.setPastaBase(destino.getParent());
+                PREFS.put("pasta", destino.getParent().toString());
+            }
+            atual.marca = marcaDoArquivo(destino);
             rel.marcarSalvo();
             atualizarAba(atual);
             lembrarRecente(arquivo);
@@ -947,7 +980,7 @@ public class Janela extends JFrame {
             xmlSujo = false;
             return true;
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(this, "O XML tem um erro e não pôde ser aplicado:\n\n" + e.getMessage(),
+            JOptionPane.showMessageDialog(this, "O XML tem um erro e não pôde ser aplicado:\n\n" + explicar(e).replace("O arquivo tem um erro de XML n", "N"),
                 "XML inválido", JOptionPane.ERROR_MESSAGE);
             return false;
         }
@@ -1121,7 +1154,7 @@ public class Janela extends JFrame {
                     if (Files.exists(jrxml)) { if (!fila.contains(jrxml.toAbsolutePath())) fila.add(jrxml.toAbsolutePath()); }
                     else naoEncontrados.add(jrxml.getFileName().toString());
                 }
-            } catch (Exception e) { log("Não foi possível ler " + fila.get(i).getFileName() + ": " + e.getMessage()); }
+            } catch (Exception e) { log("Não foi possível ler " + fila.get(i).getFileName() + ": " + explicar(e)); }
         }
         log("Compilar tudo: " + fila.size() + " relatório(s) com JasperReports " + v.nome + ".");
         for (String n : naoEncontrados) log("  ! sub-relatório sem .jrxml na pasta: " + n);
@@ -1603,9 +1636,23 @@ public class Janela extends JFrame {
     }
 
     void erro(String titulo, Exception e) {
-        log(titulo + ": " + e.getMessage());
+        String s = explicar(e);
+        log(titulo + ": " + s);
         Registro.erro(titulo, e);
-        JOptionPane.showMessageDialog(this, e.getMessage(), titulo, JOptionPane.ERROR_MESSAGE);
+        JOptionPane.showMessageDialog(this, s, titulo, JOptionPane.ERROR_MESSAGE);
+    }
+
+    /** O erro em português: os do sistema de arquivos só trazem o caminho, e os do leitor de XML vêm em inglês. */
+    static String explicar(Throwable e) {
+        String m = e.getMessage() == null || e.getMessage().isBlank() ? "Erro inesperado (" + e.getClass().getSimpleName() + "). Veja Ajuda → Registro de erros." : e.getMessage();
+        if (e instanceof java.nio.file.NoSuchFileException) return "O arquivo (ou a pasta dele) não existe mais:\n" + m;
+        if (e instanceof java.nio.file.AccessDeniedException) return "Sem permissão para usar este arquivo. Ele pode ser só de leitura ou estar aberto em outro programa:\n" + m;
+        if (e instanceof org.xml.sax.SAXParseException) {
+            org.xml.sax.SAXParseException x = (org.xml.sax.SAXParseException) e;
+            return (x.getLineNumber() <= 1 ? "O arquivo não é um relatório .jrxml (não é um XML)." : "O arquivo tem um erro de XML na linha " + x.getLineNumber() + ", coluna " + x.getColumnNumber() + ".") + "\n\nDetalhe: " + m;
+        }
+        if (e instanceof java.io.IOException && m.toLowerCase().matches("(?s).*(no space left|espaço insuficiente|not enough space).*")) return "O disco está cheio: libere espaço e tente de novo. O arquivo que já existia continua inteiro.\n\nDetalhe: " + m;
+        return m;
     }
 
     /** Abre o erros.log (para anexar a um relato de problema) ou diz onde ele ficaria. */

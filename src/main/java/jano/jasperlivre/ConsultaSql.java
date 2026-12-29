@@ -85,6 +85,14 @@ public final class ConsultaSql {
                 l.add(new Token(T.TEXTO, s.substring(ini, i), ini, i, nivel));
                 continue;
             }
+            if ((c == 'q' || c == 'Q') && i + 2 < n && s.charAt(i + 1) == '\'' && !Character.isWhitespace(s.charAt(i + 2))) {   // Oracle: q'[it's]'
+                char a = s.charAt(i + 2), z = a == '[' ? ']' : a == '(' ? ')' : a == '{' ? '}' : a == '<' ? '>' : a;
+                int f = s.indexOf(z + "'", i + 3);
+                if (f < 0) throw new NaoDa("Há um texto q'" + a + " que não foi fechado.");
+                i = f + 2;
+                l.add(new Token(T.TEXTO, s.substring(ini, i), ini, i, nivel));
+                continue;
+            }
             if (c == '"' || c == '`' || c == '[') {
                 int f = s.indexOf(c == '[' ? ']' : c, i + 1);
                 if (f < 0) throw new NaoDa("Há um nome entre " + c + " que não foi fechado.");
@@ -92,6 +100,7 @@ public final class ConsultaSql {
                 i = f + 1;
                 continue;
             }
+            if (s.startsWith("::", i)) { i += 2; l.add(new Token(T.SIMBOLO, "::", ini, i, nivel)); continue; }   // PostgreSQL: a::text
             if (Character.isLetter(c) || c == '_' || c == '#' || c == '@' || c == ':' && i + 1 < n && Character.isLetter(s.charAt(i + 1))) {
                 i++;
                 while (i < n && (Character.isLetterOrDigit(s.charAt(i)) || "_$#".indexOf(s.charAt(i)) >= 0)) i++;
@@ -165,6 +174,11 @@ public final class ConsultaSql {
         return t.nivel == 0 && t.t == T.PALAVRA && FIM_DE_CLAUSULA.contains(t.v.toUpperCase(Locale.ROOT)) && !(k > 0 && tokens.get(k - 1).simbolo("."));
     }
 
+    private static final Set<String> DICAS = Set.of("NOLOCK", "READPAST", "READUNCOMMITTED", "READCOMMITTED", "ROWLOCK", "UPDLOCK", "HOLDLOCK", "NOWAIT", "INDEX", "TABLOCK", "PAGLOCK", "NOEXPAND", "FORCESEEK");
+
+    /** (NOLOCK) sem o WITH, do SQL Server: o parêntese é uma dica, e não os argumentos de uma função. */
+    private boolean dica(int k) { return k + 1 < tokens.size() && tokens.get(k).simbolo("(") && DICAS.contains(tokens.get(k + 1).v.toUpperCase(Locale.ROOT)); }
+
     private int procurar(int de, int ate, String palavra) {
         for (int k = de; k < ate; k++) if (tokens.get(k).nivel == 0 && tokens.get(k).eh(palavra) && !tokens.get(Math.max(0, k - 1)).simbolo(".")) return k;
         return -1;
@@ -220,6 +234,9 @@ public final class ConsultaSql {
             else if (!p.simbolo(".") && !(p.t == T.SIMBOLO && !p.v.equals(")")) && !u.eh("END") && !u.eh("NULL")) { nome = u.v; fimExpr = ate - 1; }
             else if (p.simbolo(".")) nome = u.v;
         } else if (ate - de == 1 && u.t == T.PALAVRA) nome = u.v;
+        // PostgreSQL: a.nome::text continua se chamando nome
+        if (nome.isEmpty()) for (int k = de + 1; k + 1 < ate; k++)
+            if (tokens.get(k).nivel == 0 && tokens.get(k).simbolo("::") && tokens.get(k - 1).t == T.PALAVRA && (k - 1 == de || k - 3 == de && tokens.get(k - 2).simbolo("."))) { nome = tokens.get(k - 1).v; break; }
         nome = nome.replaceAll("[\"`\\[\\]]", "");
         if (u.simbolo("*")) nome = "*";
         Set<String> d = donos(de, fimExpr);
@@ -244,13 +261,21 @@ public final class ConsultaSql {
                 if (tokens.get(k).t != T.PALAVRA) return tokens.get(k).t == T.PARAMETRO ? "A tabela vem de um parâmetro (" + tokens.get(k).v + ")." : "Não entendi o FROM perto de \"" + tokens.get(k).v + "\".";
                 k++;
                 while (k + 1 < ate && tokens.get(k).simbolo(".")) k += 2;
+                if (k < ate && tokens.get(k).v.startsWith("@") && tokens.get(k).ini == tokens.get(k - 1).fim) {   // Oracle: tabela@link
+                    k++;
+                    while (k + 1 < ate && tokens.get(k).simbolo(".")) k += 2;
+                }
                 fimNome = tokens.get(k - 1).fim;
-                if (k < ate && tokens.get(k).simbolo("(") ) { k++; while (k < ate && tokens.get(k).nivel > 0) k++; k++; fimNome = tokens.get(k - 1).fim; }
+                if (k < ate && tokens.get(k).simbolo("(") && !dica(k)) { k++; while (k < ate && tokens.get(k).nivel > 0) k++; k++; fimNome = tokens.get(k - 1).fim; }
             }
             String apelido = "";
             if (k < ate && tokens.get(k).eh("AS")) k++;
-            if (k < ate && tokens.get(k).t == T.PALAVRA && !tokens.get(k).eh("ON") && !tokens.get(k).eh("USING") && !tokens.get(k).eh("OUTER") && !JUNCAO.contains(tokens.get(k).v.toUpperCase(Locale.ROOT)))
+            if (k < ate && tokens.get(k).t == T.PALAVRA && !tokens.get(k).eh("ON") && !tokens.get(k).eh("USING") && !tokens.get(k).eh("OUTER") && !(tokens.get(k).eh("WITH") && k + 1 < ate && tokens.get(k + 1).simbolo("(")) && !JUNCAO.contains(tokens.get(k).v.toUpperCase(Locale.ROOT)))
                 apelido = tokens.get(k++).v.replaceAll("[\"`\\[\\]]", "");
+            // SQL Server: WITH (NOLOCK) ou (NOLOCK) depois da tabela
+            boolean com = k + 1 < ate && tokens.get(k).eh("WITH") && tokens.get(k + 1).simbolo("(");
+            if (com) k++;
+            if (com || k < ate && dica(k)) { k++; while (k < ate && tokens.get(k).nivel > 0) k++; k++; }
             int on = k;
             while (k < ate && !(tokens.get(k).nivel == 0 && (tokens.get(k).simbolo(",") || tokens.get(k).t == T.PALAVRA && JUNCAO.contains(tokens.get(k).v.toUpperCase(Locale.ROOT))
                 && !(k + 1 < ate && tokens.get(k + 1).simbolo("("))))) k++;
@@ -386,8 +411,19 @@ public final class ConsultaSql {
         int i = colunas.indexOf(c);
         // até a coluna seguinte: o comentário ao lado da anterior continua com ela
         String s = i < colunas.size() - 1 ? trocar(c.ini, colunas.get(i + 1).ini, "") : trocar(colunas.get(i - 1).fim, c.fim, "");
-        // o ORDER BY pode citar a coluna pelo nome dela ou pela posição (ORDER BY 2)
         ConsultaSql n = new ConsultaSql(s);
+        // GROUP BY 1: a posição muda, e a da coluna que saiu vira a expressão dela, para o agrupamento ser o mesmo
+        if (n.agrupamento.stream().anyMatch(p -> p.texto.trim().matches("\\d+"))) {
+            List<String> g = new ArrayList<>();
+            for (Parte p : n.agrupamento) {
+                String t = p.texto.trim();
+                int k = t.matches("\\d+") ? Integer.parseInt(t) : 0;
+                g.add(k == i + 1 ? c.expressao : k > i + 1 ? String.valueOf(k - 1) : t);
+            }
+            s = n.trocar(n.agrupamento.get(0).ini, n.fimGrupo, String.join(", ", g));
+            n = new ConsultaSql(s);
+        }
+        // o ORDER BY pode citar a coluna pelo nome dela ou pela posição (ORDER BY 2)
         List<String> itens = new ArrayList<>();
         boolean mudou = false;
         for (Parte p : n.ordem) {

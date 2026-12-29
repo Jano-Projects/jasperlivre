@@ -279,9 +279,17 @@ public class TestesModelo {
             .anyMatch(p -> p.nivel == jano.jasperlivre.Conferencia.Nivel.ERRO && p.mensagem.contains("multiply")));
         conferir("imprimir quando precisa ser verdadeiro/falso", uma.apply("$F{NUMERO}", "java.lang.Boolean").erros() == 1);
         conferir("texto comparado com == é aviso", uma.apply("$F{CLIENTE} == \"ACME\"", "java.lang.Boolean").avisos() == 1);
-        conferir("método em campo que pode ser nulo é aviso", uma.apply("$F{CLIENTE}.trim()", null).avisos() == 1);
+        conferir("método em campo que pode ser nulo é só dica: o JasperReports não para por isso",
+            uma.apply("$F{CLIENTE}.trim()", null).avisos() == 0 && uma.apply("$F{CLIENTE}.trim()", null).problemas.size() == 1);
+        conferir("DecimalFormat com campo que pode ser nulo é aviso: esse para a impressão",
+            uma.apply("new java.text.DecimalFormat(\"0.00\").format($F{VALOR})", null).avisos() == 1);
         conferir("com verificação de nulo, sem aviso", uma.apply("$F{CLIENTE} == null ? \"\" : $F{CLIENTE}.trim()", null).problemas.isEmpty());
         conferir("tipo do resultado", uma.apply("$F{VALOR}.add(java.math.BigDecimal.ONE)", null).tipos.get(0).equals("java.math.BigDecimal"));
+        conferir("método que declara exceção não é erro, como no JasperReports",
+            uma.apply("new java.text.SimpleDateFormat(\"dd/MM/yyyy\").parse(\"01/12/2026\")", "java.util.Date").erros() == 0);
+        conferir("exceção dentro de uma função -> continua sendo erro, em português",
+            uma.apply("java.util.stream.Stream.of(\"01/12/2026\").map(s -> new java.text.SimpleDateFormat(\"dd/MM/yyyy\").parse(s)).count()", null).problemas.stream()
+                .anyMatch(p -> p.nivel == jano.jasperlivre.Conferencia.Nivel.ERRO && p.mensagem.contains("ParseException") && !p.mensagem.contains("unreported")));
         conferir("código de barras precisa de texto", uma.apply("$F{NUMERO}", "java.lang.String").erros() == 1);
         conferir("campo inexistente é erro", uma.apply("$F{NAO_EXISTE} + \"x\"", null).problemas.get(0).mensagem.contains("não existe"));
         conferir("sintaxe: parêntese aberto", uma.apply("($F{NUMERO} + 1", null).problemas.stream().anyMatch(p -> p.mensagem.contains("parêntese")));

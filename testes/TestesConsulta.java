@@ -87,6 +87,16 @@ public class TestesConsulta {
         igual("esquema.tabela.coluna", new ConsultaSql("select v.ped.num from v.ped join c on c.i = v.ped.c").colunas.get(0).tabelas(), "[PED]");
         igual("SELECT DISTINCT TOP", new ConsultaSql("select distinct top 10 a.x, a.y from a").colunas.size(), 2);
 
+        // o que cada banco tem de seu
+        ConsultaSql g1 = new ConsultaSql("SELECT c.nome, c.uf, SUM(c.v) total FROM c GROUP BY 1, 2 ORDER BY 2, 1");
+        igual("GROUP BY pela posição: a coluna que saiu continua agrupando", ou(() -> g1.removerColuna(g1.colunas.get(0))), "SELECT c.uf, SUM(c.v) total FROM c GROUP BY c.nome, 1 ORDER BY 1");
+        ConsultaSql nl = new ConsultaSql("SELECT c.nome FROM clientes c WITH (NOLOCK) INNER JOIN pedidos p (NOLOCK) ON p.c = c.id WHERE c.ativo = 1");
+        igual("SQL Server: WITH (NOLOCK)", nl.tabelas.stream().map(t -> t.nome() + "/" + t.apelido() + "/" + t.ligacao()).toList(), "[clientes/c/, pedidos/p/p.c = c.id]");
+        igual("SQL Server: tirar a tabela leva a dica dela", ou(() -> nl.removerTabela(nl.tabela("p"))), "SELECT c.nome FROM clientes c WITH (NOLOCK) WHERE c.ativo = 1");
+        ConsultaSql or = new ConsultaSql("SELECT a.x FROM esq.tabela@link a WHERE a.t = q'[it's]' AND a.k = 1");
+        igual("Oracle: tabela@link e q'[...]'", or.motivo + " " + or.tabelas.get(0).nome() + "/" + or.tabelas.get(0).apelido() + " " + or.condicoes.size(), "null esq.tabela@link/a 2");
+        igual("PostgreSQL: coluna::tipo", new ConsultaSql("SELECT c.nome::text, d.uf::varchar(2), c.v::int AS v FROM c, d").colunas.stream().map(ConsultaSql.Coluna::nome).toList(), "[nome, uf, v]");
+
         for (String[] c : new String[][]{{"select a from t union all select b from u", "UNION"}, {"$P!{SQL}", "parâmetro"}, {"exec proc 1", "Não é um SELECT"}, {"", "vazia"},
             {"select a from $P!{TAB}", "vem de um parâmetro"}, {"select (a from t", "parêntese"}, {"select 'a from t", "aspas"}})
             igual("não edita por partes: " + c[1], String.valueOf(new ConsultaSql(c[0]).motivo).contains(c[1]), true);

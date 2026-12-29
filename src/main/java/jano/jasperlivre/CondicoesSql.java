@@ -117,8 +117,17 @@ public final class CondicoesSql {
 
     private static final Pattern LISTA = Pattern.compile("\\$X\\{\\s*(IN|NOTIN)\\s*,\\s*([^,}]+?)\\s*,\\s*([^,}]+?)\\s*}");
     private static final String PARAMETRO = "\\$P\\{[^}]*}", VALOR_DE_DATA = "(" + PARAMETRO + "|(?i:DATE)\\s*'[^']*'|'[^']*')";
+    /** O parâmetro de texto (31/12/2026) convertido em data, como {@link #textoEmData} escreve em cada banco; e o TO_DATE simples, de quem escreveu à mão. */
+    private static final String APARADO = "(?:SUBSTR(?:ING)?\\s*\\(\\s*)?(?:L?TRIM\\s*\\(\\s*)?(" + PARAMETRO + ")\\s*\\)?\\s*(?:,\\s*1\\s*,\\s*10\\s*\\))?",
+        PEDACO = "SUBSTRING\\s*\\(\\s*CAST\\s*\\(\\s*%s\\s+AS\\s+VARCHAR\\s*\\(\\s*\\d+\\s*\\)\\s*\\)\\s+FROM\\s+%d\\s+FOR\\s+%d\\s*\\)",
+        DE_TEXTO = "TO_DATE\\s*\\(\\s*" + APARADO + "\\s*,\\s*'DD/MM/YYYY'\\s*\\)"
+            + "|STR_TO_DATE\\s*\\(\\s*" + APARADO + "\\s*,\\s*'%d/%m/%Y'\\s*\\)"
+            + "|CONVERT\\s*\\(\\s*DATE\\s*,\\s*" + APARADO + "\\s*,\\s*103\\s*\\)"
+            + "|CAST\\s*\\(\\s*" + PEDACO.formatted("(" + PARAMETRO + ")", 7, 4) + "\\s*\\|\\|\\s*'-'\\s*\\|\\|\\s*" + PEDACO.formatted(PARAMETRO, 4, 2)
+            + "\\s*\\|\\|\\s*'-'\\s*\\|\\|\\s*" + PEDACO.formatted(PARAMETRO, 1, 2) + "\\s+AS\\s+DATE\\s*\\)";
+    private static final Pattern TEXTO_EM_DATA = Pattern.compile("(?is)" + DE_TEXTO);
     /** O dia, sem a hora que o sistema tenha mandado junto. */
-    private static final Pattern SO_O_DIA = Pattern.compile("(?is)(?:CAST\\s*\\(\\s*" + VALOR_DE_DATA + "\\s+AS\\s+DATE\\s*\\)|TRUNC\\s*\\(\\s*" + VALOR_DE_DATA + "\\s*\\))");
+    private static final Pattern SO_O_DIA = Pattern.compile("(?is)(?:" + DE_TEXTO + "|CAST\\s*\\(\\s*" + VALOR_DE_DATA + "\\s+AS\\s+DATE\\s*\\)|TRUNC\\s*\\(\\s*" + VALOR_DE_DATA + "\\s*\\))");
     private static final String DIA = "(?:" + SO_O_DIA.pattern().substring(5) + "|" + VALOR_DE_DATA + ")";
     /** As formas de somar um dia: Oracle, PostgreSQL e Firebird; MySQL; SQL Server. */
     private static final Pattern[] MAIS_UM_DIA = {
@@ -342,10 +351,28 @@ public final class CondicoesSql {
     private static boolean literal(String v) { return v.trim().matches("(?is)(DATE\\s*)?'[^']*'"); }
 
     /** Sem a hora: o sistema pode mandar a data com ela, e o Oracle e o Firebird a usariam. */
-    static String soODia(String v, Banco b) { return literal(v) ? v : b == Banco.ORACLE ? "TRUNC(" + v + ")" : "CAST(" + v + " AS DATE)"; }
+    static String soODia(String v, Banco b) { return literal(v) || TEXTO_EM_DATA.matcher(v.trim()).matches() ? v : b == Banco.ORACLE ? "TRUNC(" + v + ")" : "CAST(" + v + " AS DATE)"; }
+
+    /**
+     * O parâmetro que o sistema envia como texto (31/12/2026, com ou sem a hora) virando data no próprio SQL.
+     * Serve para os sistemas que não sabem enviar uma data de verdade, como os que montam os parâmetros a partir de um menu.
+     */
+    public static String textoEmData(String v, Banco b) {
+        String t = "CAST(" + v + " AS VARCHAR(30))";
+        return switch (b) {
+            case ORACLE -> "TO_DATE(SUBSTR(TRIM(" + v + "), 1, 10), 'DD/MM/YYYY')";
+            case MYSQL -> "STR_TO_DATE(SUBSTRING(TRIM(" + v + "), 1, 10), '%d/%m/%Y')";
+            case SQLSERVER -> "CONVERT(DATE, SUBSTRING(LTRIM(" + v + "), 1, 10), 103)";
+            // o Firebird não tem TO_DATE: aaaa-mm-dd montado aos pedaços serve nele e no PostgreSQL
+            case PADRAO -> "CAST(SUBSTRING(" + t + " FROM 7 FOR 4) || '-' || SUBSTRING(" + t + " FROM 4 FOR 2) || '-' || SUBSTRING(" + t + " FROM 1 FOR 2) AS DATE)";
+        };
+    }
+
+    /** O trecho converte em data um parâmetro que chega como texto? */
+    public static boolean dataComoTexto(String sql) { return TEXTO_EM_DATA.matcher(sql).find(); }
 
     static String maisUmDia(String v, Banco b) {
-        return switch (b) { case ORACLE -> soODia(v, b) + " + 1"; case PADRAO -> "CAST(" + v + " AS DATE) + 1"; case MYSQL -> "DATE_ADD(" + soODia(v, b) + ", INTERVAL 1 DAY)"; case SQLSERVER -> "DATEADD(DAY, 1, " + soODia(v, b) + ")"; };
+        return switch (b) { case ORACLE -> soODia(v, b) + " + 1"; case PADRAO -> (TEXTO_EM_DATA.matcher(v.trim()).matches() ? v : "CAST(" + v + " AS DATE)") + " + 1"; case MYSQL -> "DATE_ADD(" + soODia(v, b) + ", INTERVAL 1 DAY)"; case SQLSERVER -> "DATEADD(DAY, 1, " + soODia(v, b) + ")"; };
     }
 
     /** A comparação em SQL. valores já vêm em SQL ($P{X}, 'texto', 10); PERIODO recebe os dois. */

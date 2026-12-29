@@ -353,7 +353,7 @@ public class DialogoPrevia extends JDialog {
             Files.copy(resultado.pdf, fc.getSelectedFile().toPath(), StandardCopyOption.REPLACE_EXISTING);
             status.setText("PDF salvo: " + fc.getSelectedFile());
         } catch (IOException e) {
-            JOptionPane.showMessageDialog(this, "Não foi possível salvar: " + e.getMessage());
+            JOptionPane.showMessageDialog(this, "Não foi possível salvar: " + Janela.explicar(e));
         }
     }
 

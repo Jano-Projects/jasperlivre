@@ -273,7 +273,7 @@ final class PainelCondicoes extends JPanel {
     /** Uma comparação pelas listas: coluna, comparação e valor. O que não couber nelas se escreve em SQL. */
     private final class FormularioCondicao extends JPanel {
         final JComboBox<String> coluna = new JComboBox<>(), op = new JComboBox<>(), origem = new JComboBox<>(VALOR), v1 = new JComboBox<>(), v2 = new JComboBox<>(), tipo = new JComboBox<>(), banco = new JComboBox<>();
-        final JCheckBox emSql = new JCheckBox("Escrever em SQL");
+        final JCheckBox emSql = new JCheckBox("Escrever em SQL"), comoTexto = new JCheckBox("O sistema envia a data como texto (31/12/2026)");
         final JTextArea sql = new JTextArea(4, 40);
         final JTextField descricao = new JTextField(24);
         final JLabel l1 = new JLabel("Valor"), l2 = new JLabel("Data final"), lTipo = new JLabel("Tipo"), lDesc = new JLabel("Pergunta ao usuário"), lBanco = new JLabel("Banco"), aviso = new JLabel(" "), erro = new JLabel(" ");
@@ -291,7 +291,7 @@ final class PainelCondicoes extends JPanel {
             banco.setSelectedIndex(bancoPadrao(rel.consulta()).ordinal());
             sql.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
             sql.setLineWrap(true); sql.setWrapStyleWord(true);
-            JComponent[][] linhas = {{new JLabel("Coluna"), coluna}, {new JLabel("Comparação"), op}, {new JLabel("Comparar com"), origem}, {l1, v1}, {l2, v2}, {lTipo, tipo}, {lDesc, descricao}, {lBanco, banco}};
+            JComponent[][] linhas = {{new JLabel("Coluna"), coluna}, {new JLabel("Comparação"), op}, {new JLabel("Comparar com"), origem}, {l1, v1}, {l2, v2}, {lTipo, tipo}, {lDesc, descricao}, {new JLabel(), comoTexto}, {lBanco, banco}};
             GridBagConstraints g = new GridBagConstraints();
             g.insets = new Insets(3, 0, 3, 8); g.anchor = GridBagConstraints.WEST;
             for (int i = 0; i < linhas.length; i++) {
@@ -308,8 +308,12 @@ final class PainelCondicoes extends JPanel {
             aviso.setForeground(Tema.textoSecundario());
             for (JLabel l : new JLabel[]{aviso, erro}) { l.setVerticalAlignment(SwingConstants.TOP); l.setPreferredSize(new Dimension(500, 38)); sul.add(l); }
             add(norte, BorderLayout.NORTH); add(miolo); add(sul, BorderLayout.SOUTH);
+            comoTexto.setToolTipText("Marque se o sistema que chama o relatório não envia uma data de verdade, e sim o texto dela. O parâmetro é criado como texto e a consulta faz a conversão.");
+            comoTexto.setSelected(CondicoesSql.dataComoTexto(rel.consulta()));
             if (n != null) preencher(n);
             montando = false;
+            comoTexto.addActionListener(e -> { tipo.setSelectedIndex(tipoJava(comoTexto.isSelected() ? "java.lang.String" : "java.util.Date")); arrumar(comoTexto); });
+            tipo.addActionListener(e -> { if (doDia() && !montando) comoTexto.setSelected(tipo.getSelectedIndex() == tipoJava("java.lang.String")); });
             ActionListener a = e -> arrumar(e.getSource());
             for (JComboBox<?> c : List.of(coluna, op, origem, v1, v2)) c.addActionListener(a);
             for (JComboBox<String> c : List.of(v1, v2)) ((JTextField) c.getEditor().getEditorComponent()).getDocument().addDocumentListener(new DocumentListener() {
@@ -328,6 +332,12 @@ final class PainelCondicoes extends JPanel {
         CondicoesSql.Op[] ops() { return Arrays.stream(CondicoesSql.Op.values()).filter(o -> o != CondicoesSql.Op.ENTRE && o != CondicoesSql.Op.FORA_DO_INTERVALO).toArray(CondicoesSql.Op[]::new); }
         CondicoesSql.Op operacao() { return ops()[op.getSelectedIndex()]; }
         String de(JComboBox<String> c) { return ((JTextField) c.getEditor().getEditorComponent()).getText().trim(); }
+
+        int tipoJava(String classe) { for (int i = 0; i < TIPOS_JAVA.length; i++) if (TIPOS_JAVA[i][0].equals(classe)) return i; return -1; }
+        /** Comparações pelo dia, em que o SQL precisa receber uma data. */
+        boolean doDia() { CondicoesSql.Op o = operacao(); return o == CondicoesSql.Op.PERIODO || o == CondicoesSql.Op.INICIO_DO_DIA || o == CondicoesSql.Op.FIM_DO_DIA; }
+        /** O parâmetro chega como texto? O que já existe diz pelo tipo dele; o que vai ser criado, pela caixinha. */
+        boolean chegaComoTexto(String nome) { Element e = parametro(nome); return e == null ? comoTexto.isSelected() : e.getAttribute("class").isEmpty() || e.getAttribute("class").equals("java.lang.String"); }
 
         void preencher(CondicoesSql.No n) {
             sql.setText(n.texto.trim());
@@ -370,8 +380,9 @@ final class PainelCondicoes extends JPanel {
             for (JComponent c : new JComponent[]{lDesc, descricao}) c.setVisible(cria && !duas);
             boolean dia = duas || o == CondicoesSql.Op.INICIO_DO_DIA || o == CondicoesSql.Op.FIM_DO_DIA;
             lBanco.setVisible(dia); banco.setVisible(dia);
+            comoTexto.setVisible(dia && cria);
             if (quem == coluna || quem == op) {
-                String j = duas || dia || data() ? "java.util.Date" : o == CondicoesSql.Op.NA_LISTA || o == CondicoesSql.Op.FORA_DA_LISTA ? "java.util.Collection" : classe().isEmpty() ? "java.lang.String" : classe();
+                String j = dia && comoTexto.isSelected() ? "java.lang.String" : duas || dia || data() ? "java.util.Date" : o == CondicoesSql.Op.NA_LISTA || o == CondicoesSql.Op.FORA_DA_LISTA ? "java.util.Collection" : classe().isEmpty() ? "java.lang.String" : classe();
                 for (int i = 0; i < TIPOS_JAVA.length; i++) if (TIPOS_JAVA[i][0].equals(j)) tipo.setSelectedIndex(i);
             }
             boolean lista = o == CondicoesSql.Op.NA_LISTA || o == CondicoesSql.Op.FORA_DA_LISTA;
@@ -392,7 +403,7 @@ final class PainelCondicoes extends JPanel {
             if (origem.getSelectedIndex() == 2) return s;
             if (origem.getSelectedIndex() == 0) {
                 if (parametro(s) == null && !s.matches("[A-Za-z_]\\w*")) throw new ConsultaSql.NaoDa("O nome do parâmetro só pode ter letras, números e _, começando por letra.");
-                return "$P{" + s + "}";
+                return doDia() && chegaComoTexto(s) ? CondicoesSql.textoEmData("$P{" + s + "}", CondicoesSql.Banco.values()[banco.getSelectedIndex()]) : "$P{" + s + "}";
             }
             return fixo(s);
         }

@@ -35,4 +35,8 @@ As versões seguem `MAIOR.MENOR.CORREÇÃO`, e cada release tem a tag `vX.Y.Z`:
 - **MENOR**: cada pacote de novidades publicado (elementos, propriedades, recursos do designer);
 - **CORREÇÃO**: só conserto, sem novidade.
 
+### A série 1.0 é LTS
+
+LTS quer dizer suporte prolongado: é a versão para instalar e deixar em uso. As versões `1.0.x` recebem **só correções**, mesmo depois de sair uma `1.1`. Nelas não mudam o jeito de gravar o `.jrxml`, os atalhos, as versões do JasperReports que vêm no instalador nem as ações que o Aprendiz conhece. Uma correção entra na `1.0.x` com um teste que falha sem ela.
+
 Trabalho em andamento fica num ramo, sem tag. A versão é publicada quando a tag chega ao GitHub: veja [Publicar uma versão](docs/desenvolvimento.md#publicar-uma-versão).

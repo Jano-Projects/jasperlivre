@@ -34,6 +34,8 @@ e compila o `.jasper` com **a mesma versão da biblioteca usada pelo seu sistema
 
 ---
 
+> **1.0 é a versão LTS**, de suporte prolongado: recebe só correções, sem mudar o que já funciona. É a indicada para o uso no dia a dia. [O que mudou](CHANGELOG.md) · [Como funcionam as versões](CONTRIBUTING.md#versões)
+
 ## A ideia
 
 Muitos ERPs e sistemas internos imprimem com **JasperReports**: o relatório é um `.jrxml` (o fonte, em XML)
@@ -54,7 +56,7 @@ ele abra sem surpresas. Tudo com software livre, rodando no seu computador.
 - **Comparar versões**: o que mudou entre dois relatórios (`.jrxml` ou `.jasper`), com antes e depois de cada propriedade e relatório em HTML para a homologação.
 - **Fórmulas em português** (F7): filtro do relatório, valores, totais e *imprimir quando* numa janela só, como no Crystal Reports. Escreva `se {VALOR} > 1000 então "Alto" senão "Normal"`, veja a validação na hora e **teste linha a linha no próprio JasperReports** antes de salvar.
 - **Tabelas e campos da consulta** (Ctrl+F7): acrescente e tire tabelas, colunas e condições do `SELECT` sem escrever SQL; o campo e a coluna na folha são criados junto.
-- **Condições da consulta** (Shift+F7): quais linhas o banco envia, em português e em grupos (*todas precisam valer* ou *qualquer uma basta*). Monte pelas listas, crie os parâmetros junto e **simule o que acontece quando um deles vem vazio**.
+- **Condições da consulta** (Shift+F7): quais linhas o banco envia, em português e em grupos (*todas precisam valer* ou *qualquer uma basta*). Monte pelas listas, crie os parâmetros junto e **simule o que acontece quando um deles vem vazio**. Serve também para o sistema que envia a data como texto.
 - **O caminho dos dados** no alto de cada janela: o que roda no banco, o que roda no relatório e onde cada regra deve ficar.
 - **Mapa de dependências**: quem usa o quê, da tabela do banco até o texto na folha, e o que sai junto antes de tirar qualquer coisa.
 - **Conferir fórmulas** (F8): todas as expressões compiladas com os tipos dos campos, como o JasperReports faz, com erros em português e um clique para ir ao elemento. Pega também armadilhas que só aparecem na impressão (campo nulo, texto com `==`, total no título, "Página X de Y") e os erros de layout que o JasperReports só mostra ao compilar (elemento fora da seção, da moldura ou da lista, parâmetro da consulta não declarado).

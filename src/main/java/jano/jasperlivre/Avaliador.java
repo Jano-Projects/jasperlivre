@@ -30,7 +30,21 @@ public final class Avaliador {
         Nulo() { super("nulo", null, false, false); }
     }
 
-    private interface No { Object valor(Contexto c) throws NaoSabe, Nulo; }
+    private interface No {
+        Object valor(Contexto c) throws NaoSabe, Nulo;
+        /** Declarado como texto: nulo + "a" é "nulla", como no Java (e não a expressão inteira nula). */
+        default boolean texto(Contexto c) { return false; }
+        /** Valor primitivo (1, a + b): comparar um nulo com ele para a expressão, em vez de dar falso. */
+        default boolean primitivo() { return false; }
+    }
+
+    private static No marcado(No n, java.util.function.Predicate<Contexto> texto, boolean primitivo) {
+        return new No() {
+            @Override public Object valor(Contexto c) throws NaoSabe, Nulo { return n.valor(c); }
+            @Override public boolean texto(Contexto c) { return texto.test(c); }
+            @Override public boolean primitivo() { return primitivo; }
+        };
+    }
 
     /** Onde a expressão é avaliada: o conjunto de dados (campos, parâmetros e variáveis dele) e a linha (a partir de 1). */
     private record Contexto(Element dataset, int linha) { }
@@ -159,6 +173,11 @@ public final class Avaliador {
     private static Element declaracao(Contexto c, String tag, String nome) {
         for (Element e : filhos(c.dataset, tag)) if (e.getAttribute("name").equals(nome)) return e;
         return null;
+    }
+
+    private static boolean ehTexto(Contexto c, String tag, String nome) {
+        Element d = declaracao(c, tag, nome);
+        return d != null && classeOu(d, "java.lang.String").equals("java.lang.String");
     }
 
     private Object campo(String nome, Contexto c) throws NaoSabe {
@@ -336,14 +355,22 @@ public final class Avaliador {
         if (o instanceof String) return deTexto((String) o, nome, a);
         if (o instanceof Boolean && nome.equals("booleanValue") && n == 0) return o;
         if (o instanceof Number) return deNumero((Number) o, nome, a);
+        if (o instanceof java.time.LocalDateTime && nome.equals("plusDays") && n == 1) {
+            if (a[0] == null) throw new Nulo();
+            return ((java.time.LocalDateTime) o).plusDays(((Number) a[0]).longValue());
+        }
         if (o instanceof Date) {
+            if (o instanceof java.sql.Timestamp && nome.equals("toLocalDateTime") && n == 0) return ((java.sql.Timestamp) o).toLocalDateTime();
             if (nome.equals("getTime") && n == 0) return ((Date) o).getTime();
+            if (n == 1 && a[0] == null && nome.matches("before|after")) throw new Nulo();
             if (n == 1 && a[0] instanceof Date) {
                 if (nome.equals("before")) return ((Date) o).before((Date) a[0]);
                 if (nome.equals("after")) return ((Date) o).after((Date) a[0]);
             }
         }
         if (o instanceof java.text.Format && nome.equals("format") && n == 1) {
+            // DecimalFormat com valor vazio não dá vazio: derruba a impressão, e a prévia não pode dizer que sai em branco
+            if (a[0] == null && o instanceof java.text.NumberFormat) throw new NaoSabe("formatar um valor vazio para a impressão");
             if (a[0] == null) throw new Nulo();
             return ((java.text.Format) o).format(a[0]);
         }
@@ -437,7 +464,12 @@ public final class Avaliador {
         switch (curto(classe)) {
             case "Date": if (n == 0) return new Date(); if (n == 1 && a[0] instanceof Long) return new Date((Long) a[0]); break;
             case "String": if (n == 0) return ""; if (n == 1 && a[0] instanceof String) return a[0]; break;
-            case "BigDecimal": if (n == 1 && (a[0] instanceof String || a[0] instanceof Number)) return a[0] instanceof String ? new BigDecimal((String) a[0]) : decimal(a[0]); break;
+            case "BigDecimal": if (n == 1 && (a[0] instanceof String || a[0] instanceof Number)) {
+                // new BigDecimal(0.1) guarda o double inteiro (0.1000000000000000055…), como no Java
+                if (a[0] instanceof String) return new BigDecimal((String) a[0]);
+                return a[0] instanceof Double || a[0] instanceof Float ? new BigDecimal(((Number) a[0]).doubleValue()) : decimal(a[0]);
+            } break;
+            case "java.sql.Timestamp": if (n == 1 && a[0] instanceof Long) return new java.sql.Timestamp((Long) a[0]); break;
             case "Integer": if (n == 1) return a[0] instanceof String ? (Object) Integer.valueOf((String) a[0]) : (Object) inteiro(a[0]); break;
             case "Long": if (n == 1) return new BigDecimal(emTexto(a[0])).longValueExact(); break;
             case "Double": if (n == 1) return Double.valueOf(emTexto(a[0])); break;
@@ -472,6 +504,17 @@ public final class Avaliador {
         throw new NaoSabe(nome);
     }
 
+    /** Math.min e Math.max, com o tipo que o Java daria: o mais largo dos dois. */
+    private static Object extremo(boolean maior, Object a, Object b) throws NaoSabe, Nulo {
+        if (a == null || b == null) throw new Nulo();
+        if (!(a instanceof Number x) || !(b instanceof Number y) || a instanceof BigDecimal || b instanceof BigDecimal) throw new NaoSabe("Math.max");
+        if (a instanceof Double || b instanceof Double || a instanceof Float || b instanceof Float)
+            return maior ? Math.max(x.doubleValue(), y.doubleValue()) : Math.min(x.doubleValue(), y.doubleValue());
+        long r = maior ? Math.max(x.longValue(), y.longValue()) : Math.min(x.longValue(), y.longValue());
+        if (a instanceof Long || b instanceof Long) return r;
+        return (int) r;
+    }
+
     /** Métodos de classe (String.valueOf…) e as funções do JasperReports mais usadas (IF é tratada à parte, por ser condicional). */
     private static Object funcao(String nome, Object[] a) throws NaoSabe, Nulo {
         int n = a.length;
@@ -486,10 +529,16 @@ public final class Avaliador {
             case "Double.valueOf": case "Double.parseDouble": if (n == 1) return novo("Double", a); break;
             case "Boolean.valueOf": if (n == 1) return novo("Boolean", a); break;
             case "java.sql.Date.valueOf": if (n == 1 && p instanceof String) return java.sql.Date.valueOf((String) p); break;
-            case "Math.min": if (n == 2) return Math.min(inteiro(p), inteiro(a[1])); break;
-            case "Math.max": if (n == 2) return Math.max(inteiro(p), inteiro(a[1])); break;
-            case "Math.round": if (n == 1 && p instanceof Double) return Math.round((Double) p); break;
-            case "BigDecimal.valueOf": if (n == 1) return novo("BigDecimal", a); break;
+            case "Math.min": case "Math.max": if (n == 2) return extremo(curto(nome).endsWith("max"), p, a[1]); break;
+            case "Math.abs":
+                if (n == 1 && p instanceof Integer) return Math.abs((Integer) p);
+                if (n == 1 && p instanceof Long) return Math.abs((Long) p);
+                if (n == 1 && p instanceof Double) return Math.abs((Double) p);
+                if (n == 1 && p == null) throw new Nulo();
+                break;
+            case "Math.round": if (n == 1 && p == null) throw new Nulo(); if (n == 1 && p instanceof Number) return Math.round(((Number) p).doubleValue()); break;
+            case "java.sql.Timestamp.valueOf": if (n == 1 && p instanceof java.time.LocalDateTime) return java.sql.Timestamp.valueOf((java.time.LocalDateTime) p); break;
+            case "BigDecimal.valueOf": if (n == 1 && p == null) throw new Nulo(); if (n == 1 && p instanceof Number) return decimal(p); break;
             case "Integer.toString": case "Objects.toString": if (n == 1) return emTexto(p); break;
             case "TRIM": if (n == 1) return p == null ? null : emTexto(p).trim(); break;
             case "UPPER": if (n == 1) return p == null ? null : emTexto(p).toUpperCase(BR); break;
@@ -543,7 +592,7 @@ public final class Avaliador {
             No sim = ternario();
             exige(":");
             No nao = ternario();
-            return x -> logico(c.valor(x)) ? sim.valor(x) : nao.valor(x);
+            return marcado(x -> logico(c.valor(x)) ? sim.valor(x) : nao.valor(x), x -> sim.texto(x) || nao.texto(x), sim.primitivo() || nao.primitivo());
         }
 
         /** Um lado desconhecido não atrapalha quando o outro já decide (verdadeiro num "ou", falso num "e"). */
@@ -577,7 +626,11 @@ public final class Avaliador {
                 boolean eq = come("==");
                 if (!eq && !come("!=")) return a;
                 No x = a, y = relacao();
-                a = c -> igual(x.valor(c), y.valor(c)) == eq;
+                a = c -> {
+                    Object vx = x.valor(c), vy = y.valor(c);
+                    if (vx == null && y.primitivo() && !y.texto(c) || vy == null && x.primitivo() && !x.texto(c)) throw new Nulo();
+                    return igual(vx, vy) == eq;
+                };
             }
         }
 
@@ -597,7 +650,10 @@ public final class Avaliador {
                 char op = come("+") ? '+' : come("-") ? '-' : 0;
                 if (op == 0) return a;
                 No x = a, y = produto();
-                a = c -> conta(op, x.valor(c), y.valor(c));
+                a = marcado(c -> {
+                    Object vx = x.valor(c), vy = y.valor(c);
+                    return op == '+' && (vx == null || vy == null) && (x.texto(c) || y.texto(c)) ? emTexto(vx) + emTexto(vy) : conta(op, vx, vy);
+                }, c -> op == '+' && (x.texto(c) || y.texto(c)), true);
             }
         }
 
@@ -607,14 +663,14 @@ public final class Avaliador {
                 char op = come("*") ? '*' : come("/") ? '/' : come("%") ? '%' : 0;
                 if (op == 0) return a;
                 No x = a, y = unario();
-                a = c -> conta(op, x.valor(c), y.valor(c));
+                a = marcado(c -> conta(op, x.valor(c), y.valor(c)), c -> false, true);
             }
         }
 
         private No unario() throws NaoSabe {
             espacos();
             if (!ve("!=") && come("!")) { No a = unario(); return c -> !logico(a.valor(c)); }
-            if (come("-")) { No a = unario(); return c -> conta('-', 0, a.valor(c)); }
+            if (come("-")) { No a = unario(); return marcado(c -> conta('-', 0, a.valor(c)), c -> false, true); }
             // conversão: (String) $F{X}, (java.math.BigDecimal) … — só as que não mudam o valor
             java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\(\\s*((?:[a-z]+\\.)*[A-Z]\\w*)\\s*\\)\\s*(?=[$\\w(\"])").matcher(s).region(p, s.length());
             if (m.lookingAt()) { p = m.end(); return unario(); }
@@ -661,7 +717,7 @@ public final class Avaliador {
             if (p >= s.length()) throw falha();
             char ch = s.charAt(p);
             if (ch == '(') { p++; No a = ternario(); exige(")"); return a; }
-            if (ch == '"') { String t = literal('"'); return c -> t; }
+            if (ch == '"') { String t = literal('"'); return marcado(c -> t, c -> true, false); }
             if (ch == '\'') { String t = literal('\''); if (t.length() != 1) throw falha(); char k = t.charAt(0); return c -> k; }
             if (ch == '$') return referencia();
             if (Character.isDigit(ch)) return numero();
@@ -698,9 +754,9 @@ public final class Avaliador {
             String nome = s.substring(p + 3, f);
             p = f + 1;
             switch (t) {
-                case 'F': return c -> campo(nome, c);
-                case 'P': return c -> parametro(nome, c);
-                case 'V': return c -> variavel(nome, c);
+                case 'F': return marcado(c -> campo(nome, c), c -> ehTexto(c, "field", nome), false);
+                case 'P': return marcado(c -> parametro(nome, c), c -> ehTexto(c, "parameter", nome), false);
+                case 'V': return marcado(c -> variavel(nome, c), c -> ehTexto(c, "variable", nome), false);
                 default: throw new NaoSabe("$" + t);
             }
         }
@@ -716,7 +772,7 @@ public final class Avaliador {
                 else if (m.group(2) != null || m.group(3) != null || !suf.isEmpty()) v = Double.parseDouble(m.group(1));
                 else v = Integer.parseInt(m.group(1));
             } catch (NumberFormatException e) { throw falha(); }
-            return c -> v;
+            return marcado(c -> v, c -> false, true);
         }
 
         private String literal(char fim) throws NaoSabe {

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Método que declara exceção (SimpleDateFormat.parse): o JasperReports compila, e a conferência não pode apontar erro. -->
+<jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="data_em_texto" pageWidth="595" pageHeight="842" columnWidth="555" leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20">
+    <parameter name="DATA" class="java.lang.String">
+        <defaultValueExpression><![CDATA["01/12/2026"]]></defaultValueExpression>
+    </parameter>
+    <title>
+        <band height="20">
+            <textField pattern="dd/MM/yyyy">
+                <reportElement x="0" y="0" width="200" height="20"/>
+                <textFieldExpression><![CDATA[$P{DATA} == null ? null : new java.text.SimpleDateFormat("dd/MM/yyyy").parse($P{DATA})]]></textFieldExpression>
+            </textField>
+        </band>
+    </title>
+</jasperReport>

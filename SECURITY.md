@@ -17,4 +17,4 @@ Diga o que acontece, como reproduzir, qual versão e qual sistema você usa. A r
 
 ## Versões que recebem correção
 
-Só a versão mais recente. Baixe a última release.
+A versão mais recente e a série **1.0 (LTS)**, sempre na última correção (`1.0.x`). As versões 0.x não recebem mais correções: atualize para a 1.0.

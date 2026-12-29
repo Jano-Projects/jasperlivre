@@ -390,6 +390,8 @@ public final class Ponte {
                     "quais filtros tem o relatório",
                     "o que filtra o relatório",
                     "quais linhas vêm do banco",
+                    "quais linhas o banco envia",
+                    "o que a consulta filtra",
                     "quais linhas a consulta traz",
                     "quantas condições tem a consulta",
                     "o relatório tem filtro",
@@ -457,7 +459,8 @@ public final class Ponte {
                     "quais fórmulas não são usadas",
                     "o que está sem uso no relatório",
                     "lista os campos sem uso",
-                    "tem campo sem uso"
+                    "tem campo sem uso",
+                    "tem algum campo sem uso"
                   ],
                   "palavras": ["sem uso", "não são usados", "não são usadas", "não é usado"],
                   "consulta": true,
@@ -470,7 +473,8 @@ public final class Ponte {
                   "parametros": {
                     "campo": {"tipo": "texto", "obrigatorio": true, "descricao": "Campo da condição"},
                     "tipo": {"tipo": "escolha", "obrigatorio": false, "opcoes": ["período", "igual", "contém", "a partir de", "até"], "descricao": "Como comparar (data: período; os outros: igual)"},
-                    "banco": {"tipo": "escolha", "obrigatorio": false, "opcoes": ["Oracle", "PostgreSQL", "Firebird", "MySQL", "MariaDB", "SQL Server"], "descricao": "Banco de dados"}
+                    "banco": {"tipo": "escolha", "obrigatorio": false, "opcoes": ["Oracle", "PostgreSQL", "Firebird", "MySQL", "MariaDB", "SQL Server"], "descricao": "Banco de dados"},
+                    "datas": {"tipo": "escolha", "obrigatorio": false, "opcoes": ["como texto", "como data"], "descricao": "Como o sistema envia as datas"}
                   },
                   "exemplos": [
                     "filtra a consulta por um campo",
@@ -480,6 +484,7 @@ public final class Ponte {
                     "filtra pelo período do campo",
                     "cria um filtro por parâmetro na consulta",
                     "cria um filtro por período",
+                    "filtra por período com datas como texto",
                     "adiciona uma condição na consulta pelo campo",
                     "põe uma condição no select com o campo",
                     "traz só as linhas por período do campo"
@@ -496,6 +501,7 @@ public final class Ponte {
                   },
                   "exemplos": [
                     "tira a condição do campo",
+                    "remove a condição do campo",
                     "remove a condição da consulta",
                     "tira o filtro do campo",
                     "remove o filtro por parâmetro",
@@ -548,9 +554,11 @@ public final class Ponte {
                     "o que há de novo no jasperlivre",
                     "o que tem de novo nesta versão",
                     "mostra as novidades",
-                    "quais as novidades desta versão"
+                    "quais as novidades desta versão",
+                    "o que há de novo",
+                    "o que mudou nesta versão"
                   ],
-                  "palavras": ["novidade", "novidades", "de novo no", "de novo nesta", "de novo nessa"],
+                  "palavras": ["novidade", "novidades", "há de novo", "mudou nesta versão", "de novo no", "de novo nesta", "de novo nessa"],
                   "consulta": true,
                   "confirmar": false
                 }
@@ -593,14 +601,66 @@ public final class Ponte {
 
     // ------------------------------------------------------------------ canal (127.0.0.1 + token)
 
+    private static Map<String, Map<String, Object>> acoes;
+
+    /** As ações declaradas no manifesto, pelo nome. */
+    private static synchronized Map<String, Map<String, Object>> acoes() {
+        if (acoes == null) {
+            Map<String, Map<String, Object>> m = new LinkedHashMap<>();
+            for (Object a : (List<?>) ((Map<?, ?>) Json.ler(manifesto())).get("acoes")) {
+                Map<String, Object> o = Json.objeto((Map<?, ?>) a);
+                m.put(String.valueOf(o.get("nome")), o);
+            }
+            acoes = m;
+        }
+        return acoes;
+    }
+
+    /**
+     * O que o contrato da ponte manda conferir antes de executar: ação declarada, parâmetros obrigatórios, tipos,
+     * escolhas da lista e a confirmação das ações que gravam ou apagam. Devolve a recusa, ou null se está tudo certo.
+     * Uma escolha com outra caixa ou sem acento é trocada pela da lista.
+     */
+    static Resposta recusaDoManifesto(String nome, Map<String, Object> parametros, boolean confirmado) {
+        Map<String, Object> acao = acoes().get(nome);
+        if (acao == null) return Resposta.erro(400, "acao_desconhecida", "Ação não declarada.", null, null);
+        for (Map.Entry<?, ?> d : ((Map<?, ?>) acao.get("parametros")).entrySet()) {
+            String campo = String.valueOf(d.getKey());
+            Map<?, ?> regra = (Map<?, ?>) d.getValue();
+            Object v = parametros.get(campo);
+            String descricao = String.valueOf(regra.get("descricao"));
+            if (v == null || v instanceof String s && s.isBlank()) {
+                if (Boolean.TRUE.equals(regra.get("obrigatorio"))) return Resposta.erro(400, "parametro_ausente", "Falta informar: " + descricao + ".", campo, null);
+                continue;
+            }
+            if (v instanceof Map || v instanceof List) return Resposta.erro(400, "parametro_invalido", descricao + ": esperava um texto.", campo, null);
+            if (v instanceof String s && s.indexOf('\0') >= 0) return Resposta.erro(400, "parametro_invalido", descricao + ": há caracteres que não dá para usar.", campo, null);
+            if (regra.get("opcoes") instanceof List<?> opcoes && "escolha".equals(regra.get("tipo"))) {
+                String dito = FormulaSimples.semAcento(v.toString().trim()).toLowerCase(Locale.ROOT);
+                Object achada = opcoes.stream().filter(o -> FormulaSimples.semAcento(o.toString()).toLowerCase(Locale.ROOT).equals(dito)).findFirst().orElse(null);
+                if (achada == null) return Resposta.erro(400, "parametro_invalido", descricao + ": não conheço **" + resumoDoSql(v.toString(), 60) + "**.", campo, opcoes.stream().map(String::valueOf).toList());
+                parametros.put(campo, achada);
+            }
+        }
+        if (Boolean.TRUE.equals(acao.get("confirmar")) && !confirmado)
+            return Resposta.erro(409, "precisa_confirmacao", "Confirme antes: " + acao.get("titulo") + ".", null, null);
+        return null;
+    }
+
     static Resposta executarPedido(Map<String, Object> pedido) {
+        // quem acabou de abrir o editor (o Aprendiz faz isso) já manda o pedido: espera a janela ficar pronta
+        for (int i = 0; i < 100 && executor == null; i++) try { Thread.sleep(100); } catch (InterruptedException x) { Thread.currentThread().interrupt(); break; }
         Executor e = executor;
         if (e == null) return Resposta.erro(500, "falha_execucao", "O JasperLivre ainda está abrindo. Peça de novo em instantes.", null, null);
         Object p = pedido.get("parametros");
-        Map<String, Object> parametros = p instanceof Map<?, ?> m ? Json.objeto(m) : Map.of();
+        if (p != null && !(p instanceof Map<?, ?>)) return Resposta.erro(400, "pedido_invalido", "Os parâmetros precisam vir como nome e valor.", null, null);
+        Map<String, Object> parametros = p instanceof Map<?, ?> m ? Json.objeto(m) : new LinkedHashMap<>();
         try {
+            Resposta recusa = recusaDoManifesto(String.valueOf(pedido.get("acao")), parametros, Boolean.TRUE.equals(pedido.get("confirmado")));
+            if (recusa != null) return recusa;
             return e.executar(String.valueOf(pedido.get("acao")), parametros, Boolean.TRUE.equals(pedido.get("confirmado")));
-        } catch (RuntimeException falha) {
+        } catch (RuntimeException | StackOverflowError falha) {
+            Registro.erro("ponte: " + pedido.get("acao"), falha);
             return Resposta.erro(500, "falha_execucao", "Erro no JasperLivre: " + falha.getMessage(), null, null);
         }
     }
@@ -827,7 +887,7 @@ public final class Ponte {
     /** Leitor e escritor de JSON só com o necessário para a ponte: objeto, lista, texto, número, true/false/null. */
     public static final class Json {
         private final String s;
-        private int i;
+        private int i, fundo;
 
         private Json(String s) { this.s = s; }
 
@@ -859,6 +919,11 @@ public final class Ponte {
         }
 
         private Object valor() {
+            if (++fundo > 64) throw new IllegalArgumentException("aninhado demais");
+            try { return valorDeDentro(); } finally { fundo--; }
+        }
+
+        private Object valorDeDentro() {
             char c = olhar();
             if (c == '{') {
                 i++;

@@ -458,11 +458,17 @@ public class FumacaInterface {
             String bancoAntes = prefs.get("condicoes.banco.nome", null);
             pedir.apply("definir_consulta", java.util.Map.of("sql", "select c.nome, c.cidade, c.dt_cad cadastro from clientes c"));
             String oracle = ler.apply("adicionar_condicao", java.util.Map.of("campo", "cadastro", "banco", "Oracle")), sqlOracle = ler.apply("mostrar_consulta", java.util.Map.of());
+            // 1.0: o sistema que envia a data como texto; a condição seguinte segue o jeito da que já existe
+            pedir.apply("definir_consulta", java.util.Map.of("sql", "select c.nome, c.cidade, c.dt_cad cadastro, c.dt_ped pedido from clientes c"));
+            pedir.apply("adicionar_campo", java.util.Map.of("nome", "pedido", "tipo", "data"));
+            String emTexto = ler.apply("adicionar_condicao", java.util.Map.of("campo", "pedido", "banco", "Oracle", "datas", "como texto")), sqlTexto = ler.apply("mostrar_consulta", java.util.Map.of());
+            String paramsTexto = ler.apply("listar_parametros", java.util.Map.of());
             if (bancoAntes == null) prefs.remove("condicoes.banco.nome"); else prefs.put("condicoes.banco.nome", bancoAntes);
-            boolean okMudar = mudou.contains("Sr.") && mudou.contains("Dr.") && explicou.contains("Dr.") && !explicou.contains("Sr.") && laco == 400 && semFormula == 400 && oracle.contains("**Oracle**") && sqlOracle.contains(">= TRUNC($P{") && sqlOracle.contains("}) + 1");
+            boolean okMudar = mudou.contains("Sr.") && mudou.contains("Dr.") && explicou.contains("Dr.") && !explicou.contains("Sr.") && laco == 400 && semFormula == 400 && oracle.contains("**Oracle**") && sqlOracle.contains(">= TRUNC($P{") && sqlOracle.contains("}) + 1")
+                && emTexto.contains("**texto**") && sqlTexto.contains("c.dt_ped >= TO_DATE(SUBSTR(TRIM($P{pedido_INI})");
             System.out.println((okMudar ? "  ✓ " : "  ✘ ") + "Ponte Jano 0.23: mudar fórmula e escolher o banco");
             if (!okMudar) {
-                System.out.println(String.join("\n---\n", mudou, explicou, laco + " " + semFormula, oracle, sqlOracle));
+                System.out.println(String.join("\n---\n", mudou, explicou, laco + " " + semFormula, oracle, sqlOracle, emTexto, sqlTexto, paramsTexto));
                 synchronized (erros) { erros.add(new AssertionError("Ponte Jano 0.23: mudar fórmula e escolher o banco")); }
             }
             // tirar condições: o período inteiro, uma opção do OU, o que não existe e a última

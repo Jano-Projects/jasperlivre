@@ -152,10 +152,25 @@ public class Relatorio extends RelatorioGraficos {
         re.setAttribute("x", "" + (num(re, "x", 0) + 10));
         re.setAttribute("y", "" + (num(re, "y", 0) + 10));
         el.getParentNode().insertBefore(c, el.getNextSibling());
-        if (c.getParentNode() instanceof Element && ((Element) c.getParentNode()).getTagName().equals("band"))
-            garantirAltura((Element) c.getParentNode());
+        caberNaCelula(c);
+        ajustarContainers((Element) c.getParentNode());
         alterado();
         return c;
+    }
+
+    /** Numa célula, o elemento não pode passar da borda (o JasperReports recusa): volta para dentro o quanto for preciso. */
+    static void caberNaCelula(Element el) {
+        Element celula = (Element) el.getParentNode(), re = reportElement(el);
+        boolean deGrupo = local(celula).equals("cell");   // <column><groupHeader><cell>
+        if (!deGrupo && !ehCelula(celula)) return;
+        int w, h;
+        if (celula.getTagName().equals("cellContents")) {
+            w = h = -1;
+            for (Object[] c : celulasDaCruzada(tabelaDaCelula(celula))) if (c[0] == celula) { w = (Integer) c[3]; h = (Integer) c[4]; }
+        } else { w = num((Element) (deGrupo ? celula.getParentNode() : celula).getParentNode(), "width", 0); h = num(celula, "height", 0); }
+        int livreW = w - Layout.padding(celula, "left") - Layout.padding(celula, "right"), livreH = h - Layout.padding(celula, "top") - Layout.padding(celula, "bottom");
+        re.setAttribute("x", "" + Math.max(0, Math.min(num(re, "x", 0), livreW - num(re, "width", 0))));
+        re.setAttribute("y", "" + Math.max(0, Math.min(num(re, "y", 0), livreH - num(re, "height", 0))));
     }
 
     public void definirConteudo(Element el, String valor) {
@@ -192,7 +207,17 @@ public class Relatorio extends RelatorioGraficos {
         alterado();
     }
 
-    public void definirBorda(Element el, boolean ligada) {
+    /** Onde a borda (box) mora: no próprio elemento, no chart dos gráficos, ou null (linhas, sub-relatórios, códigos de barras… não têm). */
+    static Element donoDaBorda(Element el) {
+        if (el.getTagName().endsWith("Chart")) return filho(el, "chart");
+        return el.getTagName().matches("staticText|textField|image|frame") ? el : null;
+    }
+
+    public static boolean aceitaBorda(Element el) { return donoDaBorda(el) != null; }
+
+    public void definirBorda(Element elemento, boolean ligada) {
+        Element el = donoDaBorda(elemento);
+        if (el == null) return;
         antesDeAlterar(null);
         Element box = filho(el, "box");
         if (!ligada) { if (box != null) el.removeChild(box); }
@@ -206,7 +231,7 @@ public class Relatorio extends RelatorioGraficos {
     }
 
     public static boolean temBorda(Element el) {
-        Element box = filho(el, "box");
+        Element box = filho(donoDaBorda(el) == null ? el : donoDaBorda(el), "box");
         if (box == null) return false;
         for (Element p : filhos(box, null)) if (num(p, "lineWidth", 0) > 0 || p.getAttribute("lineWidth").matches("0\\.[1-9].*")) return true;
         return false;
@@ -317,8 +342,18 @@ public class Relatorio extends RelatorioGraficos {
         return sb.toString();
     }
 
-    static String serializar(Element e) {
+    static String serializar(Element original) {
         try {
+            // prefixos declarados lá em cima no relatório (xsi:, jr:) acompanham o pedaço: sem eles, copiar um mapa falha
+            Element e = (Element) original.cloneNode(true);
+            for (Node n = original.getParentNode(); n instanceof Element; n = n.getParentNode()) {
+                org.w3c.dom.NamedNodeMap as = n.getAttributes();
+                for (int i = 0; i < as.getLength(); i++) {
+                    Node a = as.item(i);
+                    if (a.getNodeName().startsWith("xmlns:") && !e.hasAttribute(a.getNodeName()) && usaPrefixo(e, a.getNodeName().substring(6) + ":"))
+                        e.setAttribute(a.getNodeName(), a.getNodeValue());
+                }
+            }
             Transformer t = TransformerFactory.newInstance().newTransformer();
             t.setOutputProperty(OutputKeys.OMIT_XML_DECLARATION, "yes");
             StringWriter w = new StringWriter();
@@ -327,6 +362,13 @@ public class Relatorio extends RelatorioGraficos {
         } catch (Exception ex) {
             throw new IllegalStateException(ex);
         }
+    }
+
+    private static boolean usaPrefixo(Element e, String prefixo) {
+        if (e.getTagName().startsWith(prefixo)) return true;
+        for (int i = 0; i < e.getAttributes().getLength(); i++) if (e.getAttributes().item(i).getNodeName().startsWith(prefixo)) return true;
+        for (Element f : filhos(e, null)) if (usaPrefixo(f, prefixo)) return true;
+        return false;
     }
 
     public static boolean ehTransferencia(String texto) { return texto != null && texto.startsWith(MARCA_TRANSFERENCIA); }
@@ -355,6 +397,7 @@ public class Relatorio extends RelatorioGraficos {
             re.setAttribute("x", "" + Math.max(0, num(re, "x", 0) + dx));
             re.setAttribute("y", "" + Math.max(0, num(re, "y", 0) + dy));
             container.appendChild(novo);
+            caberNaCelula(novo);
             novos.add(novo);
         }
         ajustarContainers(container);

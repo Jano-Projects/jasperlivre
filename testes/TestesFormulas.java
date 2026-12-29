@@ -44,6 +44,9 @@ public class TestesFormulas {
         {"chave_nfe(\"35261211222333000181550010000012341000012345\")", "3526 1211 2223 3300 0181 5500 1000 0012 3410 0001 2345", "3526 1211 2223 3300 0181 5500 1000 0012 3410 0001 2345"},
         {"numero({TEXTO_NUM}) * 2", "25,0", "0"},
         {"numero({CLIENTE})", "", ""},
+        {"numero(\"1.234.567,89\") + numero(\" -12 \") + numero(\"0.5\")", "1234556,39", "1234556,39"},
+        {"numero(\"12.34,5\")", "", ""},
+        {"texto(somar_dias(#20/01/2018#; 30); \"dd/MM/yyyy\")", "19/02/2018", "19/02/2018"},   // cruza o fim do horário de verão
         {"texto({VALOR}; \"R$ #,##0.00\")", "R$ 1.234,56", ""},
         {"texto({DATA}; \"MM/yyyy\")", "11/2026", ""},
         {"ano({DATA}) * 100 + mes({DATA})", "202611", "0"},
@@ -163,6 +166,10 @@ public class TestesFormulas {
         conferir(ERROS.length + " fórmulas erradas explicadas em português", ruins.isEmpty());
 
         String guardada = FormulaSimples.guardar("{VALOR} * 2", FormulaSimples.traduzir("{VALOR} * 2", r.raiz(), false));
+        // gravada por uma versão anterior à 1.0.0, quando o Java destas funções era outro
+        String antigaTexto = "somar_dias({DATA}; 30)";
+        String antigaJava = "($F{DATA} != null ? new java.util.Date($F{DATA}.getTime() + new BigDecimal(\"30\").longValue() * 86400000L) : null)";
+        conferir("fórmula de versão anterior continua em português", antigaTexto.equals(FormulaSimples.emPortugues("/*= " + antigaTexto + " */\n" + antigaJava, r.raiz(), false)));
         conferir("Java alterado por fora não volta como português", FormulaSimples.emPortugues(guardada + ".negate()", r.raiz(), false) == null);
         try { traduzir(r, "{@TOTAL} > 10", true); conferir("total no filtro é recusado", false); }
         catch (FormulaSimples.Erro e) { conferir("total no filtro é recusado", e.getMessage().contains("depois que as linhas")); }

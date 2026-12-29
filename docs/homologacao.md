@@ -11,7 +11,7 @@ publicar**, confere cada um. Se alguma plataforma falhar, a versão não é publ
 
 | Plataforma | Máquina | O que é conferido |
 |---|---|---|
-| Testes | `ubuntu-22.04` | modelo do relatório, interface numa tela virtual e compilação real dos relatórios de teste com cada versão do JasperReports |
+| Testes | `ubuntu-22.04` | modelo do relatório, baterias que comparam o editor com o JasperReports, interface numa tela virtual e compilação real dos relatórios de teste com cada versão do JasperReports |
 | Programa instalado | `ubuntu-22.04` | o `.deb` instala; `--versao` bate com o arquivo `VERSAO`; o FlatLaf está instalado; a interface abre com o **Java instalado** numa tela virtual, sem exceções |
 | Debian (estável) | `debian:stable` | o `.deb` instala num sistema **sem as pastas de menu de um desktop**; programa, Java embutido, ícone e versões do JasperReports em `/opt/jasperlivre`; atalho do menu sem terminal e com o `.jrxml` associado; versão certa; **compila um relatório** com o Java e as bibliotecas instaladas, em cada versão; a remoção apaga o programa |
 | Ubuntu (LTS) | `ubuntu:latest` | o mesmo, com o `.deb` |
@@ -61,6 +61,8 @@ funcionou e anote o que não funcionou.
 - [ ] Trocar para paisagem em *Relatório › Configurar página* e conferir a prévia (F5).
 - [ ] Salvar (Ctrl+S): o `.jasper` é gerado ao lado do `.jrxml`.
 - [ ] **O sistema que imprime** (ERP ou visualizador) abre o `.jasper` novo e imprime certo.
+- [ ] Num sistema que envia a data como texto: criar o período com *O sistema envia a data como texto*, imprimir e conferir o primeiro e o último dia.
+- [ ] Com o relatório aberto, alterar o `.jrxml` em outro programa e salvar: o aviso aparece e *Cancelar* não grava.
 - [ ] Importar uma versão em *Compilar › Gerenciar versões*, a partir da pasta de bibliotecas do sistema.
 
 ### Relatórios reais
