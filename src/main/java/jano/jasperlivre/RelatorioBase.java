@@ -71,11 +71,25 @@ public abstract class RelatorioBase {
 
     // ------------------------------------------------------------------ XML
 
-    /** O texto de um .jrxml: UTF-8 ou, se não for, ISO-8859-1 (comum nos relatórios antigos). */
+    /**
+     * UTF-16 pela marca do começo; UTF-8; e, se não for, a codificação do cabeçalho. ISO-8859-1 é lido como
+     * Windows-1252, que tem os mesmos acentos e também as aspas curvas, o travessão e o € que os programas do Windows gravam.
+     */
+    private static String decodificar(byte[] b) {
+        if (b.length > 1 && (b[0] == (byte) 0xFF && b[1] == (byte) 0xFE || b[0] == (byte) 0xFE && b[1] == (byte) 0xFF)) return new String(b, StandardCharsets.UTF_16);
+        if (b.length > 3 && b[0] == '<' && b[1] == 0) return new String(b, StandardCharsets.UTF_16LE);
+        if (b.length > 3 && b[0] == 0 && b[1] == '<') return new String(b, StandardCharsets.UTF_16BE);
+        try { return StandardCharsets.UTF_8.newDecoder().decode(java.nio.ByteBuffer.wrap(b)).toString(); }
+        catch (java.nio.charset.CharacterCodingException naoEhUtf8) { /* segue pelo cabeçalho */ }
+        java.nio.charset.Charset windows = java.nio.charset.Charset.forName("windows-1252"), c = windows;
+        Matcher m = Pattern.compile("^\\s*<\\?xml[^>]*?encoding=[\"']([^\"']+)").matcher(new String(b, 0, Math.min(b.length, 300), StandardCharsets.ISO_8859_1));
+        if (m.find()) try { c = java.nio.charset.Charset.forName(m.group(1).trim()); } catch (IllegalArgumentException desconhecida) { c = windows; }
+        return new String(b, c.equals(StandardCharsets.ISO_8859_1) || c.equals(StandardCharsets.US_ASCII) || c.name().startsWith("UTF") ? windows : c);
+    }
+
+    /** O texto de um .jrxml, em qualquer codificação comum. Ao gravar, ele sempre sai em UTF-8. */
     public static String lerArquivo(java.nio.file.Path p) throws java.io.IOException {
-        String s;
-        try { s = java.nio.file.Files.readString(p, StandardCharsets.UTF_8); }
-        catch (java.nio.charset.CharacterCodingException e) { s = java.nio.file.Files.readString(p, StandardCharsets.ISO_8859_1); }
+        String s = decodificar(java.nio.file.Files.readAllBytes(p));
         if (s.startsWith("\uFEFF")) s = s.substring(1);
         // daqui em diante o texto segue como UTF-8: o cabeçalho antigo trocaria os acentos
         return s.replaceFirst("^(\\s*<\\?xml[^>]*?encoding=)([\"'])[^\"']*\\2", "$1$2UTF-8$2");
@@ -83,11 +97,14 @@ public abstract class RelatorioBase {
 
     /**
      * Grava num arquivo temporário ao lado e só então o põe no lugar do antigo: se faltar espaço, cair a rede ou
-     * o computador desligar no meio, o relatório que já existia continua inteiro.
+     * o computador desligar no meio, o relatório que já existia continua inteiro. As quebras de linha seguem as do
+     * arquivo que já existe (Windows ou Linux), para o controle de versões não mostrar o arquivo inteiro como mudado.
      */
     public static void gravarArquivo(java.nio.file.Path destino, String texto) throws java.io.IOException {
         java.nio.file.Path real = java.nio.file.Files.exists(destino) ? destino.toRealPath() : destino.toAbsolutePath();
         if (java.nio.file.Files.exists(real) && !java.nio.file.Files.isWritable(real)) throw new java.nio.file.AccessDeniedException(real.toString());
+        texto = texto.replace("\r\n", "\n");
+        if (java.nio.file.Files.exists(real) && usaQuebraDoWindows(real)) texto = texto.replace("\n", "\r\n");
         java.nio.file.Path tmp = real.resolveSibling("." + real.getFileName() + "." + ProcessHandle.current().pid() + ".tmp");
         try { java.nio.file.Files.createFile(tmp); }
         catch (java.io.IOException semPermissaoNaPasta) { java.nio.file.Files.writeString(real, texto, StandardCharsets.UTF_8); return; }
@@ -99,6 +116,14 @@ public abstract class RelatorioBase {
             try { java.nio.file.Files.move(tmp, real, java.nio.file.StandardCopyOption.ATOMIC_MOVE); }
             catch (java.nio.file.AtomicMoveNotSupportedException e) { java.nio.file.Files.move(tmp, real, java.nio.file.StandardCopyOption.REPLACE_EXISTING); }
         } finally { java.nio.file.Files.deleteIfExists(tmp); }
+    }
+
+    private static boolean usaQuebraDoWindows(java.nio.file.Path p) throws java.io.IOException {
+        try (java.io.InputStream in = java.nio.file.Files.newInputStream(p)) {
+            byte[] b = in.readNBytes(64 * 1024);
+            for (int i = 0; i < b.length; i++) if (b[i] == '\n') return i > 0 && b[i - 1] == '\r';
+            return false;
+        }
     }
 
     static Document parse(String xml) throws Exception {
@@ -136,7 +161,7 @@ public abstract class RelatorioBase {
             }
             StringWriter w = new StringWriter();
             t.transform(new DOMSource(doc), new StreamResult(w));
-            return w.toString().replaceFirst("\\?><", "?>\n<").replaceAll("--><", "-->\n<");
+            return w.toString().replace("\r\n", "\n").replaceFirst("\\?><", "?>\n<").replaceAll("--><", "-->\n<");
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }

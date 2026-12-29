@@ -397,7 +397,7 @@ public class PainelPropriedades extends JPanel {
             largo(cores);
             largo(caixa("Fundo preenchido", "Opaque".equals(re.getAttribute("mode")),
                 v -> rel.definirAtributo(re, "mode", v ? "Opaque" : null, null)));
-            if (!tipo.equals("line") && !tipo.equals("rectangle") && !tipo.equals("ellipse"))
+            if (Relatorio.aceitaBorda(el))
                 largo(caixa("Borda", temBorda(el), v -> rel.definirBorda(el, v)));
         }
 

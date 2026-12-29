@@ -151,6 +151,31 @@ public abstract class RelatorioDados extends RelatorioBase {
         alterado();
     }
 
+    private static final Pattern CLAUSULA = Pattern.compile("(\\$X\\{)([^}]*)(\\})");
+
+    /** Nas cláusulas $X{IN, coluna, PARAMETRO} o parâmetro vem sem $P{}: troca do terceiro item em diante. */
+    private static void renomearNasClausulas(Element consulta, String velho, String novo) {
+        if (consulta == null) return;
+        for (Node n = consulta.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (n.getNodeType() != Node.CDATA_SECTION_NODE && n.getNodeType() != Node.TEXT_NODE) continue;
+            String v = CLAUSULA.matcher(n.getNodeValue()).replaceAll(m -> {
+                String[] partes = m.group(2).split(",", -1);
+                for (int i = 2; i < partes.length; i++) if (partes[i].trim().equals(velho)) partes[i] = partes[i].replace(velho, novo);
+                return Matcher.quoteReplacement(m.group(1) + String.join(",", partes) + m.group(3));
+            });
+            if (!v.equals(n.getNodeValue())) n.setNodeValue(v);
+        }
+    }
+
+    /** As ordenações (sortField) do conjunto que usam o campo ou a variável. */
+    static List<Element> ordenacoes(Element conjunto, String tag, String nome) {
+        List<Element> l = new ArrayList<>();
+        if (tag.matches("field|variable"))
+            for (Element o : filhos(conjunto, "sortField"))
+                if (o.getAttribute("name").equals(nome) && tag.equals("Variable".equals(o.getAttribute("type")) ? "variable" : "field")) l.add(o);
+        return l;
+    }
+
     /** Renomeia e atualiza as referências (sem registrar desfazer). */
     void renomearItem(Element item, String novo) {
         String tag = item.getTagName(), velho = item.getAttribute("name");
@@ -173,6 +198,8 @@ public abstract class RelatorioDados extends RelatorioBase {
                 break;
             default: break;
         }
+        for (Element o : ordenacoes(conjunto, tag, velho)) o.setAttribute("name", novo);
+        if (tag.equals("parameter")) renomearNasClausulas(filho(conjunto, "queryString"), velho, novo);
         // só nas expressões do mesmo conjunto de dados (um campo de um subDataset pode ter o nome de um do relatório)
         trocarTextos(doc.getDocumentElement(), trocas, conjunto);
         // ligações por nome: parâmetros passados ao conjunto e valores devolvidos pelas listas
@@ -231,6 +258,7 @@ public abstract class RelatorioDados extends RelatorioBase {
         int n = 0;
         for (Expressao e : expressoes()) if (e.texto.contains(item.getTagName().equals("parameter") ? "$P" + marca : marca)
             || item.getTagName().equals("parameter") && e.texto.contains("$P!" + marca)) n++;
+        n += ordenacoes((Element) item.getParentNode(), item.getTagName(), nome).size();
         if (item.getTagName().equals("parameter") && consulta().contains("{" + nome + "}")) n++;
         return n;
     }
@@ -361,6 +389,7 @@ public abstract class RelatorioDados extends RelatorioBase {
             if (nome.equals(v.getAttribute("resetGroup")) || nome.equals(v.getAttribute("incrementGroup"))) l.add("variável " + v.getAttribute("name"));
         NodeList tfs = doc.getElementsByTagName("textField");
         for (int i = 0; i < tfs.getLength(); i++) if (nome.equals(((Element) tfs.item(i)).getAttribute("evaluationGroup"))) l.add("um campo avaliado no grupo");
+        for (Expressao e : expressoes()) if (e.dataset == raiz() && e.texto.contains("$V{" + nome + "_COUNT}")) l.add(e.onde + ", que usa a contagem do grupo");
         return l;
     }
 
@@ -584,7 +613,7 @@ public abstract class RelatorioDados extends RelatorioBase {
                 Element te = filho(e, "textElement");
                 if (te == null) { te = criar("textElement"); e.insertBefore(te, filhos(e, null).stream().filter(f -> f.getTagName().matches("text|textFieldExpression")).findFirst().orElse(null)); }
                 Element f = filho(te, "font");
-                if (f == null) { f = criar("font"); te.appendChild(f); }
+                if (f == null) { f = criar("font"); te.insertBefore(f, te.getFirstChild()); }   // antes do paragraph
                 f.setAttribute("fontName", para);
                 n++;
             }
@@ -605,6 +634,24 @@ public abstract class RelatorioDados extends RelatorioBase {
             this.no = no; this.dono = dono; this.texto = no.getTextContent().trim(); this.onde = onde; this.tipoEsperado = tipoEsperado;
             this.dataset = datasetDe(no);
         }
+        /** A expressão em Java: o texto com $F{X} no meio (type="simpleText") vira a junção que o JasperReports faz. */
+        public String java() { return RelatorioDados.java(no); }
+    }
+
+    static String java(Element expressao) {
+        String t = expressao.getTextContent().trim();
+        if (!expressao.getAttribute("type").equals("simpleText")) return t;
+        StringBuilder s = new StringBuilder("\"\"");
+        Matcher m = Pattern.compile("\\$[FPVR]\\{[^}]*\\}").matcher(t);
+        int fim = 0;
+        while (true) {
+            boolean achou = m.find();
+            String fixo = t.substring(fim, achou ? m.start() : t.length());
+            if (!fixo.isEmpty()) s.append(" + \"").append(fixo.replace("\\", "\\\\").replace("\"", "\\\"").replace("\r", "").replace("\n", "\\n")).append('"');
+            if (!achou) return s.toString();
+            s.append(" + ").append(m.group());
+            fim = m.end();
+        }
     }
 
     /**
@@ -615,7 +662,7 @@ public abstract class RelatorioDados extends RelatorioBase {
     public static Element datasetDe(Element no) {
         Element raiz = no.getOwnerDocument().getDocumentElement();
         Node filhoAnterior = no;
-        boolean dentroDeCelula = no.getTagName().equals("cellContents"), foraDoCrosstab = false;
+        boolean dentroDeCelula = no.getTagName().matches("cellContents|orderByExpression"), foraDoCrosstab = false;
         for (Node n = no.getParentNode(); n instanceof Element; filhoAnterior = n, n = n.getParentNode()) {
             Element e = (Element) n;
             String local = e.getTagName().substring(e.getTagName().indexOf(':') + 1);
@@ -642,7 +689,7 @@ public abstract class RelatorioDados extends RelatorioBase {
                     for (Element sd : filhos(raiz, "subDataset")) if (sd.getAttribute("name").equals(nome)) return sd;
                 }
             }
-            if (local.endsWith("Dataset")) {   // gráfico: <categoryDataset><dataset><datasetRun subDataset=…/></dataset> <categorySeries>…
+            if (filho(e, "dataset") != null) {   // mapa: <c:markerData>, <c:pathStyle>…; gráfico: <categoryDataset><dataset><datasetRun subDataset=…/></dataset> <categorySeries>…
                 Element d = filho(e, "dataset"), run = filho(d, "datasetRun");
                 if (run != null && filhoAnterior != d) {
                     String nome = run.getAttribute("subDataset");

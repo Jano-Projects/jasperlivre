@@ -82,6 +82,17 @@ public class TestesCondicoes {
             if (n.op != op || !n.valores.equals(v) || !n.coluna.equals("n.x")) igual("ida e volta " + op + " " + b, n.op + " " + n.valores, op + " " + v);
         }
         igual("ida e volta das comparações em cada tipo de banco", "ok", "ok");
+        // a data que o sistema envia como texto é convertida no SQL, e a tela continua entendendo a condição
+        for (Banco b : Banco.values()) for (Op op : new Op[]{Op.INICIO_DO_DIA, Op.FIM_DO_DIA}) {
+            String s = CondicoesSql.escrever("n.x", op, List.of(CondicoesSql.textoEmData("$P{A}", b)), b);
+            No n = c(s).raiz;
+            igual("data como texto " + op + " " + b, n.op + " " + n.valores + " " + CondicoesSql.dataComoTexto(s), op + " [$P{A}] true");
+        }
+        igual("data como texto no Oracle", CondicoesSql.escrever("n.d", Op.PERIODO, List.of(CondicoesSql.textoEmData("$P{I}", Banco.ORACLE), CondicoesSql.textoEmData("$P{F}", Banco.ORACLE)), Banco.ORACLE),
+            "n.d >= TO_DATE(SUBSTR(TRIM($P{I}), 1, 10), 'DD/MM/YYYY') AND n.d < TO_DATE(SUBSTR(TRIM($P{F}), 1, 10), 'DD/MM/YYYY') + 1");
+        igual("TO_DATE escrito à mão", pt("n.d < TO_DATE($P{F},'DD/MM/YYYY')+1"), "d vai até o fim do dia do parâmetro F");
+        igual("data de verdade não é texto", CondicoesSql.dataComoTexto("n.d >= TRUNC($P{I})"), false);
+
         igual("período", CondicoesSql.escrever("n.d", Op.PERIODO, List.of("$P{I}", "$P{F}"), Banco.PADRAO), "n.d >= CAST($P{I} AS DATE) AND n.d < CAST($P{F} AS DATE) + 1");
         igual("período no Oracle", CondicoesSql.escrever("n.d", Op.PERIODO, List.of("$P{I}", "$P{F}"), Banco.ORACLE), "n.d >= TRUNC($P{I}) AND n.d < TRUNC($P{F}) + 1");
         igual("período com datas fixas", CondicoesSql.escrever("n.d", Op.PERIODO, List.of("DATE '2026-03-01'", "DATE '2026-03-31'"), Banco.ORACLE), "n.d >= DATE '2026-03-01' AND n.d < DATE '2026-03-31' + 1");

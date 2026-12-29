@@ -68,7 +68,7 @@ public final class Conferencia {
         for (int i = 0; i < exprs.size(); i++) porDataset.computeIfAbsent(exprs.get(i).dataset, k -> new ArrayList<>()).add(i);
         for (Map.Entry<Element, List<Integer>> grupo : porDataset.entrySet()) {
             List<String[]> itens = new ArrayList<>();
-            for (int i : grupo.getValue()) itens.add(new String[]{exprs.get(i).texto, exprs.get(i).tipoEsperado});
+            for (int i : grupo.getValue()) itens.add(new String[]{exprs.get(i).java(), exprs.get(i).tipoEsperado});
             Resultado parcial = new Resultado();
             List<List<String[]>> porExpressao = analisar(rel, escopo(grupo.getKey()), itens, cp, parcial);
             r.tiposConferidos |= parcial.tiposConferidos;
@@ -78,7 +78,8 @@ public final class Conferencia {
                 tipos[i] = parcial.tipos.get(k);
                 String onde = exprs.get(i).onde + (grupo.getKey() == rel.raiz() || grupo.getKey().getTagName().equals("crosstab") ? ""
                     : " (conjunto " + grupo.getKey().getAttribute("name") + ")");
-                for (String[] m : porExpressao.get(k)) r.problemas.add(new Problema(Nivel.valueOf(m[0]), onde, m[1], exprs.get(i).dono));
+                boolean condicaoDeEstilo = exprs.get(i).no.getTagName().equals("conditionExpression") && grupo.getKey() == rel.raiz();
+                for (String[] m : porExpressao.get(k)) if (!condicaoDeEstilo || !soExisteOndeOEstiloEUsado(rel, m[1])) r.problemas.add(new Problema(condicaoDeEstilo && !estiloUsado(rel, exprs.get(i).no) ? Nivel.AVISO : Nivel.valueOf(m[0]), onde, m[1], exprs.get(i).dono));
             }
         }
         r.tipos.addAll(Arrays.asList(tipos));
@@ -92,6 +93,36 @@ public final class Conferencia {
         regrasDosSubrelatorios(rel, r);
         r.problemas.sort(Comparator.comparing((Problema p) -> p.nivel));
         return r;
+    }
+
+    /**
+     * A condição de um estilo é calculada onde o estilo é usado: numa tabela cruzada ou num conjunto de dados, ela pode
+     * citar variáveis e campos que o relatório principal não tem (ex.: $V{ROW_COUNT} nas linhas alternadas).
+     */
+    private static boolean soExisteOndeOEstiloEUsado(Relatorio rel, String mensagem) {
+        Matcher m = Pattern.compile("^(?:O campo|O parâmetro|A variável) \\$([FPV])!?\\{([^}]*)\\} não existe").matcher(mensagem);
+        if (!m.find()) return false;
+        char t = m.group(1).charAt(0);
+        List<Element> conjuntos = new ArrayList<>(filhos(rel.raiz(), "subDataset"));
+        org.w3c.dom.NodeList cruzadas = rel.doc().getElementsByTagName("crosstab");
+        for (int i = 0; i < cruzadas.getLength(); i++) conjuntos.add(escopo((Element) cruzadas.item(i)));
+        for (Element ds : conjuntos) {
+            Set<String> grupos = new HashSet<>();
+            for (Element g : filhos(ds, "group")) grupos.add(g.getAttribute("name") + "_COUNT");
+            if (tipoDe(ds, t, m.group(2), grupos, true) != null) return true;
+        }
+        return false;
+    }
+
+    /** O estilo da condição está em algum elemento, direto ou por outro estilo baseado nele? Sem uso, a condição nunca é calculada. */
+    private static boolean estiloUsado(Relatorio rel, Element condicao) {
+        Element s = condicao;
+        while (s.getParentNode() instanceof Element && s.getParentNode() != rel.raiz()) s = (Element) s.getParentNode();
+        String nome = s.getAttribute("name");
+        if ("true".equals(s.getAttribute("isDefault"))) return true;
+        org.w3c.dom.NodeList todos = rel.doc().getElementsByTagName("*");
+        for (int i = 0; i < todos.getLength(); i++) if (nome.equals(((Element) todos.item(i)).getAttribute("style"))) return true;
+        return false;
     }
 
     /** Sub-relatórios: arquivo na pasta, parâmetros passados × declarados, valores devolvidos e de onde vêm os dados. */
@@ -216,11 +247,37 @@ public final class Conferencia {
         PADRAO_P.put("FILTER", "net.sf.jasperreports.engine.DatasetFilter");
         PADRAO_P.put("REPORT_CONTEXT", "net.sf.jasperreports.engine.ReportContext");
         PADRAO_P.put("JASPER_REPORTS_CONTEXT", "net.sf.jasperreports.engine.JasperReportsContext");
+        PADRAO_P.put("REPORT_URL_HANDLER_FACTORY", "java.net.URLStreamHandlerFactory"); PADRAO_P.put("REPORT_FILE_RESOLVER", "java.lang.Object");
         for (String v : Relatorio.VARIAVEIS_PADRAO) PADRAO_V.put(v, "java.lang.Integer");
     }
 
+    /** Os parâmetros que o JasperReports cria sozinho pela linguagem da consulta (começo do nome), e o tipo deles. */
+    private static String tipoPelaLinguagem(Element ds, String nome) {
+        Element q = filho(ds, "queryString");
+        String l = q == null ? "" : q.getAttribute("language").toLowerCase(Locale.ROOT);
+        String[] comecos = switch (l) {
+            case "plsql" -> new String[]{"ORACLE_REF_CURSOR"};
+            case "xpath", "xpath2" -> new String[]{"XML_", "DOCUMENT_BUILDER_FACTORY", "net.sf.jasperreports.xml."};
+            case "json", "jsonql" -> new String[]{"JSON_", "net.sf.jasperreports.json."};
+            case "csv" -> new String[]{"CSV_", "net.sf.jasperreports.csv."};
+            case "xls", "xlsx", "excel" -> new String[]{"XLS_", "XLSX_", "net.sf.jasperreports.xls"};
+            case "hql" -> new String[]{"HIBERNATE_"};
+            case "ejbql" -> new String[]{"JPA_"};
+            case "mdx", "olap4j", "xmla", "xmla-mdx" -> new String[]{"XMLA_", "MONDRIAN_"};
+            default -> new String[0];
+        };
+        if (Arrays.stream(comecos).noneMatch(nome::startsWith)) return null;
+        if (nome.equals("ORACLE_REF_CURSOR")) return "java.sql.ResultSet";
+        if (nome.endsWith("_LOCALE")) return "java.util.Locale";
+        if (nome.endsWith("_TIME_ZONE") || nome.endsWith("_TIMEZONE")) return "java.util.TimeZone";
+        if (nome.equals("XML_DATA_DOCUMENT")) return "org.w3c.dom.Document";
+        if (nome.endsWith("_INPUT_STREAM")) return "java.io.InputStream";
+        if (nome.endsWith("_PATTERN") || nome.endsWith(".pattern")) return "java.lang.String";
+        return "java.lang.Object";
+    }
+
     /** Referência a campo/parâmetro/variável: identificador Java, tipo e se pode vir nulo. */
-    private static final class Ref { String id, tipo, nome; char t; boolean podeSerNulo; }
+    private static final class Ref { String id, tipo, nome; char t; boolean podeSerNulo, falta; }
 
     /**
      * Compila as expressões e devolve, para cada uma, uma lista de {nível, mensagem}.
@@ -251,17 +308,18 @@ public final class Conferencia {
                     Ref ref = refs.get(chave);
                     if (ref == null) {
                         String tipo = tipoDe(ds, t, nome, grupos, temJr);
-                        if (tipo == null) {
-                            saida.get(i).add(new String[]{"ERRO", (t == 'F' ? "O campo " : t == 'P' ? "O parâmetro " : "A variável ") + m.group()
-                                + " não existe neste relatório. Crie no painel Dados ou corrija o nome (maiúsculas e minúsculas contam)."});
-                            tipo = "java.lang.Object";
-                        }
                         ref = new Ref();
+                        ref.falta = tipo == null;
+                        if (tipo == null) tipo = "java.lang.Object";
                         ref.t = t; ref.nome = nome; ref.tipo = tipo; ref.id = "$" + t + refs.size();
                         // variáveis ficam de fora: costumam ser montadas para nunca vir nulas (ex.: x == null ? "" : ...)
                         ref.podeSerNulo = t == 'F' || t == 'P' && !PADRAO_P.containsKey(nome) && semValorPadrao(ds, nome);
                         refs.put(chave, ref);
                     }
+                    // em cada expressão que usa, não só na primeira: todas precisam de conserto
+                    String falta = (t == 'F' ? "O campo " : t == 'P' ? "O parâmetro " : "A variável ") + m.group()
+                        + " não existe neste relatório. Crie no painel Dados ou corrija o nome (maiúsculas e minúsculas contam).";
+                    if (ref.falta && saida.get(i).stream().noneMatch(x -> x[1].equals(falta))) saida.get(i).add(new String[]{"ERRO", falta});
                     troca = ref.id;
                 }
                 sb.append(troca);
@@ -293,6 +351,9 @@ public final class Conferencia {
         for (String imp : rel.importacoes()) ln.accept("import " + imp.trim().replace(";", "") + ";");
         for (String f : funcoes) ln.accept("import static " + f + ".*;");
         ln.accept("@SuppressWarnings(\"all\") public class ConferenciaJasperLivre {");
+        // o que toda expressão herda do JasperReports, e as funções que não são estáticas (TODAY, YEAR, TEXT…)
+        ln.accept("  public String msg(String texto, Object... valores) { return null; } public String str(String chave) { return null; }");
+        for (String f : funcoesDeInstancia(cp, funcoes)) ln.accept("  " + f);
         for (Ref ref : refs.values()) ln.accept("  " + ref.tipo + " " + ref.id + ";");
         for (int i = 0; i < traduzidas.size(); i++) {
             String expr = traduzidas.get(i);
@@ -383,6 +444,8 @@ public final class Conferencia {
         for (Element e : filhos(ds, tag))
             if (e.getAttribute("name").equals(nome)) return limpar(e.getAttribute("class").isEmpty() ? "java.lang.String" : e.getAttribute("class"), temJr);
         if (t == 'P' && PADRAO_P.containsKey(nome)) return limpar(PADRAO_P.get(nome), temJr);
+        if (t == 'P' && tipoPelaLinguagem(ds, nome) != null) return tipoPelaLinguagem(ds, nome);
+        if (t == 'V' && ds.getTagName().equals("subDataset") && ds.getParentNode() == null) return null;   // tabela cruzada: só as dela
         if (t == 'V' && (PADRAO_V.containsKey(nome) || grupos.contains(nome))) return "java.lang.Integer";
         return null;
     }
@@ -405,6 +468,35 @@ public final class Conferencia {
             } catch (IOException ignorado) { }
         }
         return l;
+    }
+
+    private static final Map<List<Path>, List<String>> INSTANCIA = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * As funções do JasperReports que não são estáticas (TODAY, NOW, YEAR, DATEFORMAT, TEXT…) não entram pelo
+     * "import static": aqui viram métodos da classe conferida, com a mesma assinatura.
+     */
+    private static List<String> funcoesDeInstancia(List<Path> cp, List<String> classes) {
+        if (classes.isEmpty()) return List.of();
+        return INSTANCIA.computeIfAbsent(List.copyOf(cp), k -> {
+            List<String> l = new ArrayList<>();
+            try {
+                java.net.URL[] urls = new java.net.URL[cp.size()];
+                for (int i = 0; i < urls.length; i++) urls[i] = cp.get(i).toUri().toURL();
+                try (java.net.URLClassLoader cl = new java.net.URLClassLoader(urls, ClassLoader.getPlatformClassLoader())) {
+                    for (String c : classes) for (java.lang.reflect.Method m : Class.forName(c, false, cl).getDeclaredMethods()) {
+                        int mod = m.getModifiers();
+                        if (!java.lang.reflect.Modifier.isPublic(mod) || java.lang.reflect.Modifier.isStatic(mod) || m.isSynthetic()
+                            || !m.getName().matches("[A-Z][A-Z0-9_]*")) continue;
+                        StringBuilder s = new StringBuilder("public ").append(m.getReturnType().getCanonicalName()).append(' ').append(m.getName()).append('(');
+                        Class<?>[] ps = m.getParameterTypes();
+                        for (int i = 0; i < ps.length; i++) s.append(i > 0 ? ", " : "").append(ps[i].getCanonicalName()).append(" p").append(i);
+                        l.add(s.append(") { throw new RuntimeException(); }").toString());
+                    }
+                }
+            } catch (Exception | LinkageError e) { Registro.erro("funções do JasperReports", e); }
+            return l;
+        });
     }
 
     // ------------------------------------------------------------------ mensagens em português

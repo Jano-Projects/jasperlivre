@@ -34,6 +34,8 @@ public class Janela extends JFrame {
     static final class Documento {
         Relatorio rel;
         Path arquivo;
+        /** Como o arquivo estava no disco ao abrir ou salvar: se mudou depois, outro programa mexeu nele. */
+        String marca;
         Compilador.Versao versao;
         boolean ouvindo;
     }
@@ -606,6 +608,7 @@ public class Janela extends JFrame {
         }
         d.rel = novo;
         d.arquivo = origem;
+        d.marca = marcaDoArquivo(origem);
         d.ouvindo = false;
         d.versao = null;
         atual = null;
@@ -766,8 +769,28 @@ public class Janela extends JFrame {
         }
     }
 
+    /** Data e tamanho do arquivo no disco; null se ele não existe. */
+    static String marcaDoArquivo(Path p) {
+        try { return p == null ? null : Files.getLastModifiedTime(p).toMillis() + "/" + Files.size(p); }
+        catch (java.io.IOException naoExiste) { return null; }
+    }
+
+    /** O arquivo do documento foi alterado por outro programa depois de aberto ou salvo aqui? */
+    static boolean mudouNoDisco(Documento d) {
+        String agora = marcaDoArquivo(d.arquivo);
+        return d.marca != null && agora != null && !agora.equals(d.marca);
+    }
+
     boolean salvar(boolean comoNovo) {
         if (!aplicarXmlPendente()) return false;
+        if (arquivo != null && !comoNovo && mudouNoDisco(atual)) {
+            Object[] opcoes = {"Salvar com outro nome…", "Substituir", "Cancelar"};
+            int o = JOptionPane.showOptionDialog(this, "Outro programa alterou " + arquivo.getFileName() + " depois que ele foi aberto aqui.\n\n"
+                + "Se substituir, o que foi feito lá se perde.", "O arquivo mudou no disco", JOptionPane.DEFAULT_OPTION, JOptionPane.WARNING_MESSAGE, null, opcoes, opcoes[0]);
+            if (o == 0) comoNovo = true;
+            else if (o != 1) return false;
+        }
+        Path destino = arquivo;
         if (arquivo == null || comoNovo) {
             JFileChooser fc = new JFileChooser(PREFS.get("pasta", System.getProperty("user.home")));
             fc.setFileFilter(new FileNameExtensionFilter("Relatórios JasperReports (*.jrxml)", "jrxml"));
@@ -777,16 +800,26 @@ public class Janela extends JFrame {
             if (!p.toString().toLowerCase().endsWith(".jrxml")) p = Paths.get(p + ".jrxml");
             if (Files.exists(p) && !p.equals(arquivo) && JOptionPane.showConfirmDialog(this, p.getFileName() + " já existe. Substituir?",
                 "Salvar", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return false;
-            arquivo = p;
-            atual.arquivo = p;
-            rel.definirPasta(p.getParent());
-            designer.setPastaBase(p.getParent());
-            PREFS.put("pasta", p.getParent().toString());
+            p = p.toAbsolutePath();
+            Documento outro = documentoDe(p);
+            if (outro != null && outro != atual) {
+                JOptionPane.showMessageDialog(this, p.getFileName() + " está aberto em outra aba. Feche a outra aba ou escolha outro nome.", "Salvar", JOptionPane.WARNING_MESSAGE);
+                return false;
+            }
+            destino = p;
         }
         try {
             Compilador.Versao v = (Compilador.Versao) versao.getSelectedItem();
             rel.marcarVersao(App.VERSAO, v == null ? null : v.nome);
-            Relatorio.gravarArquivo(arquivo, rel.texto());
+            Relatorio.gravarArquivo(destino, rel.texto());
+            // só agora o documento passa a ser o arquivo novo: se a gravação falhar, continua no de antes
+            if (!destino.equals(arquivo)) {
+                arquivo = atual.arquivo = destino;
+                rel.definirPasta(destino.getParent());
+                designer.setPastaBase(destino.getParent());
+                PREFS.put("pasta", destino.getParent().toString());
+            }
+            atual.marca = marcaDoArquivo(destino);
             rel.marcarSalvo();
             atualizarAba(atual);
             lembrarRecente(arquivo);

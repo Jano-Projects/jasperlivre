@@ -44,6 +44,7 @@ final class Layout {
             sobrepostos(rel, els, r);
         }
         alturasDaPagina(rel, r);
+        ordenacoes(rel, r);
         consultas(rel, r);
     }
 
@@ -72,6 +73,21 @@ final class Layout {
                 verificarElemento(rel, c, r, medidor, fontesAvisadas);
             }
             sobrepostos(rel, filhos, r);
+        }
+        if (tipo(el).equals("table") && tabelaAvancada(el)) {
+            org.w3c.dom.NodeList todos = el.getElementsByTagName("*");
+            for (int i = 0; i < todos.getLength(); i++) {
+                Element cel = (Element) todos.item(i), col = (Element) cel.getParentNode();
+                if (local(cel).equals("cell")) col = (Element) col.getParentNode();   // <groupHeader><cell>
+                if (!cel.hasAttribute("height") || !col.hasAttribute("width") || !local(col).matches("column|columnGroup")) continue;
+                int livreW = num(col, "width", 0) - padding(cel, "left") - padding(cel, "right"), livreH = num(cel, "height", 0) - padding(cel, "top") - padding(cel, "bottom");
+                for (Element c : elementos(cel)) {
+                    Element rc = reportElement(c);
+                    if (num(rc, "x", 0) + num(rc, "width", 0) > livreW || num(rc, "y", 0) + num(rc, "height", 0) > livreH)
+                        r.problemas.add(new Conferencia.Problema(Conferencia.Nivel.ERRO, rel.descricao(c), "Passa da célula da tabela (" + livreW + " x " + livreH
+                            + " pt livres). O JasperReports recusa ao compilar.", c));
+                }
+            }
         }
         if (tipo(el).equals("table") && !tabelaAvancada(el)) {
             if (colunas(el).isEmpty())
@@ -112,8 +128,6 @@ final class Layout {
             if (filhos(el, "rowGroup").isEmpty() || filhos(el, "columnGroup").isEmpty() || filhos(el, "measure").isEmpty())
                 r.problemas.add(new Conferencia.Problema(Conferencia.Nivel.ERRO, rel.descricao(el),
                     "A tabela cruzada precisa de pelo menos um grupo de linhas, um de colunas e um valor. O JasperReports recusa ao compilar.", el));
-            if (filho(el, "crosstabDataset") == null)
-                r.problemas.add(new Conferencia.Problema(Conferencia.Nivel.ERRO, rel.descricao(el), "A tabela cruzada não diz de onde vêm os dados (crosstabDataset).", el));
             for (Object[] c : celulasDaCruzada(el)) {
                 Element cc = (Element) c[0];
                 int livreW = (Integer) c[3] - padding(cc, "left") - padding(cc, "right"), livreH = (Integer) c[4] - padding(cc, "top") - padding(cc, "bottom");
@@ -177,7 +191,7 @@ final class Layout {
         return f == null ? "" : f.getAttribute("isPdfEmbedded");
     }
 
-    private static int padding(Element el, String lado) {
+    static int padding(Element el, String lado) {
         Element box = filho(el, "box");
         if (box == null) return 0;
         String v = box.getAttribute(lado + "Padding");
@@ -266,24 +280,53 @@ final class Layout {
 
     /** Seções que, somadas às margens, não cabem na página (mesma regra do JasperReports). */
     private static void alturasDaPagina(Relatorio rel, Conferencia.Resultado r) {
-        int pagina = num(rel.raiz(), "pageHeight", 842), topo = rel.margem("top"), base = rel.margem("bottom");
-        Map<String, Integer> alt = new HashMap<>();
+        int pagina = num(rel.raiz(), "pageHeight", 842), margens = rel.margem("top") + rel.margem("bottom");
+        Map<String, Integer> alt = new HashMap<>(), corte = new HashMap<>();
         for (Relatorio.Faixa f : rel.faixas())
-            if (!f.secao.equals("detail") && !f.secao.startsWith("group")) alt.merge(f.secao, num(f.banda, "height", 0), Integer::sum);
-        if (topo + alt.getOrDefault("background", 0) + base > pagina)
-            r.problemas.add(new Conferencia.Problema(Conferencia.Nivel.ERRO, "Seção Fundo", "O fundo e as margens não cabem na altura da página.", null));
-        int fixas = alt.getOrDefault("pageHeader", 0) + alt.getOrDefault("columnHeader", 0) + alt.getOrDefault("columnFooter", 0) + alt.getOrDefault("pageFooter", 0);
+            if (!f.secao.equals("detail") && !f.secao.startsWith("group")) { alt.put(f.secao, num(f.banda, "height", 0)); corte.put(f.secao, alturaSemCorte(f.banda)); }
+        int cabecalhos = alt.getOrDefault("pageHeader", 0) + alt.getOrDefault("columnHeader", 0) + alt.getOrDefault("columnFooter", 0), fixas = cabecalhos + alt.getOrDefault("pageFooter", 0);
         boolean tituloSeparado = "true".equals(rel.raiz().getAttribute("isTitleNewPage"));
-        if (topo + alt.getOrDefault("title", 0) + (tituloSeparado ? 0 : fixas) + base > pagina)
-            r.problemas.add(new Conferencia.Problema(Conferencia.Nivel.ERRO, "Seções da página", "Título, cabeçalhos, rodapés e margens somam "
-                + (topo + alt.getOrDefault("title", 0) + (tituloSeparado ? 0 : fixas) + base) + " pt, mais que a altura da página (" + pagina
-                + " pt). O JasperReports recusa ao compilar.", null));
+        naoCabe(r, "Seção Fundo", "O fundo e as margens", margens + alt.getOrDefault("background", 0), pagina, null);
+        if (tituloSeparado) naoCabe(r, "Seção Título", "O título e as margens", margens + corte.getOrDefault("title", 0), pagina, null);
+        else naoCabe(r, "Seções da página", "Título, cabeçalhos, rodapés e margens", margens + corte.getOrDefault("title", 0) + fixas, pagina, null);
+        if (tituloSeparado || !alt.containsKey("title")) naoCabe(r, "Seções da página", "Cabeçalhos, rodapés e margens", margens + fixas, pagina, null);
+        naoCabe(r, "Seções da página", "Cabeçalhos, rodapé da última página e margens", margens + cabecalhos + alt.getOrDefault("lastPageFooter", 0), pagina, null);
+        naoCabe(r, "Seção Resumo", "O resumo e as margens", margens + corte.getOrDefault("summary", 0), pagina, null);
+        naoCabe(r, "Seção Sem dados", "A seção e as margens", margens + corte.getOrDefault("noData", 0), pagina, null);
         for (Relatorio.Faixa f : rel.faixas()) {
-            if (!f.secao.equals("detail") && !f.secao.startsWith("group")) continue;
-            int total = topo + fixas + num(f.banda, "height", 0) + base;
-            if (total > pagina)
-                r.problemas.add(new Conferencia.Problema(Conferencia.Nivel.AVISO, "Seção " + f.rotulo, "Com cabeçalhos, rodapés e margens, soma " + total
-                    + " pt, mais que a página (" + pagina + " pt): a seção nunca cabe numa página.", f.banda));
+            boolean grupo = f.secao.startsWith("group");
+            if (!f.secao.equals("detail") && !grupo) continue;
+            // cabeçalho e rodapé de grupo precisam caber na primeira página, junto do título
+            naoCabe(r, "Seção " + f.rotulo, grupo ? "A seção, o título, os cabeçalhos, os rodapés e as margens" : "A seção, os cabeçalhos, os rodapés e as margens",
+                margens + fixas + (grupo ? alt.getOrDefault("title", 0) : 0) + alturaSemCorte(f.banda), pagina, f.banda);
+        }
+        if (rel.doc().getElementsByTagName("part").getLength() > 0 && !rel.faixas().isEmpty())
+            r.problemas.add(new Conferencia.Problema(Conferencia.Nivel.ERRO, "Relatório em partes", "Um relatório montado em partes (livro) não pode ter seções próprias: "
+                + "o JasperReports recusa ao compilar. Coloque o conteúdo nos relatórios de cada parte.", null));
+    }
+
+    /** O que da banda precisa ficar inteiro numa página: tudo, ou até o fim do primeiro elemento se ela puder ser cortada (Immediate). */
+    private static int alturaSemCorte(Element banda) {
+        int h = num(banda, "height", 0);
+        if ("Immediate".equals(banda.getAttribute("splitType")))
+            for (Element e : elementos(banda)) h = Math.min(h, num(reportElement(e), "y", 0) + num(reportElement(e), "height", 0));
+        return h;
+    }
+
+    private static void naoCabe(Conferencia.Resultado r, String onde, String quem, int total, int pagina, Element alvo) {
+        if (total > pagina) r.problemas.add(new Conferencia.Problema(Conferencia.Nivel.ERRO, onde, quem + " somam " + total + " pt, mais que a altura da página ("
+            + pagina + " pt). O JasperReports recusa ao compilar: diminua as alturas ou aumente a página.", alvo));
+    }
+
+    /** Ordenações por um campo ou variável que não existe. */
+    private static void ordenacoes(Relatorio rel, Conferencia.Resultado r) {
+        org.w3c.dom.NodeList l = rel.doc().getElementsByTagName("sortField");
+        for (int i = 0; i < l.getLength(); i++) {
+            Element o = (Element) l.item(i), ds = (Element) o.getParentNode();
+            boolean variavel = "Variable".equals(o.getAttribute("type"));
+            if (filhos(ds, variavel ? "variable" : "field").stream().noneMatch(x -> x.getAttribute("name").equals(o.getAttribute("name"))))
+                r.problemas.add(new Conferencia.Problema(Conferencia.Nivel.ERRO, "Ordenar por " + o.getAttribute("name"), (variavel ? "A variável " : "O campo ")
+                    + o.getAttribute("name") + " não existe" + (ds == rel.raiz() ? "" : " no conjunto " + ds.getAttribute("name")) + ". O JasperReports recusa ao compilar.", null));
         }
     }
 

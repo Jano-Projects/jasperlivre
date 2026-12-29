@@ -899,9 +899,12 @@ final class AcoesDaPonte {
             case "até" -> data ? CondicoesSql.Op.FIM_DO_DIA : CondicoesSql.Op.MENOR_IGUAL;
             default -> data ? CondicoesSql.Op.PERIODO : CondicoesSql.Op.IGUAL;     // uma coluna de data guarda também a hora: "é igual" só acharia a meia-noite
         };
+        // há sistemas que só sabem enviar o texto da data: quem já tem uma condição assim quer a próxima igual
+        String datas = textoDe(p, "datas");
+        boolean emTexto = data && (datas.isEmpty() ? CondicoesSql.dataComoTexto(j.rel.consulta()) : datas.endsWith("texto"));
         Set<String> usados = ConsultaSql.parametros(j.rel.consulta());
         // sem a tabela na frente: SERIE, e não PEDIDOS_SERIE; mas CLIENTE continua CLIENTE, mesmo vindo de c.nome
-        String coluna = CondicoesSql.nomeDaColuna(col.expressao()), base = (coluna.matches("[A-Za-z_]\\w*") && coluna.length() < nome.length() && nome.toLowerCase(Locale.ROOT).endsWith("_" + coluna.toLowerCase(Locale.ROOT)) ? coluna : nome).replaceAll("\\W", "_"), tipoParam = data ? "java.util.Date" : classe.isEmpty() ? "java.lang.String" : classe;
+        String coluna = CondicoesSql.nomeDaColuna(col.expressao()), base = (coluna.matches("[A-Za-z_]\\w*") && coluna.length() < nome.length() && nome.toLowerCase(Locale.ROOT).endsWith("_" + coluna.toLowerCase(Locale.ROOT)) ? coluna : nome).replaceAll("\\W", "_"), tipoParam = emTexto ? "java.lang.String" : data ? "java.util.Date" : classe.isEmpty() ? "java.lang.String" : classe;
         List<String> nomes = new ArrayList<>(), novos = new ArrayList<>();
         for (String sufixo : duas ? new String[]{"_INI", "_FIM"} : new String[]{""}) {
             String n = base + sufixo;
@@ -916,8 +919,9 @@ final class AcoesDaPonte {
             nomes.add(n);
         }
         List<String> v = new ArrayList<>(nomes.stream().map(n -> "$P{" + n + "}").toList());
-        if (op == CondicoesSql.Op.PERIODO && v.size() == 1) v.add(v.get(0));
         CondicoesSql.Banco pedido = CondicoesSql.Banco.chamado(textoDe(p, "banco")), banco = pedido != null ? pedido : PainelCondicoes.bancoPadrao(j.rel.consulta());
+        if (emTexto) v.replaceAll(x -> CondicoesSql.textoEmData(x, banco));
+        if (op == CondicoesSql.Op.PERIODO && v.size() == 1) v.add(v.get(0));
         String sql;
         try { sql = new CondicoesSql(q).acrescentar(null, true, CondicoesSql.escrever(col.expressao(), op, v, banco)); }
         catch (ConsultaSql.NaoDa e) { return Ponte.Resposta.erro(400, "falha_execucao", "Não consegui acrescentar a condição: " + e.getMessage(), null, null); }
@@ -932,7 +936,7 @@ final class AcoesDaPonte {
         return Ponte.Resposta.ok("Acrescentei uma condição à **consulta**: " + (duas ? "**" + nome + "** entre **" + lista + "**" : "**" + nome + "** " + (data && op == CondicoesSql.Op.PERIODO ? "no dia" : como.equals("igual") ? "igual a" : como) + " **" + lista + "**")
             + (data && op != CondicoesSql.Op.INICIO_DO_DIA ? (v.get(0).equals(v.get(v.size() - 1)) && !como.equals("até") ? " (o dia inteiro)" : " (o último dia entra inteiro)") : "") + ". Ela vale junto com as que já existiam.\n"
             + (novos.isEmpty() ? "- Usei " + (nomes.size() == 1 ? "o parâmetro que já existia" : "os parâmetros que já existiam") : "- Criei " + (novos.size() == 1 ? "o parâmetro **" : "os parâmetros **") + String.join("** e **", novos) + "**, que o sistema pede ao usuário")
-            + ".\n- Se vier vazio, a condição não traz nenhuma linha." + (como.equals("contém") ? "\n- Use % no lugar de qualquer texto: Maria%." : "")
+            + ".\n- Se vier vazio, a condição não traz nenhuma linha." + (emTexto ? "\n- A data chega como **texto** (31/12/2026) e a própria consulta a converte." : "") + (como.equals("contém") ? "\n- Use % no lugar de qualquer texto: Maria%." : "")
             + (data ? "\n- Escrita para **" + banco.nome + "**." + (pedido != null ? " Vou lembrar disso." : " Se o seu banco é outro, desfaça e peça com o nome dele: *filtra pelo campo " + nome + (banco == CondicoesSql.Banco.ORACLE ? " no PostgreSQL*." : " no Oracle*.")) : "")
             + "\n\nCtrl+Z desfaz. Para ver: *quais condições tem a consulta?*", Map.of("parametros", nomes));
     }
